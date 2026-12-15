@@ -18,9 +18,8 @@
 
 1. https://dorahacks.io/hackathon/gnome-tavern 에 로그인하고 **Submit BUIDL**을 누릅니다.
 2. 아래 "붙여넣을 내용"을 칸마다 복사해 넣습니다.
-3. **데모 영상**: GitHub에서 `docs/demo/funnel-demo.mp4`(3분, 영어 내레이션)를 받아
-   YouTube(일부 공개)나 Loom에 올리고, 링크를 Links 칸의 "Demo video"에 넣습니다.
-   영상 링크를 바로 못 넣으면 일단 제출하고 나중에 Edit로 추가해도 됩니다. 마감 전 제출이 우선입니다.
+3. **데모 영상**: 이미 공개 링크가 있어 업로드하지 않아도 됩니다. Links 칸에 아래 GitHub 링크가 들어 있습니다.
+   (YouTube에 올리면 심사위원이 보기 더 편하므로, 시간이 되면 나중에 Edit로 링크를 바꿔도 됩니다.)
 4. 저장하고 제출합니다.
 
 추천 사항:
@@ -65,7 +64,7 @@ dApp (DeFi) · Realm
 - Testnet realm path: gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8
 - Math package: gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3
 - Code: https://github.com/mycyi1994-hash/Pluto/tree/claude/practical-lamport-gg6elw
-- Demo video: (YouTube/Loom 링크 — 원본은 docs/demo/funnel-demo.mp4)
+- Demo video (3 min, narrated): https://github.com/mycyi1994-hash/Pluto/blob/claude/practical-lamport-gg6elw/docs/demo/funnel-demo.mp4
 - Deployer address: g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8
 
 ### Description (Details)
