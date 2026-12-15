@@ -244,3 +244,71 @@ func TestTickDeltaMatchesReference(t *testing.T) {
 		}
 	}
 }
+
+func TestSwapAmountPairMatchesSingleSided(t *testing.T) {
+	tick := int32(13656)
+	sp := sqrtAt(tick)
+	lo, hi := RangeTicks(tick, 60, 1000)
+	a, b := sqrtAt(lo), sqrtAt(hi)
+	for _, fee := range []uint64{0, 3000, 4500} {
+		single0 := SwapAmount(sp, a, b, 10_000_000, true, fee)
+		s0, z0 := SwapAmountPair(sp, a, b, 10_000_000, 0, fee)
+		if !z0 || AbsDiff(int32(s0), int32(single0)) > 2 {
+			t.Errorf("fee %d token0: pair=%d,%v single=%d", fee, s0, z0, single0)
+		}
+		single1 := SwapAmount(sp, a, b, 10_000_000, false, fee)
+		s1, z1 := SwapAmountPair(sp, a, b, 0, 10_000_000, fee)
+		if z1 || AbsDiff(int32(s1), int32(single1)) > 2 {
+			t.Errorf("fee %d token1: pair=%d,%v single=%d", fee, s1, z1, single1)
+		}
+	}
+}
+
+func TestSwapAmountPairBalancedAndOutOfRange(t *testing.T) {
+	sp := sqrtAt(0)
+	a, b := sqrtAt(-600), sqrtAt(600)
+	// price 1, symmetric range: equal amounts need no swap
+	if s, _ := SwapAmountPair(sp, a, b, 1_000_000, 1_000_000, 3000); s > 1 {
+		t.Errorf("balanced input swapped %d", s)
+	}
+	if s, z := SwapAmountPair(sp, a, b, 0, 0, 3000); s != 0 || z {
+		t.Errorf("empty input: %d %v", s, z)
+	}
+	// range entirely above the price needs only token0: sell all token1
+	hiA, hiB := sqrtAt(600), sqrtAt(1200)
+	if s, z := SwapAmountPair(sp, hiA, hiB, 5_000, 7_000, 3000); z || s != 7_000 {
+		t.Errorf("range above price: %d %v, want all 7000 token1", s, z)
+	}
+	// range entirely below the price needs only token1: sell all token0
+	loA, loB := sqrtAt(-1200), sqrtAt(-600)
+	if s, z := SwapAmountPair(sp, loA, loB, 5_000, 7_000, 3000); !z || s != 5_000 {
+		t.Errorf("range below price: %d %v, want all 5000 token0", s, z)
+	}
+}
+
+// Moving a lopsided holding into a new range should leave almost nothing.
+func TestSwapAmountPairLeavesLittleDust(t *testing.T) {
+	tick := int32(13656)
+	sp := sqrtAt(tick)
+	lo, hi := RangeTicks(tick, 60, 500)
+	a, b := sqrtAt(lo), sqrtAt(hi)
+	fee := uint64(4500)
+	cases := [][2]int64{{9_000_000, 1_000_000}, {100_000, 40_000_000}, {3_000_000, 11_000_000}}
+	for _, c := range cases {
+		amt0, amt1 := c[0], c[1]
+		s, zeroForOne := SwapAmountPair(sp, a, b, amt0, amt1, fee)
+		out := QuoteOut(sp, s, zeroForOne, fee)
+		if zeroForOne {
+			amt0, amt1 = amt0-s, amt1+out
+		} else {
+			amt0, amt1 = amt0+out, amt1-s
+		}
+		liq := gnsmath.GetLiquidityForAmounts(sp, a, b, u256.NewUint(uint64(amt0)), u256.NewUint(uint64(amt1)))
+		used0, used1 := gnsmath.GetAmountsForLiquidity(sp, a, b, liq)
+		left0 := amt0 - int64(used0.Uint64())
+		left1 := amt1 - int64(used1.Uint64())
+		if left0*10000 > amt0+10000 || left1*10000 > amt1+10000 {
+			t.Errorf("%v: too much dust left0=%d/%d left1=%d/%d", c, left0, amt0, left1, amt1)
+		}
+	}
+}

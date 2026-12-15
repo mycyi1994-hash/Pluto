@@ -88,3 +88,36 @@ func TestAmountLabelWugnot(t *testing.T) {
 		t.Errorf("amountLabel = %q", got)
 	}
 }
+
+func TestRebalanceAndWalletRoutes(t *testing.T) {
+	if Render("rebalance") == "" || Render("rebalance?id=x") == "" {
+		t.Error("empty rebalance form")
+	}
+	if Render("wallet") == "" || Render("wallet?addr=nope") == "" {
+		t.Error("empty wallet form")
+	}
+	w := Render("wallet?addr=g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8")
+	if w == "" {
+		t.Error("empty wallet page")
+	}
+	if actionLabel("rebalance") != "rebalance" {
+		t.Error("actionLabel rebalance")
+	}
+}
+
+func TestPositionTracking(t *testing.T) {
+	a := address("g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8")
+	if len(PositionsOf(a)) != 0 {
+		t.Fatal("fresh wallet should have no positions")
+	}
+	trackPosition(a, 41)
+	trackPosition(a, 44)
+	ids := PositionsOf(a)
+	if len(ids) != 2 || ids[0] != 41 || ids[1] != 44 {
+		t.Fatalf("PositionsOf = %v", ids)
+	}
+	ids[0] = 99 // callers get a copy
+	if PositionsOf(a)[0] != 41 {
+		t.Error("PositionsOf leaked internal slice")
+	}
+}

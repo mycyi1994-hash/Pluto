@@ -228,6 +228,63 @@ func SwapAmount(sqrtPrice, sqrtLower, sqrtUpper *u256.Uint, amountIn int64, zero
 	return int64(s.Uint64())
 }
 
+// SwapAmountPair is SwapAmount for an input of both tokens, e.g. a position
+// being moved to a new range. It returns how much to swap and in which
+// direction (zeroForOne: sell token0) so that the holdings after the swap
+// match the range's token ratio.
+//
+// With x = amount0 valued in token1 at the current price, y = amount1, the
+// range's values v0, v1 and f the fee fraction:
+//
+//	v1*x > v0*y: sell token0 worth w = (v1*x - v0*y) / (v1 + v0*(1-f))
+//	otherwise:   sell token1      t = (v0*y - v1*x) / (v0 + v1*(1-f))
+//
+// With amount1 = 0 this is SwapAmount for a token0 input, and likewise for
+// token1. Price impact is not modelled.
+func SwapAmountPair(sqrtPrice, sqrtLower, sqrtUpper *u256.Uint, amount0, amount1 int64, feePips uint64) (int64, bool) {
+	if amount0 < 0 || amount1 < 0 {
+		panic("zapmath: amounts must not be negative")
+	}
+	if feePips >= FeeDenominator {
+		panic("zapmath: fee must be below 100%")
+	}
+	if amount0 == 0 && amount1 == 0 {
+		return 0, false
+	}
+	v0, v1 := RangeValues(sqrtPrice, sqrtLower, sqrtUpper)
+	x := u256.MulDiv(u256.MulDiv(u256.NewUint(uint64(amount0)), sqrtPrice, q96), sqrtPrice, q96)
+	y := u256.NewUint(uint64(amount1))
+
+	lhs := new(u256.Uint).Mul(v1, x) // excess token0 value, scaled
+	rhs := new(u256.Uint).Mul(v0, y) // excess token1 value, scaled
+	fee := u256.NewUint(FeeDenominator)
+	keep := u256.NewUint(FeeDenominator - feePips)
+
+	if lhs.Gt(rhs) {
+		diff := new(u256.Uint).Sub(lhs, rhs)
+		denom := new(u256.Uint).Add(new(u256.Uint).Mul(v1, fee), new(u256.Uint).Mul(v0, keep))
+		w := u256.MulDiv(diff, fee, denom) // token1 terms
+		// back to token0 at the same price
+		s := u256.MulDiv(u256.MulDiv(w, q96, sqrtPrice), q96, sqrtPrice)
+		return capAmount(s, amount0), true
+	}
+	diff := new(u256.Uint).Sub(rhs, lhs)
+	if diff.IsZero() {
+		return 0, false
+	}
+	denom := new(u256.Uint).Add(new(u256.Uint).Mul(v0, fee), new(u256.Uint).Mul(v1, keep))
+	t := u256.MulDiv(diff, fee, denom)
+	return capAmount(t, amount1), false
+}
+
+// capAmount converts v to int64, at most limit.
+func capAmount(v *u256.Uint, limit int64) int64 {
+	if !v.IsUint64() || v.Uint64() > uint64(limit) {
+		return limit
+	}
+	return int64(v.Uint64())
+}
+
 // QuoteOut estimates the output of swapping amountIn at sqrtPrice with
 // feePips taken, ignoring price impact. It is used to bound a swap's minimum
 // output against the price the user saw.

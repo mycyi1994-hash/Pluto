@@ -18,7 +18,7 @@ import (
 	"gno.land/r/gnoswap/position"
 	"gno.land/r/gnoswap/router"
 
-	zapmath "gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v2"
+	zapmath "gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3"
 )
 
 // ExitPlan is a ZapOut worked out against the pool's current state.
@@ -99,10 +99,7 @@ func ZapOut(
 	startSell := sellTok.BalanceOf(self)
 
 	// 1. Take the NFT, empty the position, give the NFT back.
-	tid := tokenID(positionId)
-	checkErr(gnft.TransferFrom(cross(cur), caller, self, tid))
-	position.DecreaseLiquidity(cross(cur), positionId, plan.Liquidity, "0", "0", deadline)
-	checkErr(gnft.TransferFrom(cross(cur), self, caller, tid))
+	emptyPosition(cur, caller, positionId, plan.Liquidity, deadline)
 
 	// 2. Sell the other side for tokenOut.
 	sellAmount := sellTok.BalanceOf(self) - startSell
@@ -113,21 +110,7 @@ func ZapOut(
 	if sellAmount > 0 {
 		quote := quoteAtTick(refTick, sellAmount, plan.ZeroForOne, plan.FeePips)
 		if quote > 0 {
-			minOut := zapmath.ApplySlippage(quote, uint64(slippageBps))
-			approve(cur, plan.SellToken, routerAddr, sellAmount)
-			route := plan.SellToken + ":" + tokenOut + ":" + strconv.FormatUint(uint64(plan.Fee), 10)
-			router.ExactInSwapRoute(
-				cross(cur),
-				plan.SellToken,
-				tokenOut,
-				strconv.FormatInt(sellAmount, 10),
-				route,
-				"100",
-				strconv.FormatInt(minOut, 10),
-				deadline,
-				"",
-			)
-			approve(cur, plan.SellToken, routerAddr, 0)
+			swap(cur, plan.SellToken, tokenOut, plan.Fee, sellAmount, zapmath.ApplySlippage(quote, uint64(slippageBps)), deadline)
 			sold = sellAmount
 		}
 	}
@@ -240,6 +223,36 @@ func MakeExitPlan(positionId uint64, tokenOut string) ExitPlan {
 		EstimateOut: keep + quoted,
 		Approved:    isApproved(owner, positionId),
 	}
+}
+
+// emptyPosition moves the caller's NFT to Funnel, removes all of its
+// liquidity (principal and uncollected fees come to Funnel) and hands the NFT
+// straight back. Funnel is the owner only between these calls.
+func emptyPosition(cur realm, caller address, positionId uint64, liquidity string, deadline int64) {
+	self := cur.Address()
+	tid := tokenID(positionId)
+	checkErr(gnft.TransferFrom(cross(cur), caller, self, tid))
+	position.DecreaseLiquidity(cross(cur), positionId, liquidity, "0", "0", deadline)
+	checkErr(gnft.TransferFrom(cross(cur), self, caller, tid))
+}
+
+// swap sells amountIn of tokenIn for tokenOut through the GnoSwap router on
+// the single pool of the given fee tier, and resets the router allowance.
+func swap(cur realm, tokenIn, tokenOut string, fee uint32, amountIn, minOut int64, deadline int64) {
+	approve(cur, tokenIn, routerAddr, amountIn)
+	route := tokenIn + ":" + tokenOut + ":" + strconv.FormatUint(uint64(fee), 10)
+	router.ExactInSwapRoute(
+		cross(cur),
+		tokenIn,
+		tokenOut,
+		strconv.FormatInt(amountIn, 10),
+		route,
+		"100",
+		strconv.FormatInt(minOut, 10),
+		deadline,
+		"",
+	)
+	approve(cur, tokenIn, routerAddr, 0)
 }
 
 func tokenID(positionId uint64) grc721.TokenID {

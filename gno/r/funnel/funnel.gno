@@ -12,7 +12,7 @@
 // holds funds between transactions.
 //
 // The math (tick range from a percentage band, optimal swap share) lives in
-// gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v2 and is
+// gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3 and is
 // integer-only.
 package funnel
 
@@ -34,7 +34,7 @@ import (
 	"gno.land/r/gnoswap/position"
 	"gno.land/r/gnoswap/router"
 
-	zapmath "gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v2"
+	zapmath "gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3"
 )
 
 const (
@@ -55,15 +55,18 @@ var (
 
 	totalZaps  int64
 	totalExits int64
+	totalRebalances int64
 	users     avl.Tree // address string -> zap count (int64)
 	pools     avl.Tree // pool path -> zap count (int64)
+	owned     avl.Tree // address string -> []uint64, positions Funnel minted for that wallet
 	recent    []ZapRecord
 )
 
 // ZapRecord is what Funnel remembers about one zap, for its Render page.
-// Kind is "in" (ZapIn) or "out" (ZapOut). For "out", TokenIn is the token
-// paid out, AmountIn the amount paid out and Swapped the other token's
-// amount that was sold.
+// Kind is "in" (ZapIn), "out" (ZapOut) or "rebalance". For "out", TokenIn
+// is the token paid out, AmountIn the amount paid out and Swapped the other
+// token's amount that was sold. For "rebalance", FromID is the old position,
+// PositionID the new one, and TokenIn the token that was sold.
 type ZapRecord struct {
 	Kind       string
 	Height     int64
@@ -79,6 +82,7 @@ type ZapRecord struct {
 	Used1      int64
 	Refund0    int64
 	Refund1    int64
+	FromID     uint64
 }
 
 // Plan is a zap worked out against the pool's current state.
@@ -161,57 +165,13 @@ func ZapIn(
 	tokOutKey := tokenOther
 	if plan.SwapAmount > 0 {
 		minOut := zapmath.ApplySlippage(quoteAtTick(refTick, plan.SwapAmount, plan.ZeroForOne, plan.FeePips), uint64(slippageBps))
-		approve(cur, tokInKey, routerAddr, plan.SwapAmount)
-		route := tokInKey + ":" + tokOutKey + ":" + strconv.FormatUint(uint64(plan.Fee), 10)
-		router.ExactInSwapRoute(
-			cross(cur),
-			tokInKey,
-			tokOutKey,
-			strconv.FormatInt(plan.SwapAmount, 10),
-			route,
-			"100",
-			strconv.FormatInt(minOut, 10),
-			deadline,
-			"",
-		)
-		approve(cur, tokInKey, routerAddr, 0)
+		swap(cur, tokInKey, tokOutKey, plan.Fee, plan.SwapAmount, minOut, deadline)
 	}
 
-	// 3. Mint the position to the caller with everything this zap now holds.
-	have0 := tok0.BalanceOf(self) - start0
-	have1 := tok1.BalanceOf(self) - start1
-	if have0 < 0 || have1 < 0 {
-		panic("funnel: balance went down during zap")
-	}
-	approve(cur, plan.Token0, poolAddr, have0)
-	approve(cur, plan.Token1, poolAddr, have1)
-	positionID, liquidity, used0Str, used1Str := position.Mint(
-		cross(cur),
-		plan.Token0,
-		plan.Token1,
-		plan.Fee,
-		plan.TickLower,
-		plan.TickUpper,
-		strconv.FormatInt(have0, 10),
-		strconv.FormatInt(have1, 10),
-		"0",
-		"0",
-		deadline,
-		caller,
-		"",
-	)
-	approve(cur, plan.Token0, poolAddr, 0)
-	approve(cur, plan.Token1, poolAddr, 0)
-
-	// 4. Refund what the position did not take.
-	refund0 := tok0.BalanceOf(self) - start0
-	refund1 := tok1.BalanceOf(self) - start1
-	if refund0 > 0 {
-		checkErr(tok0.RealmTeller(0, cur).Transfer(0, cur, caller, refund0))
-	}
-	if refund1 > 0 {
-		checkErr(tok1.RealmTeller(0, cur).Transfer(0, cur, caller, refund1))
-	}
+	// 3. Mint the position to the caller with everything this zap now holds,
+	// and refund what the position did not take.
+	positionID, liquidity, used0Str, used1Str, refund0, refund1 := mintAndRefund(
+		cur, caller, plan.Token0, plan.Token1, plan.Fee, plan.TickLower, plan.TickUpper, start0, start1, deadline)
 
 	used0 := mustParseInt(used0Str)
 	used1 := mustParseInt(used1Str)
@@ -317,6 +277,59 @@ func MakePlan(tokenIn string, amountIn int64, tokenOther string, fee uint32, ran
 	}
 }
 
+// mintAndRefund mints a position to the caller with everything Funnel holds
+// above start0/start1, then refunds what the position did not take and resets
+// the pool allowances. It returns the position id, its liquidity, the
+// amounts used and the refunds.
+func mintAndRefund(
+	cur realm,
+	caller address,
+	token0, token1 string,
+	fee uint32,
+	tickLower, tickUpper int32,
+	start0, start1 int64,
+	deadline int64,
+) (uint64, string, string, string, int64, int64) {
+	self := cur.Address()
+	tok0 := mustToken(token0)
+	tok1 := mustToken(token1)
+	have0 := tok0.BalanceOf(self) - start0
+	have1 := tok1.BalanceOf(self) - start1
+	if have0 < 0 || have1 < 0 {
+		panic("funnel: balance went down during zap")
+	}
+	approve(cur, token0, poolAddr, have0)
+	approve(cur, token1, poolAddr, have1)
+	positionID, liquidity, used0, used1 := position.Mint(
+		cross(cur),
+		token0,
+		token1,
+		fee,
+		tickLower,
+		tickUpper,
+		strconv.FormatInt(have0, 10),
+		strconv.FormatInt(have1, 10),
+		"0",
+		"0",
+		deadline,
+		caller,
+		"",
+	)
+	approve(cur, token0, poolAddr, 0)
+	approve(cur, token1, poolAddr, 0)
+
+	refund0 := tok0.BalanceOf(self) - start0
+	refund1 := tok1.BalanceOf(self) - start1
+	if refund0 > 0 {
+		checkErr(tok0.RealmTeller(0, cur).Transfer(0, cur, caller, refund0))
+	}
+	if refund1 > 0 {
+		checkErr(tok1.RealmTeller(0, cur).Transfer(0, cur, caller, refund1))
+	}
+	trackPosition(caller, positionID)
+	return positionID, liquidity, used0, used1, refund0, refund1
+}
+
 // quoteAtTick quotes a swap at the price of refTick, the price the user
 // signed against.
 func quoteAtTick(refTick int32, amountIn int64, zeroForOne bool, feePips uint64) int64 {
@@ -336,9 +349,12 @@ func mustToken(key string) *grc20.Token {
 }
 
 func record(r ZapRecord) {
-	if r.Kind == "out" {
+	switch r.Kind {
+	case "out":
 		totalExits++
-	} else {
+	case "rebalance":
+		totalRebalances++
+	default:
 		totalZaps++
 	}
 	userKey := r.User.String()
@@ -359,6 +375,30 @@ func record(r ZapRecord) {
 	}
 }
 
+// trackPosition remembers that Funnel minted positionId for user, for the
+// wallet page.
+func trackPosition(user address, positionId uint64) {
+	key := user.String()
+	var ids []uint64
+	if v := owned.Get(key); v != nil {
+		ids = v.([]uint64)
+	}
+	owned.Set(key, append(ids, positionId))
+}
+
+// PositionsOf returns the ids of positions Funnel minted for user, oldest
+// first. They may since have been closed, moved or transferred.
+func PositionsOf(user address) []uint64 {
+	v := owned.Get(user.String())
+	if v == nil {
+		return nil
+	}
+	ids := v.([]uint64)
+	out := make([]uint64, len(ids))
+	copy(out, ids)
+	return out
+}
+
 func mustParseInt(s string) int64 {
 	v, err := strconv.ParseInt(s, 10, 64)
 	checkErr(err)
@@ -376,6 +416,9 @@ func TotalZaps() int64 { return totalZaps }
 
 // TotalExits returns how many ZapOut calls Funnel has executed.
 func TotalExits() int64 { return totalExits }
+
+// TotalRebalances returns how many Rebalance calls Funnel has executed.
+func TotalRebalances() int64 { return totalRebalances }
 
 // UniqueUsers returns how many distinct addresses have zapped.
 func UniqueUsers() int { return users.Size() }
