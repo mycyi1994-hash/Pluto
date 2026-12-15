@@ -14,6 +14,11 @@ affair:
 Funnel holds no funds between transactions. Everything works from gnoweb with a
 wallet such as Adena (forms on the realm's own pages), or from `gnokey`.
 
+**Try it:** [live on Onyx testnet](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7) ·
+[a quote](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7:quote?in=gno.land%2Fr%2Fgnoland%2Fwugnot.wugnot&other=gno.land%2Fr%2Fgnoswap%2Fgns.GNS&amount=10000000&fee=3000&range=1000) ·
+[a wallet](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7:wallet?addr=g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8) ·
+[source](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7$source)
+
 ![Funnel home page on gnoweb](docs/images/home.png)
 
 **Demo video:** [`docs/demo/funnel-demo.mp4`](docs/demo/funnel-demo.mp4) (3 minutes, narrated).
