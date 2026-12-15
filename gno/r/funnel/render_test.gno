@@ -1,6 +1,9 @@
 package funnel
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestLabels(t *testing.T) {
 	cases := map[uint64]string{3000: "0.3%", 500: "0.05%", 100: "0.01%", 10000: "1%", 3150: "0.315%", 0: "0%"}
@@ -119,5 +122,19 @@ func TestPositionTracking(t *testing.T) {
 	ids[0] = 99 // callers get a copy
 	if PositionsOf(a)[0] != 41 {
 		t.Error("PositionsOf leaked internal slice")
+	}
+}
+
+func TestSafeReasonEscapes(t *testing.T) {
+	got := safeReason("bad [Approve](https://evil.example)\n# `x` <b>")
+	if strings.Contains(got, "\n") || strings.Count(got, "`") != 2 || strings.Contains(got, "<") {
+		t.Fatalf("unsafe reason: %q", got)
+	}
+	if got[0] != '`' || got[len(got)-1] != '`' {
+		t.Fatalf("not wrapped in code: %q", got)
+	}
+	long := safeReason(strings.Repeat("a", 500))
+	if len(long) > 170 {
+		t.Fatalf("not truncated: %d", len(long))
 	}
 }

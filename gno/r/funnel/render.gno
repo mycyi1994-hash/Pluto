@@ -48,7 +48,7 @@ func Render(path string) string {
 	}
 }
 
-// homeLink is the gnoweb path of this realm, e.g. /r/<addr>/funnel/v7.
+// homeLink is the gnoweb path of this realm, e.g. /r/<addr>/funnel/v8.
 func homeLink() string {
 	return strings.TrimPrefix(selfPath, "gno.land")
 }
@@ -150,7 +150,7 @@ func renderQuote(query string) (out string) {
 
 	defer func() {
 		if r := recover(); r != nil {
-			out = b.String() + ufmt.Sprintf("**This zap cannot be planned:** %v\n\n", r) + quoteForm(in, other, amountStr, feeStr, rangeStr)
+			out = b.String() + "**This zap cannot be planned:** " + safeReason(r) + "\n\n" + quoteForm(in, other, amountStr, feeStr, rangeStr)
 		}
 	}()
 
@@ -212,7 +212,7 @@ func renderExit(query string) (out string) {
 
 	defer func() {
 		if r := recover(); r != nil {
-			out = b.String() + ufmt.Sprintf("**This exit cannot be planned:** %v\n\n", r) + exitForm(idStr, tokenOut)
+			out = b.String() + "**This exit cannot be planned:** " + safeReason(r) + "\n\n" + exitForm(idStr, tokenOut)
 		}
 	}()
 
@@ -430,7 +430,7 @@ func renderRebalance(query string) (out string) {
 
 	defer func() {
 		if r := recover(); r != nil {
-			out = b.String() + ufmt.Sprintf("**This rebalance cannot be planned:** %v\n\n", r) + rebalanceForm(idStr, rangeStr)
+			out = b.String() + "**This rebalance cannot be planned:** " + safeReason(r) + "\n\n" + rebalanceForm(idStr, rangeStr)
 		}
 	}()
 
@@ -614,4 +614,23 @@ func rebalanceURL(id uint64, rangeBps int64) string {
 	q.Set("id", strconv.FormatUint(id, 10))
 	q.Set("range", strconv.FormatInt(rangeBps, 10))
 	return homeLink() + ":rebalance?" + q.Encode()
+}
+
+// safeReason turns a recovered panic into one line of inline code, so text
+// that came from the query string can never render as a link or markup.
+func safeReason(r interface{}) string {
+	msg := ufmt.Sprintf("%v", r)
+	msg = strings.NewReplacer("`", "'", "\n", " ", "\r", " ", "<", "(", ">", ")").Replace(msg)
+	if len(msg) > 160 {
+		msg = msg[:160] + "..."
+	}
+	return "`" + msg + "`"
+}
+
+// shortKey trims a user-supplied token key before it is echoed in an error.
+func shortKey(key string) string {
+	if len(key) > 80 {
+		return key[:80] + "..."
+	}
+	return key
 }

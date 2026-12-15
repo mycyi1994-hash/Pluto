@@ -65,6 +65,7 @@ func Rebalance(
 ) (uint64, string, int64, int64) {
 	caller := cur.Previous().Address()
 	self := cur.Address()
+	assertNoNativeCoins()
 
 	if slippageBps < 0 || slippageBps > MaxSlippageBps {
 		panic(ufmt.Sprintf("funnel: slippageBps must be between 0 and %d", MaxSlippageBps))

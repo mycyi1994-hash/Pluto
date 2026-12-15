@@ -14,14 +14,14 @@ affair:
 Funnel holds no funds between transactions. Everything works from gnoweb with a
 wallet such as Adena (forms on the realm's own pages), or from `gnokey`.
 
-**Try it:** [live on Onyx testnet](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7) ·
-[a quote](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7:quote?in=gno.land%2Fr%2Fgnoland%2Fwugnot.wugnot&other=gno.land%2Fr%2Fgnoswap%2Fgns.GNS&amount=10000000&fee=3000&range=1000) ·
-[a wallet](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7:wallet?addr=g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8) ·
-[source](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7$source)
+**Try it:** [live on Onyx testnet](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8) ·
+[a quote](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8:quote?in=gno.land%2Fr%2Fgnoland%2Fwugnot.wugnot&other=gno.land%2Fr%2Fgnoswap%2Fgns.GNS&amount=10000000&fee=3000&range=1000) ·
+[a wallet](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8:wallet?addr=g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8) ·
+[source](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8$source)
 
 ![Funnel home page on gnoweb](docs/images/home.png)
 
-**Demo video:** [`docs/demo/funnel-demo.mp4`](docs/demo/funnel-demo.mp4) (3 minutes, narrated).
+**Demo video:** [`docs/demo/funnel-demo.mp4`](docs/demo/funnel-demo.mp4) (3 minutes, narrated; recorded on v7, whose pages are the same as v8).
 
 Built for the Gnome Tavern hackathon on Gno.land.
 
@@ -50,7 +50,7 @@ already filled with the numbers, including the tick you were quoted.
 
 | Page | Path | What it does |
 | --- | --- | --- |
-| Home | `funnel/v7` | How it works, one-click approval links, forms for every action, live activity |
+| Home | `funnel/v8` | How it works, one-click approval links, forms for every action, live activity |
 | Quote | `:quote?in=&other=&amount=&fee=&range=` | ZapIn plan (ticks, swap, kept amount) and a prefilled `ZapIn` form |
 | Wallet | `:wallet?addr=` | Every position Funnel minted for a wallet: in range or not, worth now, exit and rebalance links |
 | Exit | `:exit?id=&out=` | Single-token payout estimate, NFT approval status, prefilled `ZapOut` form |
@@ -63,7 +63,7 @@ already filled with the numbers, including the tick you were quoted.
 3. Open the quote page and submit the prefilled form, or:
 
 ```
-gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7 -func ZapIn \
+gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8 -func ZapIn \
   -args gno.land/r/gnoland/wugnot.wugnot  `# tokenIn` \
   -args 4000000                           `# amountIn, base units` \
   -args gno.land/r/gnoswap/gns.GNS        `# tokenOther` \
@@ -84,11 +84,11 @@ Both act on a position NFT you own, so approve Funnel for that NFT once
 (`gno.land/r/gnoswap/gnft.Approve(<funnel address>, <id>)`; the pages link it).
 
 ```
-gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7 -func ZapOut \
+gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8 -func ZapOut \
   -args 47 -args gno.land/r/gnoswap/gns.GNS -args 13634 -args 100 -args 0 \
   -gas-fee 500000ugnot -gas-wanted 450000000 -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>
 
-gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7 -func Rebalance \
+gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8 -func Rebalance \
   -args 48 -args 300 -args 13634 -args 100 -args 0 \
   -gas-fee 500000ugnot -gas-wanted 450000000 -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>
 ```
@@ -113,18 +113,29 @@ dependency on Funnel and can be imported on its own.
 
 | Network | Realm | Math package |
 | --- | --- | --- |
-| Onyx testnet (`onyx-1`) | [`gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7`](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7) | [`gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3`](https://onyx.testnets.gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3) |
+| Onyx testnet (`onyx-1`) | [`gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8`](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8) | [`gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3`](https://onyx.testnets.gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3) |
 | Mainnet (`gnoland-1`) | pending: same paths and code, deployed with the same key once the hackathon's mainnet GNOT arrives | |
 
-Funnel v7's address (approve this one): `g1wlapg04s5dh69g73wmjg9jrr00vee66xlvkel5`.
-Earlier versions stay on Onyx because package paths are permanent; v7 is current.
+Funnel v8's address (approve this one): `g1f6krkp5l7hlem32z3zl0zxu8ummlhrpg6xmglr`.
+Earlier versions stay on Onyx because package paths are permanent; v8 is current. v8 is v7 plus
+two hardening fixes from a final review: calls that carry native GNOT are rejected (GNOT
+sent with a call could otherwise be left in the realm), and error text shown on the planning
+pages is rendered as inline code, so a crafted link cannot inject markdown or a fake link.
 
 ### Verified on Onyx
 
 Real transactions against the live GnoSwap wugnot/GNS 0.3% pool. After every call
 Funnel's own wugnot and GNS balances were zero and every NFT was back with its owner.
 
-**v7 (current):**
+**v8 (current):**
+
+| Tx | Call | Result | Gas |
+| --- | --- | --- | --- |
+| `jOimTijWfHM2ulb+5BezgmdGU6jzSyjeDGMlZxhqb38=` (height 1884477) | ZapIn 3 wugnot, ±10% | position #50 minted to the caller | 278M |
+| `jf+yhMaJ2RFn12Pbg6ko+xsasyi8Aqs3u6+Lan6Cc48=` (height 1884481) | ZapOut #50 → GNS | **11.638493 GNS** paid out; exit page estimated 11.639206 (0.006% off) | 223M |
+| ZapIn with `-send 1ugnot` | native-coin guard | reverts with `funnel: do not send native coins; wrap GNOT into wugnot first` | |
+
+**v7 (same swap, mint and exit code as v8):**
 
 | Tx | Call | Result | Gas |
 | --- | --- | --- | --- |
@@ -151,7 +162,9 @@ Guards, checked on the same pool:
 - a ZapIn above the caller's balance reverts with `insufficient balance`;
 - ZapOut or Rebalance of someone else's position reverts with `position #1 is owned by g1semyl…, not the caller`;
 - before the NFT approval they revert with `approve Funnel (…) for position NFT #45 first`;
-- Rebalance of an emptied position reverts with `position #46 has no liquidity`.
+- Rebalance of an emptied position reverts with `position #46 has no liquidity`;
+- any call that carries native GNOT reverts (v8), so GNOT can never be stranded in Funnel;
+- a planning page opened with a crafted token key shows the error as inline code, never as a link (v8).
 
 ## How it works
 

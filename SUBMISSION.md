@@ -8,7 +8,7 @@
 | 조건 | 상태 |
 | --- | --- |
 | DoraHacks에 BUIDL 제출 | **해야 함: 아래 1~4단계** |
-| 테스트넷에 GPAS 통과하고 살아 있음 | 완료: `funnel/v7`, `zapmath/v3` 모두 passed, live |
+| 테스트넷에 GPAS 통과하고 살아 있음 | 완료: `funnel/v8`, `zapmath/v3` 모두 passed, live |
 | 1차 내부 심사(심사 기준 점수) | README, 데모 영상, 실제 거래 검증까지 준비 완료 |
 | 테스트넷 배포 주소 | `g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8` (메인넷도 같은 키로 배포) |
 
@@ -33,7 +33,7 @@
 
 ## 메인넷 (GNOT 도착 후 제가 처리)
 
-- 경로는 테스트넷과 같습니다: `gno.land/p/<주소>/zapmath/v3`, `gno.land/r/<주소>/funnel/v7`.
+- 경로는 테스트넷과 같습니다: `gno.land/p/<주소>/zapmath/v3`, `gno.land/r/<주소>/funnel/v8`.
 - 메인넷 GPAS는 통과 후 **1시간 뒤** 활성화됩니다. 메인넷 코드는 Onyx에서 통과한 코드와 같습니다.
 - 필요 GNOT(Onyx에서 실측, 저장 단가는 메인넷과 같은 100ugnot/byte):
   zapmath 보증금 1.87 + funnel 보증금 7.60 + 수수료 0.2 = **배포에 약 9.7 GNOT**,
@@ -43,8 +43,8 @@
 - 배포가 끝나면 **Edit → Details 맨 위**에 아래 두 줄을 넣고 저장합니다(마감 12/18 01:00 UTC):
 
 ```
-Mainnet deployment link: https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7
-Mainnet realm or package path: gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7
+Mainnet deployment link: https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8
+Mainnet realm or package path: gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8
 ```
 
 ---
@@ -61,8 +61,8 @@ One token in, one GnoSwap position out, and back: ZapIn, ZapOut and Rebalance fo
 dApp (DeFi) · Realm
 
 ### Links
-- Testnet deployment (gnoweb): https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7
-- Testnet realm path: gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7
+- Testnet deployment (gnoweb): https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8
+- Testnet realm path: gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8
 - Math package: gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3
 - Code: https://github.com/mycyi1994-hash/Pluto/tree/claude/practical-lamport-gg6elw
 - Demo video: (YouTube/Loom 링크 — 원본은 docs/demo/funnel-demo.mp4)
@@ -97,14 +97,16 @@ Funnel never holds funds between transactions.
 - Every action takes the tick the user was quoted and reverts if the pool moved beyond their slippage; every swap's minimum output is the quote at that tick minus slippage.
 - ZapOut and Rebalance: only the NFT owner, only after approving that NFT; Funnel holds it only between two calls in the same transaction.
 - Funnel only moves the caller's own tokens (balance deltas), refunds both sides and resets every allowance.
+- Calls carrying native GNOT are rejected, so nothing can be stranded in the realm; error text on the planning pages is shown as inline code, so a crafted link cannot inject markdown (both added in v8 after an internal security review).
 
 **Verified on Onyx testnet against GnoSwap's live wugnot/GNS 0.3% pool** (all hashes in the README)
-- ZapIn 4 wugnot, ±10% → position #48.
+- v8: ZapIn 3 wugnot, ±10% → position #50; ZapOut #50 → 11.638493 GNS against an estimate of 11.639206.
+- v7 (same swap/mint/exit code): ZapIn 4 wugnot, ±10% → position #48.
 - Rebalance #48 → ±3% → #49 in one call: one swap, refund 0.18% of one side.
 - ZapOut #47 → 14.870822 GNS, against an estimate of 14.871584 (0.005% off).
 - Earlier ZapOuts landed within 0.015% of their estimates.
 - After every call Funnel's balances are zero and every NFT is back with its owner.
-- Guards verified: stale quote, someone else's position, missing NFT approval, emptied position.
+- Guards verified: stale quote, someone else's position, missing NFT approval, emptied position, native GNOT attached.
 
 **Also for builders**: we found what sends a package to GPAS's manual review queue (a `Render` path that runs a function with both a deferred `recover()` and a direct `panic`) and documented the probes in the README.
 

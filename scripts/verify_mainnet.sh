@@ -1,12 +1,12 @@
 #!/bin/bash
-# After funnel/v7 is live on gnoland-1: wrap GNOT, approve, ZapIn, then ZapOut, printing tx hashes.
+# After funnel/v8 is live on gnoland-1: wrap GNOT, approve, ZapIn, then ZapOut, printing tx hashes.
 # Usage: verify_mainnet.sh <wrap ugnot, e.g. 2000000>
 set -e
 export PATH=$PATH:/root/go/bin
 S=$(cd $(dirname $0) && pwd)
 ROOT=$(cd $(dirname $0)/.. && pwd); K=${KEYS:-$ROOT/.keys}; ME=g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8; R=https://rpc.gno.land
 G="-chainid gnoland-1 -remote $R:443 -insecure-password-stdin -home $K/gnohome"
-F=gno.land/r/$ME/funnel/v7; W=gno.land/r/gnoland/wugnot.wugnot; GNS=gno.land/r/gnoswap/gns.GNS
+F=gno.land/r/$ME/funnel/v8; W=gno.land/r/gnoland/wugnot.wugnot; GNS=gno.land/r/gnoswap/gns.GNS
 AMT=${1:-2000000}
 FA=$(python3 $S/ev.py $R $F 'Address()' | grep -o 'g1[a-z0-9]*'); echo funnel $FA
 tx() { cat $K/passphrase.txt | gnokey maketx call "$@" -broadcast $G hackathon 2>&1 | grep -E "^OK|HASH|HEIGHT|GAS USED|Data:" | head -5; }

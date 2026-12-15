@@ -18,6 +18,7 @@ package funnel
 
 import (
 	"chain"
+	"chain/runtime/unsafe"
 	"chain/runtime"
 	"strconv"
 	"time"
@@ -126,6 +127,7 @@ func ZapIn(
 ) (uint64, string, int64, int64) {
 	caller := cur.Previous().Address()
 	self := cur.Address()
+	assertNoNativeCoins()
 
 	if amountIn <= 0 {
 		panic("funnel: amountIn must be positive")
@@ -340,10 +342,19 @@ func approve(cur realm, tokenKey string, spender address, amount int64) {
 	checkErr(mustToken(tokenKey).RealmTeller(0, cur).Approve(0, cur, spender, amount))
 }
 
+// assertNoNativeCoins rejects calls that carry native coins. Funnel only
+// moves GRC20 tokens, so GNOT sent along with a call would otherwise be left
+// in the realm with no way to get it back.
+func assertNoNativeCoins() {
+	if len(unsafe.OriginSend()) > 0 {
+		panic("funnel: do not send native coins; wrap GNOT into wugnot first")
+	}
+}
+
 func mustToken(key string) *grc20.Token {
 	tok := grc20reg.Get(key)
 	if tok == nil {
-		panic("funnel: token not in grc20reg: " + key)
+		panic("funnel: token not in grc20reg: " + shortKey(key))
 	}
 	return tok
 }
