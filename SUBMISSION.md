@@ -7,7 +7,7 @@
 
 | 조건 | 상태 |
 | --- | --- |
-| DoraHacks에 BUIDL 제출 | **해야 함: 아래 1~4단계** |
+| DoraHacks에 BUIDL 제출 | **완료 (12/16 한국 시간 오전 8시대)** |
 | 테스트넷에 GPAS 통과하고 살아 있음 | 완료: `funnel/v8`, `zapmath/v3` 모두 passed, live |
 | 1차 내부 심사(심사 기준 점수) | README, 데모 영상, 실제 거래 검증까지 준비 완료 |
 | 테스트넷 배포 주소 | `g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8` (메인넷도 같은 키로 배포) |
