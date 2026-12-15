@@ -48,7 +48,7 @@ func Render(path string) string {
 	}
 }
 
-// homeLink is the gnoweb path of this realm, e.g. /r/<addr>/funnel/v6.
+// homeLink is the gnoweb path of this realm, e.g. /r/<addr>/funnel/v7.
 func homeLink() string {
 	return strings.TrimPrefix(selfPath, "gno.land")
 }
@@ -100,15 +100,14 @@ func renderHome() string {
 	b.WriteString("\n")
 
 	b.WriteString("## Activity\n\n")
-	b.WriteString(ufmt.Sprintf("| Zaps in | Zaps out | Rebalances | Unique wallets | Pools used |\n| --- | --- | --- | --- | --- |\n| %d | %d | %d | %d | %d |\n\n", totalZaps, totalExits, totalRebalances, users.Size(), pools.Size()))
+	b.WriteString(ufmt.Sprintf("**%d** zaps in · **%d** zaps out · **%d** rebalances · **%d** wallets · **%d** pools\n\n", totalZaps, totalExits, totalRebalances, users.Size(), pools.Size()))
 	if len(recent) == 0 {
 		b.WriteString("_No zaps yet._\n\n")
 	} else {
-		b.WriteString("| Height | Wallet | Action | Pool | Position | Details |\n| --- | --- | --- | --- | --- | --- |\n")
 		for i := len(recent) - 1; i >= 0; i-- {
 			r := recent[i]
-			b.WriteString(ufmt.Sprintf("| %d | `%s` | %s | %s | #%d | %s |\n",
-				r.Height, short(r.User.String()), actionLabel(r.Kind), shortPool(r.PoolPath), r.PositionID, recordDetails(r)))
+			b.WriteString(ufmt.Sprintf("- **%s** #%d · %s · %s · `%s` at height %d\n",
+				actionLabel(r.Kind), r.PositionID, shortPool(r.PoolPath), recordDetails(r), short(r.User.String()), r.Height))
 		}
 		b.WriteString("\n")
 	}
@@ -488,8 +487,8 @@ func renderRebalance(query string) (out string) {
 }
 
 // gasLineBig ends the Rebalance snippet: emptying, swapping and minting use
-// about 450M-550M gas.
-const gasLineBig = "  -gas-fee 800000ugnot -gas-wanted 800000000 -broadcast -chainid <chain> -remote <rpc> <key>\n```\n\n"
+// about 320M gas.
+const gasLineBig = "  -gas-fee 500000ugnot -gas-wanted 450000000 -broadcast -chainid <chain> -remote <rpc> <key>\n```\n\n"
 
 // maxWalletRows bounds how many positions the wallet page evaluates.
 const maxWalletRows = 20
@@ -515,7 +514,6 @@ func renderWallet(query string) string {
 		b.WriteString(walletForm(addrStr))
 		return b.String()
 	}
-	b.WriteString("| Position | Pool | Ticks | Status | Worth now | Actions |\n| --- | --- | --- | --- | --- | --- |\n")
 	shown := 0
 	for i := len(ids) - 1; i >= 0 && shown < maxWalletRows; i-- {
 		b.WriteString(walletRow(addr, ids[i]))
@@ -550,16 +548,17 @@ func walletRow(addr address, id uint64) string {
 	}
 	parts := strings.Split(poolPath, ":")
 	if len(parts) != 3 {
-		return ufmt.Sprintf("| #%d | %s | | unknown pool | | |\n", id, poolPath)
+		return ufmt.Sprintf("### #%d\n\nUnknown pool `%s`.\n\n", id, poolPath)
 	}
 	token0, token1 := parts[0], parts[1]
-	ticks := ufmt.Sprintf("%d → %d", lower, upper)
+	head := ufmt.Sprintf("### #%d · %s", id, shortPool(poolPath))
+	ticks := ufmt.Sprintf("- Ticks %d → %d\n", lower, upper)
 
 	if liquidity == "" || liquidity == "0" {
-		return ufmt.Sprintf("| #%d | %s | %s | closed | | |\n", id, shortPool(poolPath), ticks)
+		return head + " · closed\n\n" + ticks + "\n"
 	}
 	if owner != addr {
-		return ufmt.Sprintf("| #%d | %s | %s | held by `%s` | | |\n", id, shortPool(poolPath), ticks, short(owner.String()))
+		return head + " · held by `" + short(owner.String()) + "`\n\n" + ticks + "\n"
 	}
 	tick, err := pool.GetSlot0Tick(poolPath)
 	if err != nil {
@@ -570,17 +569,20 @@ func walletRow(addr address, id uint64) string {
 		return unavailableRow(id, err)
 	}
 	amt0, amt1 := principal(u256.MustFromDecimal(sqrtStr), lower, upper, liquidity)
-	status := "in range"
+	status := " · in range"
 	if tick < lower || tick >= upper {
-		status = "**out of range**"
+		status = " · **out of range**, earning no fees"
 	}
-	actions := "[exit → " + symbol(token0) + "](" + exitURL(id, token0) + ") · [exit → " + symbol(token1) + "](" + exitURL(id, token1) + ") · [rebalance ±10%](" + rebalanceURL(id, 1000) + ")"
-	return ufmt.Sprintf("| #%d | %s | %s | %s | %s + %s | %s |\n",
-		id, shortPool(poolPath), ticks, status, amountLabel(token0, amt0), amountLabel(token1, amt1), actions)
+	var b strings.Builder
+	b.WriteString(head + status + "\n\n")
+	b.WriteString(ufmt.Sprintf("- Ticks %d → %d, pool now at %d\n", lower, upper, tick))
+	b.WriteString("- Worth now: " + amountLabel(token0, amt0) + " + " + amountLabel(token1, amt1) + "\n")
+	b.WriteString("- [Exit → " + symbol(token0) + "](" + exitURL(id, token0) + ") · [Exit → " + symbol(token1) + "](" + exitURL(id, token1) + ") · [Rebalance ±10%](" + rebalanceURL(id, 1000) + ") · [Rebalance ±3%](" + rebalanceURL(id, 300) + ")\n\n")
+	return b.String()
 }
 
 func unavailableRow(id uint64, err error) string {
-	return ufmt.Sprintf("| #%d | | | unavailable: %s | | |\n", id, err.Error())
+	return ufmt.Sprintf("### #%d\n\nUnavailable: %s\n\n", id, err.Error())
 }
 
 func rebalanceForm(id, rangeBps string) string {
