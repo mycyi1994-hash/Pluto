@@ -51,9 +51,32 @@ func TickDeltaForRatio(num, den uint64) int32 {
 	// target = num/den scaled by 2^96, rounded up so the found tick reaches it.
 	target := u256.MulDivRoundingUp(u256.NewUint(num), q96, u256.NewUint(den))
 
+	// Bracket the answer analytically so the binary search needs few steps.
+	// With x = num/den - 1 and d = ln(1+x)/ln(1.0001):
+	//   x/(1+x) <= ln(1+x) <= x  and  1/ln(1.0001) is in (10000.49, 10000.51),
+	// so 10000*x/(1+x) <= d <= 10000.51*x. The bounds are widened by one tick
+	// and clamped; the binary search below stays exact either way.
 	lo, hi := int32(0), MaxTick
+	excess := u256.NewUint(num - den)
+	// floor(10000 * x/(1+x)) = floor(10000*(num-den)/num), minus one tick
+	lower := u256.MulDiv(excess, u256.NewUint(10_000), u256.NewUint(num))
+	if lower.IsUint64() && lower.Uint64() < uint64(MaxTick) {
+		l := int32(lower.Uint64())
+		if l > 0 {
+			l--
+		}
+		lo = l
+	}
+	// ceil(10001 * x) + 1 = ceil(10001*(num-den)/den) + 1
+	upper := u256.MulDivRoundingUp(excess, u256.NewUint(10_001), u256.NewUint(den))
+	if upper.IsUint64() && upper.Uint64()+1 < uint64(MaxTick) {
+		hi = int32(upper.Uint64() + 1)
+	}
 	if priceX96AtTick(hi).Lt(target) {
-		return MaxTick
+		if hi == MaxTick {
+			return MaxTick
+		}
+		hi = MaxTick // bracket was off; fall back to the full search
 	}
 	for lo < hi {
 		mid := lo + (hi-lo)/2

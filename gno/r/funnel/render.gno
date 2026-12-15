@@ -33,7 +33,7 @@ func Render(path string) string {
 	}
 }
 
-// homeLink is the gnoweb path of this realm, e.g. /r/<addr>/funnel/v1.
+// homeLink is the gnoweb path of this realm, e.g. /r/<addr>/funnel/v2.
 func homeLink() string {
 	return strings.TrimPrefix(selfPath, "gno.land")
 }
@@ -82,7 +82,7 @@ func renderHome() string {
 	b.WriteString("- **Range:** a band of ±r around the current price becomes ticks with `1.0001^d ≥ 1+r` (upper) and `1.0001^d ≥ 1/(1−r)` (lower), found by binary search on GnoSwap's own tick math, then widened to the pool's tick spacing.\n")
 	b.WriteString("- **Swap share:** with the range's token values v0 (token0 side, priced in token1) and v1, and fee f, Funnel swaps `s = X·v1 / (v1 + v0·(1−f))` of a token0 input, or `s = Y·v0 / (v0 + v1·(1−f))` of a token1 input. All integer Q64.96 math.\n")
 	b.WriteString("- **Protection:** ZapIn takes the tick you were quoted. It reverts if the pool moved more than your slippage (1 tick = 1 bp), and the swap's minimum output is the quote at that tick minus your slippage.\n\n")
-	b.WriteString("Source: this realm and [`zapmath`](/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v1). Funnel is an independent project, not affiliated with Gno.land or GnoSwap.\n")
+	b.WriteString("Source: this realm and [`zapmath`](/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v2). Funnel is an independent project, not affiliated with Gno.land or GnoSwap.\n")
 	return b.String()
 }
 

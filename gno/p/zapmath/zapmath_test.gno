@@ -211,3 +211,36 @@ func TestAbsDiff(t *testing.T) {
 		t.Fatal("AbsDiff")
 	}
 }
+
+// referenceDelta is the plain full-range binary search the bracketed version
+// must agree with.
+func referenceDelta(num, den uint64) int32 {
+	target := u256.MulDivRoundingUp(u256.NewUint(num), q96, u256.NewUint(den))
+	lo, hi := int32(0), MaxTick
+	if priceX96AtTick(hi).Lt(target) {
+		return MaxTick
+	}
+	for lo < hi {
+		mid := lo + (hi-lo)/2
+		if priceX96AtTick(mid).Gte(target) {
+			hi = mid
+		} else {
+			lo = mid + 1
+		}
+	}
+	return lo
+}
+
+func TestTickDeltaMatchesReference(t *testing.T) {
+	cases := [][2]uint64{
+		{10001, 10000}, {10050, 10000}, {10500, 10000}, {11000, 10000}, {15000, 10000},
+		{20000, 10000}, {10000, 9000}, {10000, 5000}, {10000, 100}, {10000, 1},
+		{3, 2}, {1000003, 1000000}, {7, 7},
+	}
+	for _, c := range cases {
+		got, want := TickDeltaForRatio(c[0], c[1]), referenceDelta(c[0], c[1])
+		if got != want {
+			t.Errorf("TickDeltaForRatio(%d,%d) = %d, reference %d", c[0], c[1], got, want)
+		}
+	}
+}

@@ -9,7 +9,7 @@
 // take. Funnel never holds funds between transactions.
 //
 // The math (tick range from a percentage band, optimal swap share) lives in
-// gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v1 and is
+// gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v2 and is
 // integer-only.
 package funnel
 
@@ -31,7 +31,7 @@ import (
 	"gno.land/r/gnoswap/position"
 	"gno.land/r/gnoswap/router"
 
-	zapmath "gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v1"
+	zapmath "gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v2"
 )
 
 const (
