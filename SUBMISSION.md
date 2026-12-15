@@ -1,20 +1,48 @@
 # DoraHacks 제출 가이드 (Gnome Tavern)
 
-## 아침에 할 일 (한국 시간 오전 10시 = UTC 01:00 전에)
+## GNOT 신청 = BUIDL 제출입니다
+
+2차(마지막) GNOT는 **2026-12-16 01:00 UTC (한국 시간 16일 오전 10시)** 까지 다음을 통과한 빌드의
+**테스트넷 배포 주소**로 보내집니다(16일 13:00 UTC, 한국 시간 22시까지):
+
+| 조건 | 상태 |
+| --- | --- |
+| DoraHacks에 BUIDL 제출 | **해야 함: 아래 1~4단계** |
+| 테스트넷에 GPAS 통과하고 살아 있음 | 완료: `funnel/v7`, `zapmath/v3` 모두 passed, live |
+| 1차 내부 심사(심사 기준 점수) | README, 데모 영상, 실제 거래 검증까지 준비 완료 |
+| 테스트넷 배포 주소 | `g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8` (메인넷도 같은 키로 배포) |
+
+별도 신청서는 없습니다. 제출된 BUIDL의 테스트넷 링크로 배포 주소를 확인해 GNOT를 보냅니다.
+
+## 아침에 할 일 (한국 시간 오전 10시 전)
 
 1. https://dorahacks.io/hackathon/gnome-tavern 에 로그인하고 **Submit BUIDL**을 누릅니다.
-2. 아래 "붙여넣을 내용"을 칸마다 그대로 복사해 넣습니다.
-3. 저장하고 제출합니다. 2차 GNOT는 이 테스트넷 배포 주소로 지급됩니다:
-   `g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8`
-4. 데모 영상 링크는 아래 "데모 영상" 항목을 참고해 YouTube 등에 올린 뒤 넣습니다
-   (지금 없으면 비워 두고 나중에 Edit로 추가해도 됩니다).
-5. GNOT가 들어오면(늦어도 UTC 16일 13:00 = 한국 시간 16일 22:00) 메인넷 배포는 제가 합니다.
-   배포 후 Details 맨 위에 두 줄을 추가해야 합니다(아래 "메인넷 배포 후" 참고).
+2. 아래 "붙여넣을 내용"을 칸마다 복사해 넣습니다.
+3. **데모 영상**: GitHub에서 `docs/demo/funnel-demo.mp4`(3분, 영어 내레이션)를 받아
+   YouTube(일부 공개)나 Loom에 올리고, 링크를 Links 칸의 "Demo video"에 넣습니다.
+   영상 링크를 바로 못 넣으면 일단 제출하고 나중에 Edit로 추가해도 됩니다. 마감 전 제출이 우선입니다.
+4. 저장하고 제출합니다.
 
-저장소 주소에 관해: 지금 코드는 공개 저장소 `mycyi1994-hash/Pluto`의 브랜치
-`claude/practical-lamport-gg6elw`에 있습니다. 심사위원이 바로 보도록
-**이 브랜치를 기본 브랜치에 머지하거나, 저장소 이름을 Funnel로 바꾸는 것**을 추천합니다
-(GitHub 저장소 Settings에서 이름 변경 가능). 원하시면 제가 PR을 만들어 둘 수 있습니다.
+추천 사항:
+
+- **코드 링크**: 지금 코드는 공개 저장소 `mycyi1994-hash/Pluto`의 브랜치
+  `claude/practical-lamport-gg6elw`에 있습니다. main 브랜치에는 아직 예전 Pluto가 있으니,
+  이 브랜치를 main에 머지하거나 저장소 이름을 `funnel`로 바꾸는 것을 권합니다.
+  (Settings → Rename. 원하면 PR은 제가 만들어 둡니다.)
+- Discord `#gnome-tavern-hackathon`에 제출했다고 한 줄 남기면, 혹시 GNOT 지급이 누락될 때 문의하기 쉽습니다.
+
+## 메인넷 (GNOT 도착 후 제가 처리)
+
+- 경로는 테스트넷과 같습니다: `gno.land/p/<주소>/zapmath/v3`, `gno.land/r/<주소>/funnel/v7`.
+- 메인넷 GPAS는 통과 후 **1시간 뒤** 활성화됩니다. 메인넷 코드는 Onyx에서 통과한 코드와 같습니다.
+- 필요 GNOT(추정): 배포 보증금 약 11 + 테스트 zap용 약 3 = **약 14 GNOT**.
+  받은 양이 적으면 배포를 먼저 하고 테스트는 줄입니다.
+- 배포가 끝나면 **Edit → Details 맨 위**에 아래 두 줄을 넣고 저장합니다(마감 12/18 01:00 UTC):
+
+```
+Mainnet deployment link: https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7
+Mainnet realm or package path: gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7
+```
 
 ---
 
@@ -24,66 +52,65 @@
 Funnel
 
 ### Tagline / one-liner
-One token in, one GnoSwap position out, and back: zap a single GRC20 into a concentrated-liquidity position in one call, and close it into one token in one call.
+One token in, one GnoSwap position out, and back: ZapIn, ZapOut and Rebalance for GnoSwap concentrated liquidity, each in one call.
 
 ### Tracks / category
 dApp (DeFi) · Realm
 
 ### Links
-- Testnet deployment (gnoweb): https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v4
-- Testnet realm path: gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v4
-- Math package: gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v2
-- Demo video: (YouTube/Loom 링크를 여기에 — 원본 파일은 저장소의 docs/demo/funnel-demo.mp4)
+- Testnet deployment (gnoweb): https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7
+- Testnet realm path: gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v7
+- Math package: gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3
 - Code: https://github.com/mycyi1994-hash/Pluto/tree/claude/practical-lamport-gg6elw
+- Demo video: (YouTube/Loom 링크 — 원본은 docs/demo/funnel-demo.mp4)
 - Deployer address: g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8
 
 ### Description (Details)
 
-**Funnel zaps a single token into a GnoSwap liquidity position in one transaction, and zaps it back out into one token.**
+**Funnel makes GnoSwap concentrated liquidity a one-call affair: one token in, one position out, and back.**
 
-GnoSwap is where Gno.land mainnet's users are: its staker, router, GNS and wugnot realms carry most of the chain's user transactions. But providing liquidity from one token takes a swap, two pool approvals and a mint, plus converting a price band into ticks and working out how much to swap by hand. And on mainnet ordinary users cannot batch those steps with MsgRun.
+GnoSwap is where Gno.land mainnet's users are: its staker, router, GNS and wugnot realms carry most of the chain's user transactions. But managing a concentrated-liquidity position from one token takes a swap, two pool approvals and a mint, plus converting a price band into ticks and working out the swap by hand; getting out or moving the range takes another chain of calls. On mainnet, ordinary users cannot batch those steps with MsgRun. A realm can.
 
-Funnel is a realm that does it in one call. You approve Funnel once per token, then call `ZapIn`: Funnel pulls your token, swaps exactly the share your price range needs, mints the position NFT **directly to your wallet**, and refunds whatever the position does not take. `ZapOut` does the reverse: after one NFT approval, it closes your position, sells one side and pays you a single token, handing the NFT back in the same call. Funnel never holds funds between transactions.
+| You have | Call | You get |
+| --- | --- | --- |
+| One token | `ZapIn` | A position NFT minted **to your wallet**, leftovers refunded |
+| A position | `ZapOut` | The one token you choose, and the empty NFT back in the same call |
+| A position out of range | `Rebalance` | A new position around today's price, earned fees reinvested |
 
-**What's in it**
-- `r/funnel`: `ZapIn`, `ZapOut`, the read-only `MakePlan` / `MakeExitPlan` anyone can call, and a gnoweb UI. The home page explains the flow with one-click approval links; the quote page reads the pool live and renders a **prefilled ZapIn form**; the exit page reads a position, estimates the single-token payout and renders a **prefilled ZapOut form**. The whole flow works from gnoweb + Adena with no separate frontend.
-- `p/zapmath`: a pure, reusable integer-math package. It converts a ±% price band into ticks aligned to the pool's spacing (binary search on GnoSwap's own tick math, bracketed analytically), and computes the optimal swap share for a concentrated range: `s = X·v1 / (v1 + v0·(1−f))` for a token0 input, `s = Y·v0 / (v0 + v1·(1−f))` for a token1 input, including pool and router fees. All Q64.96 fixed point.
+Funnel never holds funds between transactions.
+
+**Product, entirely in gnoweb.** No separate frontend: the realm's pages read the pool live and render forms already filled with the numbers, so the whole flow works with gnoweb + Adena.
+- **Quote** page: range ticks, how much to swap, what you keep, and a prefilled `ZapIn` form.
+- **Wallet** page: every position Funnel minted for an address, in range or not, worth now, with one-click exit and rebalance links.
+- **Exit** and **Rebalance** pages: payout estimate or new ticks, NFT approval status, and prefilled forms.
+
+**Math as a reusable package.** `zapmath` is pure, integer-only Q64.96 math that any realm can import:
+- ±% band → ticks on the pool's spacing (binary search on GnoSwap's tick math, bracketed analytically);
+- optimal swap share for one token, `s = X·v1 / (v1 + v0·(1−f))`;
+- and for **two tokens** (used by Rebalance): sell token0 worth `(v1·x − v0·y) / (v1 + v0·(1−f))`, or token1 `(v0·y − v1·x) / (v0 + v1·(1−f))`.
+- Tests check that a computed swap leaves under 0.01% unused.
 
 **Safety**
-- The user signs against the tick they were quoted; ZapIn and ZapOut revert if the pool moved more than their slippage, and the swap's minimum output is the quote at that tick minus slippage.
-- Only the NFT's owner can zap it out, and only after approving Funnel for that NFT.
-- Funnel only moves the caller's own tokens (it measures balance deltas), mints to the caller, refunds both tokens and resets every allowance it set.
+- Every action takes the tick the user was quoted and reverts if the pool moved beyond their slippage; every swap's minimum output is the quote at that tick minus slippage.
+- ZapOut and Rebalance: only the NFT owner, only after approving that NFT; Funnel holds it only between two calls in the same transaction.
+- Funnel only moves the caller's own tokens (balance deltas), refunds both sides and resets every allowance.
 
-**Verified on Onyx testnet against the live GnoSwap wugnot/GNS 0.3% pool**
-- ZapIn 6 wugnot → ±10% position #44; ZapOut #44 → **5.93716 wugnot** paid out (exit page estimated 5.938031, 0.015% off).
-- ZapIn 5 wugnot → ±5% position #45; ZapOut #45 → **19.28539 GNS** paid out (estimated 19.287402).
-- Earlier: 10 wugnot → ±10% #41, 0.384 GNS → full-range #42 with nothing left over, 5 wugnot → ±5% #43.
-- Guards: stale tick → `pool moved from tick 13000 to 13642, beyond 100 bps`; someone else's position → `position #1 is owned by g1semyl…, not the caller`; missing NFT approval → `approve Funnel … for position NFT #45 first`.
-- After every call Funnel's own token balances are zero, and the NFT is back with its owner.
+**Verified on Onyx testnet against GnoSwap's live wugnot/GNS 0.3% pool** (all hashes in the README)
+- ZapIn 4 wugnot, ±10% → position #48.
+- Rebalance #48 → ±3% → #49 in one call: one swap, refund 0.18% of one side.
+- ZapOut #47 → 14.870822 GNS, against an estimate of 14.871584 (0.005% off).
+- Earlier ZapOuts landed within 0.015% of their estimates.
+- After every call Funnel's balances are zero and every NFT is back with its owner.
+- Guards verified: stale quote, someone else's position, missing NFT approval, emptied position.
 
-**Honest limits**: wrapping GNOT stays a separate step because `wugnot.Deposit` only accepts origin calls; price impact isn't modelled in the swap share (the leftover is refunded); unaudited.
+**Also for builders**: we found what sends a package to GPAS's manual review queue (a `Render` path that runs a function with both a deferred `recover()` and a direct `panic`) and documented the probes in the README.
 
-**Next**: auto-compounding of GnoSwap rewards, rebalancing a position into a new range in one call, and multi-hop input tokens.
+**Honest limits**: wrapping GNOT stays a separate step because `wugnot.Deposit` only accepts origin calls; price impact isn't modelled in the swap share (the leftover is refunded); GNS staking rewards aren't touched; unaudited.
+
+**Next**: auto-compounding of GnoSwap staking rewards, multi-hop input tokens, and a "zap from GNOT" helper page.
 
 ### Prior work disclosure
 Built from scratch during the Gnome Tavern submission window (Dec 15–18, 2026). No code from earlier projects. Uses GnoSwap's public realms and math packages (`gno.land/p/gnoswap/gnsmath/v1`, `uint256/v1`) as on-chain dependencies.
 
 ### Team
 Solo builder.
-
----
-
-## 메인넷 배포 후 (GNOT 수령 후)
-
-Edit → Details 맨 위에 다음 두 줄을 넣습니다. 경로는 배포 후 제가 확정해서 알려드립니다.
-
-```
-Mainnet deployment link: https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v4
-Mainnet realm or package path: gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v4
-```
-
-## 데모 영상
-
-`docs/demo/funnel-demo.mp4` (2분, 2.3MB)에 완성본이 있습니다: 소개 → gnoweb 홈 → 견적 페이지(ZapIn 폼) → 출금 페이지(ZapOut 폼) → 실제 거래 결과 → 안전장치 → 수학 패키지.
-GitHub에서 파일을 열어 다운로드한 뒤 YouTube(일부 공개)나 Loom에 올리고 링크를 Links 칸에 넣어 주세요.
-(음성은 없습니다. 필요하면 올릴 때 자막이나 배경음을 넣어도 됩니다.)
