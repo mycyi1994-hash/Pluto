@@ -45,3 +45,46 @@ func TestRenderRoutes(t *testing.T) {
 		t.Error("empty quote form")
 	}
 }
+
+func TestFormatDecimal(t *testing.T) {
+	cases := []struct {
+		amount   int64
+		decimals int
+		want     string
+	}{
+		{10_000_000, 6, "10"},
+		{384_174, 6, "0.384174"},
+		{1_500_000, 6, "1.5"},
+		{5, 6, "0.000005"},
+		{0, 6, "0"},
+		{42, 0, "42"},
+		{-2_500_000, 6, "-2.5"},
+	}
+	for _, c := range cases {
+		if got := formatDecimal(c.amount, c.decimals); got != c.want {
+			t.Errorf("formatDecimal(%d, %d) = %q, want %q", c.amount, c.decimals, got, c.want)
+		}
+	}
+}
+
+func TestExitRoute(t *testing.T) {
+	if Render("exit") == "" || Render("exit?id=abc&out=x") == "" {
+		t.Error("empty exit form")
+	}
+	if actionLabel("out") != "zap out" || actionLabel("in") != "zap in" {
+		t.Error("actionLabel")
+	}
+}
+
+func TestSplitPoolPath(t *testing.T) {
+	t0, t1, fee := splitPoolPath("gno.land/r/gnoland/wugnot.wugnot:gno.land/r/gnoswap/gns.GNS:3000")
+	if t0 != "gno.land/r/gnoland/wugnot.wugnot" || t1 != "gno.land/r/gnoswap/gns.GNS" || fee != 3000 {
+		t.Errorf("splitPoolPath = %q %q %d", t0, t1, fee)
+	}
+}
+
+func TestAmountLabelWugnot(t *testing.T) {
+	if got := amountLabel(wugnotKey, 5_937_160); got != "5.93716 wugnot" {
+		t.Errorf("amountLabel = %q", got)
+	}
+}

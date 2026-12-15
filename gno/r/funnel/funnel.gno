@@ -1,12 +1,15 @@
 // Package funnel zaps a single GRC20 token into a GnoSwap concentrated
-// liquidity position in one transaction.
+// liquidity position in one transaction, and zaps a position back out into
+// a single token.
 //
 // Without it, a user holding one token signs a swap, two pool approvals and a
 // mint, and works out ticks and amounts by hand. With Funnel the user approves
 // Funnel once per token and then calls ZapIn: Funnel pulls the token, swaps
 // the share that the chosen range needs in the other token, mints the
 // position straight to the user and refunds whatever the position does not
-// take. Funnel never holds funds between transactions.
+// take. ZapOut does the reverse: it closes a position the caller owns, sells
+// one side and pays out a single token, handing the NFT back. Funnel never
+// holds funds between transactions.
 //
 // The math (tick range from a percentage band, optimal swap share) lives in
 // gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v2 and is
@@ -50,14 +53,19 @@ var (
 	selfAddr  address
 	selfPath  string
 
-	totalZaps int64
+	totalZaps  int64
+	totalExits int64
 	users     avl.Tree // address string -> zap count (int64)
 	pools     avl.Tree // pool path -> zap count (int64)
 	recent    []ZapRecord
 )
 
 // ZapRecord is what Funnel remembers about one zap, for its Render page.
+// Kind is "in" (ZapIn) or "out" (ZapOut). For "out", TokenIn is the token
+// paid out, AmountIn the amount paid out and Swapped the other token's
+// amount that was sold.
 type ZapRecord struct {
+	Kind       string
 	Height     int64
 	User       address
 	PoolPath   string
@@ -208,6 +216,7 @@ func ZapIn(
 	used0 := mustParseInt(used0Str)
 	used1 := mustParseInt(used1Str)
 	record(ZapRecord{
+		Kind:       "in",
 		Height:     runtime.ChainHeight(),
 		User:       caller,
 		PoolPath:   plan.PoolPath,
@@ -327,7 +336,11 @@ func mustToken(key string) *grc20.Token {
 }
 
 func record(r ZapRecord) {
-	totalZaps++
+	if r.Kind == "out" {
+		totalExits++
+	} else {
+		totalZaps++
+	}
 	userKey := r.User.String()
 	n := int64(0)
 	if v := users.Get(userKey); v != nil {
@@ -358,8 +371,11 @@ func checkErr(err error) {
 	}
 }
 
-// TotalZaps returns how many zaps Funnel has executed.
+// TotalZaps returns how many ZapIn calls Funnel has executed.
 func TotalZaps() int64 { return totalZaps }
+
+// TotalExits returns how many ZapOut calls Funnel has executed.
+func TotalExits() int64 { return totalExits }
 
 // UniqueUsers returns how many distinct addresses have zapped.
 func UniqueUsers() int { return users.Size() }
