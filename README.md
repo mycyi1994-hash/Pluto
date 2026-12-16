@@ -153,12 +153,17 @@ pages is rendered as inline code, so a crafted link cannot inject markdown or a 
 ### Verified on mainnet
 
 Real transactions on `gnoland-1` against GnoSwap's wugnot/GNS 0.3% pool. After them Funnel's
-wugnot and GNS balances were zero and NFT #1604 was back with its owner.
+wugnot and GNS balances were zero and every NFT was back with its owner (or burned on exit).
 
 | Tx | Call | Result | Gas |
 | --- | --- | --- | --- |
 | `EHNRT2zDf9CrjMt6LedLnkkglYmHKl3wy1C9A6n/B8I=` (height 2327177) | ZapIn 2 wugnot, ±10% | position **#1604** minted to the caller (ticks 13020 → 15060); refund 0 wugnot / 0.000013 GNS | 331M |
 | `rNC8bPZPaiHzRDkyAi1oRt/QlAU/dsy88tYoPyHcCXg=` (height 2327182) | ZapOut #1604 → wugnot | **1.990688 wugnot** paid out; exit page estimated 1.990682 | 275M |
+| `/xiQmJYyO8EoWSbwUwLU5bf32G8sW5ea/0GlXhKc3qs=` (height 2327359) | ZapIn 3 wugnot, ±10% | position **#1605**, liquidity 60,845,589 | 332M |
+| `39RrFwXZx2TYJpaDd3u97qDuRNZ8gkxeKoDZcWWtXGw=` (height 2327368) | AddTo #1605, 1 wugnot | liquidity of #1605 grew by 20,281,862 in place; NFT returned | 301M |
+| `HoXY/uYRcd8bnu17U3za10coDVINeXrmKTPqCv0QZUY=` (height 2327370) | Rebalance #1605 → ±3% | new position **#1606** (ticks 13740 → 14400), liquidity 246,477,939, refund 0 / 0 | 367M |
+| `+Ive/lxFBjQ8WqJ8sZWq77TD5CKB4txm71X1+YCJLJM=` (height 2327409) | ZapOut #1606 → wugnot | **3.981376 wugnot** paid out; exit page estimated 3.981366 | 247M |
+| (reverted, height 2327400) | Compound #1606 | `funnel: position #1606 has no fees to compound yet`: the pool holds 4.5×10¹⁵ liquidity, so a test position's share of 22 wugnot of swaps rounds to zero fees. The guard reverts before anything moves; Compound itself is verified on Onyx below. | 137M |
 
 ### Verified on Onyx
 

@@ -36,6 +36,7 @@
   - zapmath/v3: tx `wSxlcmMpyK1NtewLaaA+7dvvESszPJe7zgfAckz4v2o=` (높이 2324393) → GPAS 통과, 12:00 UTC 활성화
   - funnel/v9: tx `jgap+HLz/7DGhFBZj7khIZZGcm9vzFleGJMB5Lf0QyU=` (높이 2324394) → 수동 검토 후 **승인, live** (12/16 14:00 UTC 전)
 - 메인넷 검증: ZapIn 2 wugnot → #1604 (tx `EHNRT2zDf9CrjMt6LedLnkkglYmHKl3wy1C9A6n/B8I=`), ZapOut #1604 → 1.990688 wugnot, 예상 1.990682 (tx `rNC8bPZPaiHzRDkyAi1oRt/QlAU/dsy88tYoPyHcCXg=`). Funnel 잔액 0, NFT 반환 확인.
+- 메인넷 추가 검증: ZapIn 3 wugnot → #1605 (`/xiQmJYyO…`), AddTo #1605 +1 wugnot (`39RrFwXZ…`), Rebalance #1605 → #1606 ±3% (`HoXY/uYR…`), ZapOut #1606 → 3.981376 wugnot, 예상 3.981366 (`+Ive/lxF…`). Compound는 메인넷 풀이 너무 깊어(유동성 4.5×10¹⁵) 테스트 포지션 수수료가 0으로 내림돼 가드가 정상 revert. Compound 실거래는 Onyx #51로 검증.
 
 ### (이전 계획 메모)
 
@@ -109,7 +110,7 @@ Funnel never holds funds between transactions.
 - Funnel only moves the caller's own tokens (balance deltas), refunds both sides and resets every allowance.
 - Calls carrying native GNOT are rejected, so nothing can be stranded in the realm; error text on the planning pages is shown as inline code, so a crafted link cannot inject markdown (both added in v8 after an internal security review).
 
-**Verified on mainnet**: ZapIn 2 wugnot → position #1604; ZapOut #1604 → 1.990688 wugnot against an estimate of 1.990682.
+**Verified on mainnet**: ZapIn, AddTo, Rebalance and ZapOut all run as real transactions on gnoland-1 (positions #1604–#1606); every ZapOut paid out within 0.0003% of the estimate shown on the exit page (1.990688 vs 1.990682, 3.981376 vs 3.981366 wugnot). Compound is verified on Onyx (#51).
 
 **Verified on Onyx testnet against GnoSwap's live wugnot/GNS 0.3% pool** (all hashes in the README)
 - v9: ZapIn 10 wugnot → #51; Compound #51 collected its fees and added them back to the same NFT in one call; AddTo #51 zapped 2 more wugnot into it.

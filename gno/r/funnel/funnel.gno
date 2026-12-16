@@ -400,6 +400,11 @@ func trackPosition(user address, positionId uint64) {
 	if v := owned.Get(key); v != nil {
 		ids = v.([]uint64)
 	}
+	for _, id := range ids {
+		if id == positionId {
+			return // Compound and AddTo grow a position Funnel already tracks
+		}
+	}
 	owned.Set(key, append(ids, positionId))
 }
 

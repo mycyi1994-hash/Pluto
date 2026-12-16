@@ -99,7 +99,7 @@ func renderHome() string {
 	b.WriteString("\n")
 
 	b.WriteString("## Rebalance\n\n")
-	b.WriteString("Move a position to a new band around the current price in one transaction: Funnel empties it, swaps just enough for the new range and mints the new position to you. Use the same band to compound earned fees.\n\n")
+	b.WriteString("Move a position to a new band around the current price in one transaction: Funnel empties it, swaps just enough for the new range and mints the new position to you. To reinvest earned fees without moving the band, use Compound below.\n\n")
 	b.WriteString(rebalanceForm("", "1000"))
 	b.WriteString("\n")
 

@@ -167,3 +167,13 @@ func TestCompoundRecord(t *testing.T) {
 		t.Errorf("recordDetails = %q", d)
 	}
 }
+
+func TestTrackPositionDedup(t *testing.T) {
+	u := address("g1trackdedup0000000000000000000000000000")
+	trackPosition(u, 7)
+	trackPosition(u, 7)
+	trackPosition(u, 8)
+	if got := PositionsOf(u); len(got) != 2 || got[0] != 7 || got[1] != 8 {
+		t.Fatalf("PositionsOf = %v, want [7 8]", got)
+	}
+}
