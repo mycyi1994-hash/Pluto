@@ -8,8 +8,8 @@ import (
 
 	"gno.land/p/nt/ufmt/v0"
 
-	u256 "gno.land/p/gnoswap/uint256/v1"
 	gnsmath "gno.land/p/gnoswap/gnsmath/v1"
+	u256 "gno.land/p/gnoswap/uint256/v1"
 
 	"gno.land/r/gnoswap/pool"
 	"gno.land/r/gnoswap/position"

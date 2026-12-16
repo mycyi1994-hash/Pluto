@@ -10,8 +10,8 @@ import (
 	"gno.land/p/nt/grc721/v0"
 	"gno.land/p/nt/ufmt/v0"
 
-	u256 "gno.land/p/gnoswap/uint256/v1"
 	gnsmath "gno.land/p/gnoswap/gnsmath/v1"
+	u256 "gno.land/p/gnoswap/uint256/v1"
 
 	"gno.land/r/gnoswap/gnft"
 	"gno.land/r/gnoswap/pool"

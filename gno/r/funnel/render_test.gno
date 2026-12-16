@@ -177,3 +177,60 @@ func TestTrackPositionDedup(t *testing.T) {
 		t.Fatalf("PositionsOf = %v, want [7 8]", got)
 	}
 }
+
+func TestSigDigits(t *testing.T) {
+	cases := []struct {
+		digits   string
+		decimals int
+		want     string
+	}{
+		{"4081234", 6, "4.081"},
+		{"123", 6, "0.000123"},
+		{"0", 6, "0"},
+		{"1234567890", 3, "1,234,567"},
+		{"25000000", 6, "25"},
+		{"98765", 0, "98,765"},
+	}
+	for _, c := range cases {
+		if got := sigDigits(c.digits, c.decimals, 4); got != c.want {
+			t.Errorf("sigDigits(%q, %d) = %q, want %q", c.digits, c.decimals, got, c.want)
+		}
+	}
+	if got := compactNumber("4529172604456434"); got != "4.52e15" {
+		t.Errorf("compactNumber = %q", got)
+	}
+	if got := priceAtTick(0, 6, 6); got != "1" {
+		t.Errorf("priceAtTick(0) = %q", got)
+	}
+	if got := priceAtTick(14076, 6, 6); !strings.HasPrefix(got, "4.0") {
+		t.Errorf("priceAtTick(14076) = %q", got)
+	}
+}
+
+func TestPriceBandIsOneImage(t *testing.T) {
+	img := priceBand("gno.land/r/gnoland/wugnot.wugnot:gno.land/r/gnoswap/gns.GNS:3000", 13020, 15060, 14076, 0, 0)
+	if !strings.HasPrefix(img, "![") || strings.Contains(strings.SplitN(img, "\n", 2)[0], " ") && strings.Contains(img, "(data:image/svg+xml;utf8,") == false {
+		t.Fatalf("bad band: %s", img)
+	}
+	line := strings.SplitN(img, "\n", 2)[0]
+	dataPart := line[strings.Index(line, "(data:"):]
+	if strings.ContainsAny(dataPart, " <>#'\"") || strings.Count(dataPart, "(") != 1 || strings.Count(dataPart, ")") != 1 {
+		t.Errorf("data URI not escaped: %s", dataPart)
+	}
+	full := priceBand("gno.land/r/gnoland/wugnot.wugnot:gno.land/r/gnoswap/gns.GNS:3000", -887220, 887220, 14076, 0, 0)
+	if full == "" {
+		t.Error("empty full-range band")
+	}
+}
+
+func TestHomeUsesComponents(t *testing.T) {
+	h := Render("")
+	for _, want := range []string{"<gno-button", "<gno-frame>", "```mermaid", "<gno-details", "Zap in three steps"} {
+		if !strings.Contains(h, want) {
+			t.Errorf("home lacks %q", want)
+		}
+	}
+	if plural(1, "pool") != "1 pool" || plural(2, "pool") != "2 pools" {
+		t.Error("plural")
+	}
+}

@@ -19,8 +19,8 @@ package funnel
 
 import (
 	"chain"
-	"chain/runtime/unsafe"
 	"chain/runtime"
+	"chain/runtime/unsafe"
 	"strconv"
 	"time"
 
@@ -29,8 +29,8 @@ import (
 	"gno.land/p/nt/ufmt/v0"
 	"gno.land/r/nt/grc20reg/v0"
 
-	u256 "gno.land/p/gnoswap/uint256/v1"
 	gnsmath "gno.land/p/gnoswap/gnsmath/v1"
+	u256 "gno.land/p/gnoswap/uint256/v1"
 
 	"gno.land/r/gnoswap/pool"
 	"gno.land/r/gnoswap/position"
@@ -52,17 +52,17 @@ var (
 	routerAddr = chain.PackageAddress("gno.land/r/gnoswap/router")
 	poolAddr   = chain.PackageAddress("gno.land/r/gnoswap/pool")
 
-	selfAddr  address
-	selfPath  string
+	selfAddr address
+	selfPath string
 
-	totalZaps  int64
-	totalExits int64
+	totalZaps       int64
+	totalExits      int64
 	totalRebalances int64
 	totalCompounds  int64
-	users     avl.Tree // address string -> zap count (int64)
-	pools     avl.Tree // pool path -> zap count (int64)
-	owned     avl.Tree // address string -> []uint64, positions Funnel minted for that wallet
-	recent    []ZapRecord
+	users           avl.Tree // address string -> zap count (int64)
+	pools           avl.Tree // pool path -> zap count (int64)
+	owned           avl.Tree // address string -> []uint64, positions Funnel minted for that wallet
+	recent          []ZapRecord
 )
 
 // ZapRecord is what Funnel remembers about one zap, for its Render page.
