@@ -11,7 +11,7 @@ os.chdir(Path(__file__).resolve().parents[1] / 'dist')
 server = ThreadingHTTPServer(('127.0.0.1', 0), SimpleHTTPRequestHandler)
 Thread(target=server.serve_forever, daemon=True).start()
 with sync_playwright() as app:
-    browser = app.chromium.launch(executable_path=shutil.which('chromium'))
+    browser = app.chromium.launch(executable_path=None if os.getenv('GITHUB_ACTIONS') else shutil.which('chromium'))
     for width in (320, 390, 768, 1024, 1440):
         p = browser.new_page(viewport={'width': width, 'height': 880})
         errors = []
