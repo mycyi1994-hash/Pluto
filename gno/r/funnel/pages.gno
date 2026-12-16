@@ -257,13 +257,17 @@ func poolCard(v poolView) string {
 	}
 	var b strings.Builder
 	b.WriteString("**" + symbol(v.t0) + " / " + symbol(v.t1) + "** · " + feeLabel(v.fee) + "\n\n")
-	b.WriteString("1 " + symbol(v.t0) + " ≈ **" + priceAtTick(v.tick, decimalsOf(v.t0), decimalsOf(v.t1)) + " " + symbol(v.t1) + "**\n\n")
-	b.WriteString("<small>Liquidity " + compactNumber(v.liquidity) + " · tick " + strconv.Itoa(int(v.tick)) + "</small>\n\n")
+	if v.tradeable {
+		b.WriteString("1 " + symbol(v.t0) + " ≈ **" + priceAtTick(v.tick, decimalsOf(v.t0), decimalsOf(v.t1)) + " " + symbol(v.t1) + "**\n\n")
+		b.WriteString("<small>Liquidity " + compactNumber(v.liquidity) + " · tick " + strconv.Itoa(int(v.tick)) + "</small>\n\n")
+	} else {
+		b.WriteString("_No liquidity in range._\n\n")
+	}
 	switch {
 	case !v.zappable:
 		b.WriteString(icon("warning") + " A token here is not in the token registry.\n")
 	case !v.tradeable:
-		b.WriteString(icon("warning") + " No liquidity in range to swap against.\n")
+		b.WriteString(icon("warning") + " A zap needs liquidity to swap against.\n")
 	default:
 		in, other := v.t0, v.t1
 		if v.t1 == wugnotKey {
@@ -322,7 +326,7 @@ func renderQuote(query string) (out string) {
 
 	var f strings.Builder
 	f.WriteString(priceBand(plan.PoolPath, plan.TickLower, plan.TickUpper, plan.CurrentTick, 0, 0))
-	f.WriteString("| | |\n| --- | --- |\n")
+	f.WriteString("| Detail | Value |\n| --- | --- |\n")
 	f.WriteString(ufmt.Sprintf("| Swap first | %s → about %s |\n", amountLabel(in, plan.SwapAmount), amountLabel(other, plan.QuotedOut)))
 	f.WriteString(ufmt.Sprintf("| Kept as is | %s |\n", amountLabel(in, amount-plan.SwapAmount)))
 	f.WriteString(ufmt.Sprintf("| Position ticks | %d → %d (pool at %d) |\n", plan.TickLower, plan.TickUpper, plan.CurrentTick))
@@ -389,7 +393,7 @@ func renderExit(query string) (out string) {
 
 	var f strings.Builder
 	f.WriteString(priceBand(plan.PoolPath, plan.TickLower, plan.TickUpper, plan.CurrentTick, 0, 0))
-	f.WriteString("| | |\n| --- | --- |\n")
+	f.WriteString("| Detail | Value |\n| --- | --- |\n")
 	f.WriteString(ufmt.Sprintf("| Principal now | %s + %s |\n", amountLabel(plan.Token0, plan.Amount0), amountLabel(plan.Token1, plan.Amount1)))
 	f.WriteString(ufmt.Sprintf("| Sell | %s → about %s |\n", amountLabel(plan.SellToken, plan.SellAmount), amountLabel(tokenOut, plan.QuotedOut)))
 	f.WriteString(ufmt.Sprintf("| Owner | `%s` |\n", plan.Owner.String()))
@@ -460,7 +464,7 @@ func renderRebalance(query string) (out string) {
 
 	var f strings.Builder
 	f.WriteString(priceBand(plan.PoolPath, plan.OldLower, plan.OldUpper, plan.CurrentTick, plan.NewLower, plan.NewUpper))
-	f.WriteString("| | |\n| --- | --- |\n")
+	f.WriteString("| Detail | Value |\n| --- | --- |\n")
 	f.WriteString(ufmt.Sprintf("| Band now (dashed) | ticks %d → %d |\n", plan.OldLower, plan.OldUpper))
 	f.WriteString(ufmt.Sprintf("| New band (green) | ticks %d → %d |\n", plan.NewLower, plan.NewUpper))
 	f.WriteString(ufmt.Sprintf("| Principal now | %s + %s |\n", amountLabel(plan.Token0, plan.Amount0), amountLabel(plan.Token1, plan.Amount1)))
@@ -651,7 +655,7 @@ func renderCompound(query string) string {
 
 	var f strings.Builder
 	f.WriteString(priceBand(plan.PoolPath, plan.TickLower, plan.TickUpper, plan.CurrentTick, 0, 0))
-	f.WriteString("| | |\n| --- | --- |\n")
+	f.WriteString("| Detail | Value |\n| --- | --- |\n")
 	f.WriteString(ufmt.Sprintf("| Owner | `%s` |\n", plan.Owner.String()))
 	f.WriteString("| Worth now | " + amountLabel(t0, amt0) + " + " + amountLabel(t1, amt1) + " (uncollected fees on top) |\n")
 	f.WriteString(ufmt.Sprintf("| Ticks | %d → %d (pool at %d) |\n", plan.TickLower, plan.TickUpper, plan.CurrentTick))
