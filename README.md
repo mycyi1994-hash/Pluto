@@ -22,7 +22,7 @@ wallet such as Adena (forms on the realm's own pages), or from `gnokey`.
 
 ![Funnel home page on gnoweb](docs/images/home.png)
 
-**Demo video:** [`docs/demo/funnel-demo.mp4`](docs/demo/funnel-demo.mp4) (3 minutes, narrated; recorded on v7, before Compound and AddTo were added).
+**Demo video:** [`docs/demo/funnel-demo.mp4`](docs/demo/funnel-demo.mp4) (3.5 minutes, narrated, recorded on v9).
 
 Built for the Gnome Tavern hackathon on Gno.land.
 

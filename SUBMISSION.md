@@ -66,7 +66,7 @@ dApp (DeFi) · Realm
 - Testnet realm path: gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9
 - Math package: gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3
 - Code: https://github.com/mycyi1994-hash/Pluto/tree/claude/practical-lamport-gg6elw
-- Demo video (3 min, narrated): https://github.com/mycyi1994-hash/Pluto/blob/claude/practical-lamport-gg6elw/docs/demo/funnel-demo.mp4
+- Demo video (3.5 min, narrated): https://github.com/mycyi1994-hash/Pluto/blob/claude/practical-lamport-gg6elw/docs/demo/funnel-demo.mp4
 - Deployer address: g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8
 
 ### Description (Details)
