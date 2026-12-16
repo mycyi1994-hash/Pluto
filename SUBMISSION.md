@@ -30,7 +30,14 @@
   (Settings → Rename. 원하면 PR은 제가 만들어 둡니다.)
 - Discord `#gnome-tavern-hackathon`에 제출했다고 한 줄 남기면, 혹시 GNOT 지급이 누락될 때 문의하기 쉽습니다.
 
-## 메인넷 (GNOT 도착 후 제가 처리)
+## 메인넷 (12/16 11:01 UTC 배포 완료)
+
+- 2차 GNOT 50개를 12/16 11:00 UTC 전에 받았고, 바로 배포했습니다.
+  - zapmath/v3: tx `wSxlcmMpyK1NtewLaaA+7dvvESszPJe7zgfAckz4v2o=` (높이 2324393) → GPAS 통과, 12:00 UTC 활성화
+  - funnel/v9: tx `jgap+HLz/7DGhFBZj7khIZZGcm9vzFleGJMB5Lf0QyU=` (높이 2324394) → **GPAS 수동 검토 대기열**
+- 메인넷 GPAS는 최근 realm 33개 중 31개를 수동 검토로 보냈습니다(Funnel만의 문제가 아님). 승인되면 gnoweb 페이지가 열립니다.
+
+### (이전 계획 메모)
 
 - 경로는 테스트넷과 같습니다: `gno.land/p/<주소>/zapmath/v3`, `gno.land/r/<주소>/funnel/v9`.
 - 메인넷 GPAS는 통과 후 **1시간 뒤** 활성화됩니다. 메인넷 코드는 Onyx에서 통과한 코드와 같습니다.

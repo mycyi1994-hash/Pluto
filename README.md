@@ -139,9 +139,12 @@ dependency on Funnel and can be imported on its own.
 | Network | Realm | Math package |
 | --- | --- | --- |
 | Onyx testnet (`onyx-1`) | [`gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9`](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9) | [`gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3`](https://onyx.testnets.gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3) |
-| Mainnet (`gnoland-1`) | pending: same paths and code, deployed with the same key once the hackathon's mainnet GNOT arrives | |
+| Mainnet (`gnoland-1`) | [`gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9`](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9): deployed (tx `jgap+HLz/7DGhFBZj7khIZZGcm9vzFleGJMB5Lf0QyU=`, height 2324394), in GPAS's manual review queue | [`gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3`](https://gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3): deployed (tx `wSxlcmMpyK1NtewLaaA+7dvvESszPJe7zgfAckz4v2o=`, height 2324393), passed GPAS |
 
-Funnel v9's address (approve this one): `g1qcha9v2kvszu46qpacmhtm0sxzch00rmflq9dk`.
+Mainnet uses the same code as Onyx v9 (git commit `e15a2ec`, deployed by `scripts/deploy_mainnet.sh`). Mainnet GPAS sends most
+realms to a manual review queue; Funnel v9 passed the automatic checks on Onyx.
+
+Funnel v9's Onyx address (approve this one on Onyx): `g1qcha9v2kvszu46qpacmhtm0sxzch00rmflq9dk`.
 Earlier versions stay on Onyx because package paths are permanent; v9 is current. v9 adds
 `Compound` and `AddTo` to v8. v8 was v7 plus two hardening fixes from a final review: calls that carry native GNOT are rejected (GNOT
 sent with a call could otherwise be left in the realm), and error text shown on the planning
