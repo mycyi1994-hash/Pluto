@@ -181,6 +181,7 @@ func grow(
 	if refund1 > 0 {
 		checkErr(tok1.RealmTeller(0, cur).Transfer(0, cur, caller, refund1))
 	}
+	verifySettlement(caller, positionId, start0, start1, tok0.BalanceOf(self), tok1.BalanceOf(self))
 	trackPosition(caller, positionId)
 
 	kind := "compound"

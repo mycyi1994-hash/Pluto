@@ -1,0 +1,506 @@
+import { allocate, fund, Market, net, quoteAt, ratio, sqrtTick, MAX, price, Q } from './math'
+import reference from './reference.json'
+export const deployer = 'g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8'
+export const realm = 'gno.land/r/' + deployer + '/funnel/v9',
+  gn = 'gno.land/r/gnoswap/'
+export const tokens = ['gno.land/r/gnoland/wugnot.wugnot', gn + 'gns.GNS']
+export const pool = tokens.join(':') + ':3000',
+  labels = ['wugnot', 'GNS']
+export const networks = {
+  Mainnet: {
+    rpc: 'https://rpc.gno.land',
+    chain: 'gnoland-1',
+    home: 'https://' + realm,
+    explorer: 'https://gnoscan.io',
+  },
+  Onyx: {
+    rpc: 'https://rpc.onyx.testnets.gno.land',
+    chain: 'onyx-1',
+    home: 'https://onyx.testnets.gno.land/' + realm.slice(9),
+    explorer: 'https://onyx.gnoscan.io',
+  },
+}
+export type Network = keyof typeof networks
+export const address = 'g1qcha9v2kvszu46qpacmhtm0sxzch00rmflq9dk'
+export const validAddress = (s: string) => /^g1[023456789acdefghjklmnpqrstuvwxyz]{38}$/.test(s)
+export const validID = (s: string) => /^[1-9]\d{0,19}$/.test(s) && BigInt(s) < 1n << 64n
+export const poolPrice = (m: Market) => (Number(m.sqrt) / Number(Q)) ** 2
+const tok = (i: number) => tokens[i].slice(0, tokens[i].lastIndexOf('.'))
+const expr = (path: string, fn: string, ...args: (string | number | bigint)[]) =>
+  path +
+  '.' +
+  fn +
+  '(' +
+  args.map((x) => (typeof x === 'string' ? JSON.stringify(x) : String(x))).join(',') +
+  ')'
+export function fields(raw: string) {
+  if (raw.includes('(&') || raw.includes('error{')) throw Error('GnoSwap rejected this query.')
+  return Array.from(
+    raw.matchAll(/\(("([^"]*)"|-?\d+|true|false) (?:string|bool|u?int\d*|\.uverse.address)\)/g),
+    (m) => m[2] ?? m[1],
+  )
+}
+function verify(ok: unknown, msg = 'Unexpected RPC response.'): asserts ok {
+  if (!ok) throw Error(msg)
+}
+export function parsePlan(data: string, spacing: number): Market {
+  const v = fields(data)
+  verify(
+    v.length === 12 &&
+      v[0] === pool &&
+      +v[7] <= +v[5] &&
+      +v[5] < +v[8] &&
+      +v[6] > 0 &&
+      +v[9] < 1000000 &&
+      spacing === 60,
+  )
+  return {
+    tick: +v[5],
+    sqrt: BigInt(v[6]),
+    lower: +v[7],
+    upper: +v[8],
+    spacing,
+    fee: BigInt(v[9]),
+    swap: BigInt(v[10]),
+    spot: BigInt(v[11]),
+  }
+}
+export function snapshot(network: Network, range: number) {
+  const data = reference[network],
+    m = parsePlan(data.plan, +fields(data.spacing)[0])
+  const round = (v: number) => Math.ceil(v / m.spacing) * m.spacing
+  return {
+    ...m,
+    when: data.when,
+    lower: range ? -round(-m.tick - Math.floor(Math.log1p(-range / 10000) / Math.log(1.0001))) : -887220,
+    upper: range ? round(m.tick + Math.ceil(Math.log1p(range / 10000) / Math.log(1.0001))) : 887220,
+  }
+}
+export class Gno {
+  constructor(
+    public network: Network,
+    public signal?: AbortSignal,
+  ) {}
+  async query(data: string, path = 'vm/qeval') {
+    const hex = Array.from(new TextEncoder().encode(data), (n) => n.toString(16).padStart(2, '0')).join(
+      '',
+    )
+    const timeout = AbortSignal.timeout(11000)
+    const res = await fetch(
+      networks[this.network].rpc + '/abci_query?path=%22' + path + '%22&data=0x' + hex,
+      { cache: 'no-store', signal: this.signal ? AbortSignal.any([this.signal, timeout]) : timeout },
+    )
+    verify(res.ok, 'RPC unavailable. Retry shortly.')
+    const b = (await res.json()).result?.response?.ResponseBase
+    verify(
+      b && !b.Error && b.Data,
+      /no liquidity/.test(b?.Log)
+        ? 'Closed position'
+        : /insufficient liquidity/.test(b?.Log)
+          ? 'Insufficient liquidity'
+          : 'Chain query failed. Check network and position.',
+    )
+    return atob(b.Data)
+  }
+  async values(exp: string) {
+    return fields(await this.query(exp))
+  }
+  async market(input: number, amount: bigint, range: number) {
+    verify(
+      amount > 0n &&
+        amount <= MAX &&
+        [0, 1].includes(input) &&
+        Number.isInteger(range) &&
+        range >= 0 &&
+        range <= 9900,
+    )
+    const plan = await this.query(
+      expr(realm, 'MakePlan', tokens[input], amount, tokens[1 - input], 3000, range),
+    )
+    return parsePlan(plan, 60)
+  }
+  async dry(input: number, swap: bigint) {
+    if (!swap) return 0n
+    const a = tokens[input],
+      b = tokens[1 - input]
+    const v = await this.values(
+      expr(
+        gn + 'router',
+        'DrySwapRoute',
+        a,
+        b,
+        String(swap),
+        'EXACT_IN',
+        a + ':' + b + ':3000',
+        '100',
+        '0',
+      ),
+    )
+    verify(
+      v.length === 2 && BigInt(v[0]) === swap && BigInt(v[1]) > 0n && BigInt(v[1]) <= MAX,
+      'Swap simulation failed or returned dust.',
+    )
+    return BigInt(v[1])
+  }
+  async liquidity() {
+    return BigInt((await this.values(expr(gn + 'pool', 'GetLiquidity', pool)))[0])
+  }
+  async depth(m: Market) {
+    const read = (fn: string, ...args: number[]) => this.values(expr(gn + 'pool', fn, pool, ...args))
+    const lo = Math.max(m.lower, m.tick - 2500),
+      hi = Math.min(m.upper, m.tick + 2500)
+    const [current, ticks] = await Promise.all([
+      read('GetLiquidity'),
+      read('GetInitializedTicksInRange', lo, hi),
+    ])
+    const active = BigInt(current[0])
+    const changes: { tick: number; delta: bigint }[] = []
+    for (let i = 0; i < ticks.length; i += 4)
+      changes.push(
+        ...(await Promise.all(
+          ticks
+            .slice(i, i + 4)
+            .map(async (t) => ({ tick: +t, delta: BigInt((await read('GetTickLiquidityNet', +t))[0]) })),
+        )),
+      )
+    return Array.from({ length: 55 }, (_, i) => {
+      const t = lo + Math.floor(((hi - lo) * i) / 54)
+      return {
+        tick: t,
+        liquidity: changes.reduce(
+          (n, c) =>
+            n +
+            (c.tick > m.tick && c.tick <= t ? c.delta : c.tick <= m.tick && c.tick > t ? -c.delta : 0n),
+          active,
+        ),
+      }
+    })
+  }
+  async wallet(owner: string) {
+    verify(validAddress(owner), 'Invalid Gno address.')
+    const read = async (i: number, fn: string, ...args: string[]) =>
+      BigInt((await this.values(expr(tok(i), fn, owner, ...args)))[0])
+    const [native, x, y, a, b, ids, spender] = await Promise.all([
+      this.query('', 'bank/balances/' + owner),
+      read(0, 'BalanceOf'),
+      read(1, 'BalanceOf'),
+      read(0, 'Allowance', address),
+      read(1, 'Allowance', address),
+      this.values(expr(realm, 'PositionsOf', owner)),
+      this.values(expr(realm, 'Address')),
+    ])
+    verify(spender[0] === address, 'Unexpected Funnel address.')
+    return {
+      owner,
+      native: BigInt(native.match(/(\d+)ugnot/)?.[1] ?? 0),
+      balance: [x, y],
+      allow: [a, b],
+      ids: [...new Set(ids.filter(validID))].reverse(),
+    }
+  }
+  async position(id: string) {
+    verify(validID(id), 'Enter a positive position ID.')
+    const [v, fees, amounts] = await Promise.all([
+      this.values(expr(realm, 'MakeCompoundPlan', BigInt(id))),
+      this.values(expr(gn + 'position', 'GetUnclaimedFee', BigInt(id))),
+      this.values(expr(gn + 'position', 'GetPositionTokenBalances', BigInt(id))),
+    ])
+    verify(
+      v.length === 14 && v[3] === pool && v[0] === id,
+      'Only active wugnot / GNS 0.30% positions are supported here.',
+    )
+    return {
+      id,
+      owner: v[1],
+      approved: v[2] === 'true',
+      lo: +v[7],
+      hi: +v[8],
+      tick: +v[10],
+      price: (Number(v[11]) / 2 ** 96) ** 2,
+      liquidity: BigInt(v[12]),
+      x: BigInt(amounts[0]),
+      y: BigInt(amounts[1]),
+      f0: BigInt(fees[0]),
+      f1: BigInt(fees[1]),
+    }
+  }
+  async transition(id: string, action: 'ZapOut' | 'Rebalance', param: number) {
+    verify(validID(id))
+    const exit = action === 'ZapOut'
+    const v = await this.values(
+      expr(realm, exit ? 'MakeExitPlan' : 'MakeRebalancePlan', BigInt(id), exit ? tokens[param] : param),
+    )
+    verify(v.length === (exit ? 20 : 21) && v[exit ? 2 : 3] === pool)
+    const input = v[exit ? 15 : 19] === 'true' ? 0 : 1
+    const sold = BigInt(v[exit ? 14 : 18]),
+      received = await this.dry(input, sold)
+    return {
+      tick: +v[exit ? 8 : 10],
+      sold,
+      input,
+      received,
+      total: exit ? BigInt(v[18]) - BigInt(v[17]) + received : 0n,
+      lo: +v[exit ? 6 : 15],
+      hi: +v[exit ? 7 : 16],
+    }
+  }
+}
+export type Holding = Awaited<ReturnType<Gno['position']>>
+export type Account = Awaited<ReturnType<Gno['wallet']>>
+export type Settings = { amount: bigint; input: number; range: number; slip: number; weights: number[] }
+export async function estimate(api: Gno, s: Settings) {
+  const at = Date.now(),
+    { amount, input, range, slip, weights } = s
+  verify(Number.isInteger(slip) && slip >= 1 && slip <= 500, 'Slippage must be between 0.01% and 5%.')
+  const m = await api.market(input, amount, range)
+  const direct = weights.length > 1
+  let rows = allocate(m, weights, amount, !!input)
+  verify(
+    rows.every((r) => r.amount >= 100n),
+    'Increase the deposit or remove tiny blocks.',
+  )
+  let swap = direct ? rows.reduce((n, r) => n + r.swap, 0n) : m.swap
+  if (!direct) rows[0].swap = swap
+  // Solve for the post-swap mix using active liquidity. If a tick is
+  // crossed this is approximate, so the exact batch must pass ABCI simulation.
+  const L = direct && swap ? await api.liquidity() : 0n
+  let projected = m.sqrt
+  if (direct && swap) {
+    verify(L > 0n, 'No active liquidity.')
+    for (let iter = 0; iter < 5; iter++) {
+      const afterPoolFee = (swap * 997n) / 1000n
+      projected = input
+        ? m.sqrt + (afterPoolFee * Q) / L
+        : (L * m.sqrt * Q) / (L * Q + afterPoolFee * m.sqrt)
+      const leg = allocate({ ...m, sqrt: projected }, weights, amount, !!input)
+      const raw = leg.reduce((n, r) => n + r.swap, 0n)
+      // Express target reserves at projected price, with minimum router output
+      // valued at the average execution price (geometric mean within one tick).
+      const value = raw * (input ? m.sqrt : projected) * 10000n
+      const keep = (amount - raw) * (input ? projected : m.sqrt) * BigInt(10000 - slip)
+      const next = (amount * value) / (value + keep)
+      rows = leg
+      if (next === swap) break
+      swap = next
+    }
+  }
+  const received = await api.dry(input, swap)
+  const spot = quoteAt(m.sqrt, swap, !!input, m.fee)
+  const impact = spot ? Math.max(0, (1 - ratio(received, spot)) * 100) : 0
+  const minimum = net(direct ? received : quoteAt(sqrtTick(m.tick), swap, !!input, m.fee), slip)
+  verify(
+    (!swap || minimum > 0n) && received >= minimum,
+    'Quote outside tolerance or too small. Reduce size or refresh.',
+  )
+  const funded = fund(rows, !!input, direct ? minimum : received)
+  const keep = amount - swap
+  const keepSum = rows.reduce((n, r) => n + r.amount - r.swap, 0n)
+  let left = keep
+  const last = rows.findLastIndex((r) => r.amount > r.swap)
+  funded.forEach((r, i) => {
+    const n = i === last ? left : keepSum ? ((r.amount - r.swap) * keep) / keepSum : 0n
+    if (input) r.y = n
+    else r.x = n
+    left -= n
+    verify(r.x + r.y > 0n, 'Block amount too small.')
+  })
+  verify(left === 0n && swap <= amount && impact < 5, 'Trade exceeds the price impact limit.')
+  const p = poolPrice({ ...m, sqrt: projected })
+  const report = funded.map((r) => {
+    const a = Math.sqrt(price(r.lo)),
+      b = Math.sqrt(price(r.hi)),
+      mid = Math.min(b, Math.max(a, Math.sqrt(p)))
+    const dx = 1 / mid - 1 / b,
+      dy = mid - a
+    const liq = Math.min(dx ? Number(r.x) / dx : Infinity, dy ? Number(r.y) / dy : Infinity)
+    return {
+      liq: Math.floor(liq),
+      refundX: Math.max(0, Number(r.x) - liq * dx),
+      refundY: Math.max(0, Number(r.y) - liq * dy),
+    }
+  })
+  return {
+    at,
+    m,
+    s,
+    swap,
+    received,
+    minimum,
+    impact,
+    rows: funded,
+    report,
+    direct,
+    gas: direct
+      ? api.network === 'Mainnet'
+        ? 0.205 + 0.045 * funded.length
+        : 0.18 + 0.04 * funded.length
+      : 0.33,
+  }
+}
+export type Quote = Awaited<ReturnType<typeof estimate>>
+export type Call = {
+  type: '/vm.m_call'
+  value: { caller: string; send: string; pkg_path: string; func: string; args: string[] }
+}
+function call(
+  caller: string,
+  pkg_path: string,
+  func: string,
+  args: (bigint | string | number)[],
+  send = '',
+): Call {
+  verify(validAddress(caller), 'Invalid wallet.')
+  return { type: '/vm.m_call', value: { caller, send, pkg_path, func, args: args.map(String) } }
+}
+export const ttl = 120000
+export function deadline(at: number, now = Date.now()) {
+  verify(at <= now && now - at < ttl, 'Quote expired. Refresh before signing.')
+  return Math.floor((at + ttl) / 1000)
+}
+function prepare(wallet: Account, input: number, amount: bigint, direct: boolean) {
+  const list: Call[] = []
+  const need = amount - wallet.balance[input]
+  if (need > 0n) {
+    verify(need >= 1000n, 'Minimum wrap is 0.001 GNOT. Adjust the amount or pre-wrap.')
+    verify(!input && wallet.native > need, 'Insufficient balance. Keep native GNOT for gas.')
+    list.push(call(wallet.owner, tok(0), 'Deposit', [], need + 'ugnot'))
+  }
+  if (!direct && wallet.allow[input] < amount)
+    list.push(call(wallet.owner, tok(input), 'Approve', [address, amount]))
+  return list
+}
+// Addresses derived by Gno's DerivePkgCryptoAddr for the canonical pool and router.
+const POOL = 'g1dexaf6aqkkyr9yfy9d5up69lsn7ra80af34g5v',
+  ROUTER = 'g1vc883gshu5z7ytk5cdynhc8c2dh67pdp4cszkp'
+export function depositCalls(q: Quote, w: Account) {
+  const { amount, input, range, slip } = q.s,
+    who = w.owner,
+    end = deadline(q.at)
+  const list = prepare(w, input, amount, q.direct)
+  const a = tokens[input],
+    b = tokens[1 - input]
+  if (!q.direct)
+    return [...list, call(who, realm, 'ZapIn', [a, amount, b, 3000, range, q.m.tick, slip, end])]
+  const approve = (i: number, to: string, n: bigint) => call(who, tok(i), 'Approve', [to, n])
+  const x = q.rows.reduce((s, r) => s + r.x, 0n),
+    y = q.rows.reduce((s, r) => s + r.y, 0n)
+  verify((input ? y : x) + q.swap === amount && (input ? x : y) === q.minimum, 'Budget mismatch.')
+  if (q.swap)
+    list.push(
+      approve(input, ROUTER, q.swap),
+      call(who, gn + 'router', 'ExactInSwapRoute', [
+        a,
+        b,
+        q.swap,
+        a + ':' + b + ':3000',
+        100,
+        q.minimum,
+        end,
+        '',
+      ]),
+      approve(input, ROUTER, 0n),
+    )
+  if (x) list.push(approve(0, POOL, x))
+  if (y) list.push(approve(1, POOL, y))
+  for (const r of q.rows) {
+    const minX = net(r.x, slip),
+      minY = net(r.y, slip)
+    verify(minX + minY > 0n, 'Block below mint minimum.')
+    list.push(
+      call(who, gn + 'position', 'Mint', [
+        ...tokens,
+        3000,
+        r.lo,
+        r.hi,
+        r.x,
+        r.y,
+        minX,
+        minY,
+        end,
+        who,
+        '',
+      ]),
+    )
+  }
+  if (x) list.push(approve(0, POOL, 0n))
+  if (y) list.push(approve(1, POOL, 0n))
+  return list
+}
+export type Action = 'ZapOut' | 'Rebalance' | 'Compound' | 'AddTo'
+export function manageCalls(p: Holding, w: Account, action: Action, s: Settings, at: number) {
+  const { amount, input, range, slip } = s,
+    who = w.owner
+  verify(p.owner === who, 'Only the NFT owner can manage this position.')
+  verify(
+    validID(p.id) &&
+      Number.isInteger(slip) &&
+      slip >= 1 &&
+      slip <= 500 &&
+      [0, 1].includes(input) &&
+      range >= 0 &&
+      range <= 9900,
+  )
+  verify(action !== 'Compound' || p.f0 + p.f1 > 0n, 'No claimable fees.')
+  verify(action !== 'AddTo' || (amount > 0n && amount <= MAX), 'Enter a valid amount.')
+  const list = action === 'AddTo' ? prepare(w, input, amount, false) : []
+  if (!p.approved) list.push(call(who, gn + 'gnft', 'Approve', [address, p.id]))
+  const extra =
+    action === 'ZapOut'
+      ? [tokens[input]]
+      : action === 'Rebalance'
+        ? [range]
+        : action === 'AddTo'
+          ? [tokens[input], amount]
+          : []
+  return [...list, call(who, realm, action, [p.id, ...extra, p.tick, slip, deadline(at)])]
+}
+type Reply = {
+  status: string
+  message?: string
+  type?: string
+  data?: {
+    address?: string
+    chainId?: string
+    hash?: string
+    deliverTx?: { code?: number; error?: unknown }
+    checkTx?: { code?: number; error?: unknown }
+  }
+}
+export interface Adena {
+  AddEstablish: (name: string) => Promise<Reply>
+  GetNetwork: () => Promise<Reply>
+  GetAccount: () => Promise<Reply>
+  DoContract: (tx: { messages: Call[]; memo: string }) => Promise<Reply>
+}
+declare global {
+  interface Window {
+    adena?: Adena
+  }
+}
+export async function identity(a: Adena, n: Network) {
+  const [acc, chain] = await Promise.all([a.GetAccount(), a.GetNetwork()])
+  verify(chain.data?.chainId === networks[n].chain, 'Switch Adena to ' + n + ' and retry.')
+  const who = acc.data?.address
+  verify(who && validAddress(who) && acc.status === 'success', 'Unlock Adena and reconnect.')
+  return who
+}
+export async function sign(a: Adena, n: Network, calls: Call[], at: number) {
+  const who = await identity(a, n)
+  deadline(at)
+  verify(
+    calls.length && calls.every((m) => m.value.caller === who),
+    'Account changed. Reconnect and review.',
+  )
+  const r = await a.DoContract({ messages: calls, memo: 'Funnel • ' + n })
+  const tx = r.data
+  verify(
+    r.status === 'success' &&
+      tx?.hash &&
+      !tx.checkTx?.code &&
+      !tx.checkTx?.error &&
+      !tx.deliverTx?.code &&
+      !tx.deliverTx?.error,
+    r.message || 'Transaction not confirmed. Check Adena.',
+  )
+  return tx.hash
+}

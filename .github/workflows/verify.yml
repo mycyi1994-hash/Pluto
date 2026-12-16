@@ -1,0 +1,47 @@
+name: Verify Funnel
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Browser workflows without a wallet or RPC
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          python test/browser.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: funnel-studio
+          path: web/dist
+  gno:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Gno 1.9.0 and its standard library
+        run: |
+          git clone --depth 1 --branch v1.9.0 https://github.com/gnolang/gno.git "$RUNNER_TEMP/gnoroot"
+          test "$(git -C "$RUNNER_TEMP/gnoroot" rev-parse HEAD)" = fc88fda087bf7cc548bf725bde006feff7643ce9
+          curl -fsSL https://github.com/gnolang/gno/releases/download/v1.9.0/gno_linux_amd64 -o "$RUNNER_TEMP/gno"
+          echo "2831aae2dfb147ea5b11d444f216cbc460b2c9fdabac8a53a8663eadb5aea10c  $RUNNER_TEMP/gno" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/gno"
+      - name: Run realm and math tests
+        working-directory: gno
+        run: GNOROOT="$RUNNER_TEMP/gnoroot" "$RUNNER_TEMP/gno" test ./...

@@ -1,0 +1,63 @@
+# Funnel Liquidity Studio
+
+Run Node 24 from this directory.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite. For a no-wallet walkthrough choose **Try a read-only Onyx demo** and then **Simulate only**. The app reads the public deployment wallet. No signing control is available in this mode. Try **Positions** to compare the current and proposed ranges for Onyx #51 while that position remains active.
+
+To connect a wallet, select the matching chain in Adena and in Studio. Review the exact token amounts, approvals, slippage limit, gas and NFT recipient in both places. This software is experimental and unaudited. Try Onyx first.
+
+## Two execution paths
+
+- **Single range** calls the live Funnel v9 realm. It can include a native wrap and exact token approval as separate messages before ZapIn. Full range is available here.
+- **Blocks** divides a budget among 3, 5 or 9 adjacent tick-aligned CLMM positions. A block's height is a relative capital weight. Prices advance in ticks, so neighboring price intervals can have different widths. Neither fee income nor liquidity units are proportional to bar height. Drag, mirror, or focus a block and use arrow keys, Home or End. Each nonempty block produces a separate NFT.
+- A block batch uses GnoSwap directly. It contains up to one aggregate swap, limited GRC20 approvals, mint calls and allowance resets. Used router and pool approvals end at zero even if the user previously approved a different amount. Any failed message reverts the batch. A failed transaction can still cost gas. The v9 index cannot discover direct mints. Studio stores confirmed NFT IDs locally by network and account. Track by ID on a second device.
+- Positions can be compounded, increased, rebalanced or exited via v9. Selected positions can be compounded or exited to wugnot in one batch. Each rebalance creates a new centered range. It does not preserve a drawn multi-range shape. Unstake positions first. Claim GNS rewards separately.
+- The interactive editor currently targets the wugnot/GNS 0.30% pool, with 6 decimals each and tick spacing 60. The Pools page links to the full native directory.
+
+## How the quote works
+
+The client reads MakePlan and current liquidity. It splits integer micro-units by largest remainder. For block batches it iterates the aggregate swap share using an estimate of the new square-root price at active liquidity. The router's DrySwapRoute supplies the output estimate including swap fees. Each mint spends a share of the minimum routed proceeds. Unused tokens stay with the caller. Extreme moves, tick crossings and thin markets can invalidate an estimate. The UI refuses dust, out-of-tolerance quotes and estimated impact at or above 5%.
+
+The simulator values CLMM reserves against holding the same opening assets at a hypothetical price, excluding trading fees, gas and rewards. The depth chart walks initialized ticks and net liquidity changes within 2,500 ticks of spot, clipped to the selected band. RPC failure shows a dated reference for layout and scenario exploration. Transactions require fresh queries.
+
+Studio sends the entire message list to the chain's read-only `.app/simulate` query with a blank signature. It uses Gno v1.9 protobuf field numbers. Gas shown before simulation is a historical estimate. The review shows simulated gas at the minimum reference rate, while the wallet sets the final fee. Storage deposits may add cost. A successful simulation is a point-in-time check. State can change before inclusion. Quotes expire after two minutes. The wallet account and chain ID are checked again before signing.
+
+## TypeScript API
+
+Use the source modules in another Vite or modern TypeScript app. Amounts are bigint micro-units and range and slippage use basis points. The SDK exports the primitives for reading and preparing transactions independently from the React components.
+
+```ts
+import { Gno, deployer, estimate, depositCalls } from './src/sdk'
+import { preset } from './src/math'
+import { simulate } from './src/simulate'
+
+const api = new Gno('Onyx')
+const wallet = await api.wallet(deployer)
+const q = await estimate(api, {
+  input: 0, amount: 2_000_000n, range: 1000, slip: 100, weights: preset('Curve', 9)
+})
+console.log(await simulate(api.network, depositCalls(q, wallet)))
+```
+
+`input` 0 selects wugnot, 1 selects GNS. Pass [100] for a v9 single range. Use `api.position(id)`, `api.transition(id, action, param)` and `manageCalls` for existing positions. `receipt` polls for a transaction hash. Only the separate `sign` adapter invokes Adena. Do not treat client-side guards as a security boundary.
+
+## Verification
+
+```sh
+npm test
+npm run build
+python -m pip install playwright
+python -m playwright install chromium
+python test/browser.py
+npm run test:live
+npm run test:mainnet
+```
+
+The browser suite checks offline and mobile workflows. Live scripts only issue read-only queries. They use a public fixture whose balances, NFTs and fees can change. The Onyx script needs active position #51, claimable fees and the deployment wallet's original asset mix. The mainnet script checks nine simulated mints and 55 depth samples. Neither script takes a key. CI builds the static files as an artifact and runs the offline browser, TypeScript and Gno tests.
+
+Deploy the contents of `dist/` at the root of an HTTPS origin. RPC requests go directly to the configured public Gno nodes. The app uses local storage only for tracked IDs. No private keys, seeds or wallet files belong in this directory.

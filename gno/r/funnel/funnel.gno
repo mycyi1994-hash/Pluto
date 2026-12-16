@@ -332,6 +332,7 @@ func mintAndRefund(
 	if refund1 > 0 {
 		checkErr(tok1.RealmTeller(0, cur).Transfer(0, cur, caller, refund1))
 	}
+	verifySettlement(caller, positionID, start0, start1, tok0.BalanceOf(self), tok1.BalanceOf(self))
 	trackPosition(caller, positionID)
 	return positionID, liquidity, used0, used1, refund0, refund1
 }

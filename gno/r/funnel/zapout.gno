@@ -126,6 +126,7 @@ func ZapOut(
 		checkErr(sellTok.RealmTeller(0, cur).Transfer(0, cur, caller, leftover))
 	}
 
+	verifySettlement(caller, positionId, startOut, startSell, outTok.BalanceOf(self), sellTok.BalanceOf(self))
 	record(ZapRecord{
 		Kind:       "out",
 		Height:     runtime.ChainHeight(),
@@ -235,11 +236,19 @@ func emptyPosition(cur realm, caller address, positionId uint64, liquidity strin
 	checkErr(gnft.TransferFrom(cross(cur), caller, self, tid))
 	position.DecreaseLiquidity(cross(cur), positionId, liquidity, "0", "0", deadline)
 	checkErr(gnft.TransferFrom(cross(cur), self, caller, tid))
+	owner, err := gnft.OwnerOf(tid)
+	checkErr(err)
+	if owner != caller {
+		panic("funnel: original NFT not returned")
+	}
 }
 
 // swap sells amountIn of tokenIn for tokenOut through the GnoSwap router on
 // the single pool of the given fee tier, and resets the router allowance.
 func swap(cur realm, tokenIn, tokenOut string, fee uint32, amountIn, minOut int64, deadline int64) {
+	if minOut <= 0 {
+		panic("funnel: zero minimum output")
+	}
 	approve(cur, tokenIn, routerAddr, amountIn)
 	route := tokenIn + ":" + tokenOut + ":" + strconv.FormatUint(uint64(fee), 10)
 	router.ExactInSwapRoute(

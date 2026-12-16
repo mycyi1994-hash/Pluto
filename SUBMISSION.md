@@ -1,3 +1,13 @@
+# Gnome Tavern 제출 수정안
+
+[DoraHacks 제출용 원고](docs/DORAHACKS.md)에서 제목과 한 줄 소개를 각각 사용하고, Details 본문에는 메인넷 링크와 패키지 경로 두 줄부터 붙여 넣습니다. 제출본의 v8 링크도 v9로 갱신합니다. 마감은 2026년 12월 18일 오전 10시 한국 시간입니다.
+
+기존 공개 제출본은 https://dorahacks.io/build/54780 입니다. 이 파일은 수정 초안이며 제출 상태 자체를 바꾸지 않습니다.
+
+---
+
+## 이전 제출 기록 (v9 배포 시점 자료)
+
 # DoraHacks 제출 가이드 (Gnome Tavern)
 
 ## GNOT 신청 = BUIDL 제출입니다

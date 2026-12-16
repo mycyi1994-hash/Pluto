@@ -1,0 +1,965 @@
+import { simulate, receipt as fetchReceipt, resultIDs } from './simulate'
+import { useState, useEffect, useRef, useMemo } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ExternalLink,
+  RefreshCw,
+  Wallet,
+  X,
+  Plus,
+} from 'lucide-react'
+import '@fontsource-variable/manrope'
+import './style.css'
+import {
+  Account,
+  Action,
+  Call,
+  deployer,
+  Gno,
+  Holding,
+  identity,
+  labels,
+  manageCalls,
+  Network,
+  networks,
+  Quote,
+  sign,
+  ttl,
+  validAddress,
+  validID,
+} from './sdk'
+import { Amount, Metric, num, Pair, Range, Shared, short, Slippage, Studio, useRead } from './Studio'
+import { fmt, price, units } from './math'
+export type Review = {
+  title: string
+  at: number
+  calls: Call[]
+  detail: string
+  gas: number
+  quote?: Quote
+  previous?: Holding
+  readOnly?: boolean
+}
+const actions: Record<Action, string> = {
+  Rebalance: 'Rebalance',
+  Compound: 'Compound',
+  AddTo: 'Add funds',
+  ZapOut: 'Zap out',
+}
+function Waves() {
+  const paths = useMemo(
+    () =>
+      Array.from({ length: 52 }, (_, i) => {
+        const t = i / 51
+        return (
+          <path
+            key={i}
+            d={`M-50 ${26 + 530 * t} C ${420 - 400 * t} ${100 - 195 * t} ${-250 + 640 * t} ${670 + 280 * t} 610 ${455 - 370 * t} S 1030 ${-15 + 740 * t} 1225 ${360 + 170 * t} S 1390 ${10 + 440 * t} 1500 ${-160 + 780 * t}`}
+          />
+        )
+      }),
+    [],
+  )
+  return (
+    <svg id="waves" viewBox="0 0 1440 800" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="lime">
+          <stop stopColor="#85a600" />
+          <stop offset=".14" stopColor="#c1f927" />
+          <stop offset=".48" stopColor="#334400" />
+          <stop offset=".87" stopColor="#c1f927" />
+          <stop offset="1" stopColor="#647d00" />
+        </linearGradient>
+      </defs>
+      <g fill="none" stroke="url(#lime)" strokeWidth=".85">
+        {paths}
+      </g>
+    </svg>
+  )
+}
+function Dialog({
+  title,
+  onClose,
+  children,
+  locked = false,
+}: {
+  title: string
+  onClose: () => void
+  children: React.ReactNode
+  locked?: boolean
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    ref.current?.showModal()
+    return () => ref.current?.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault()
+        if (!locked) onClose()
+      }}
+    >
+      <div className="row">
+        <h2>{title}</h2>
+        <button disabled={locked} className="icon" aria-label="Close" onClick={onClose}>
+          <X size={19} />
+        </button>
+      </div>
+      {children}
+    </dialog>
+  )
+}
+function WalletDialog({
+  network,
+  connected,
+  close,
+  choose,
+}: {
+  network: Network
+  connected: string
+  close: () => void
+  choose: (a: string, isWallet: boolean) => void
+}) {
+  const [err, set] = useState(''),
+    [address, enter] = useState(''),
+    [busy, wait] = useState(false)
+  const connect = async () => {
+    wait(true)
+    set('')
+    try {
+      const a = window.adena
+      if (!a)
+        throw Error('Adena was not detected. Install the extension or view a public address below.')
+      const r = await a.AddEstablish('Funnel')
+      if (
+        r.status !== 'success' &&
+        r.type !== 'ALREADY_CONNECTED' &&
+        !r.message?.toLowerCase().includes('already')
+      )
+        throw Error(r.message || 'Connection declined.')
+      choose(await identity(a, network), true)
+    } catch (e) {
+      set((e as Error).message)
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <Dialog title="Wallet" onClose={close} locked={busy}>
+      {connected && (
+        <>
+          <p className="mono">{connected}</p>
+          <button className="outline" onClick={() => choose('', false)}>
+            Disconnect locally
+          </button>
+        </>
+      )}
+      <p>Use Adena on {network}. Your wallet will ask you to approve each transaction.</p>
+      <button className="primary" disabled={busy} onClick={connect}>
+        <Wallet size={18} />
+        {busy ? 'Waiting for Adena…' : 'Connect Adena'}
+      </button>
+      {err && (
+        <p role="alert" className="warning">
+          {err}
+        </p>
+      )}
+      <p>Or inspect positions without signing.</p>
+      <input
+        className="text"
+        aria-label="Public address"
+        placeholder="g1…"
+        value={address}
+        onChange={(e) => enter(e.target.value.trim())}
+      />
+      <button
+        className="outline"
+        disabled={!validAddress(address)}
+        onClick={() => choose(address, false)}
+      >
+        View address
+      </button>
+      <button className="link example" onClick={() => choose(deployer, false)}>
+        Explore the deployment wallet <ArrowRight size={14} />
+      </button>
+    </Dialog>
+  )
+}
+function ReviewDialog({
+  r,
+  n,
+  close,
+  done,
+}: {
+  r: Review
+  n: Network
+  close: () => void
+  done: (hash: string) => void
+}) {
+  const [busy, wait] = useState(false),
+    [err, set] = useState(''),
+    [now, tick] = useState(Date.now()),
+    [accepted, accept] = useState(false)
+  const { data: simulation, error: simulationError } = useRead(
+    (signal) => simulate(n, r.calls, signal),
+    n + r.at,
+  )
+  const remaining = Math.floor((ttl - now + r.at) / 1000)
+  useEffect(() => {
+    const t = setInterval(() => tick(Date.now()), 500)
+    return () => clearInterval(t)
+  }, [])
+  const submit = async () => {
+    if (r.readOnly || !simulation || busy) return
+    if (!window.adena) {
+      set('Reconnect your wallet.')
+      return
+    }
+    wait(true)
+    try {
+      done(await sign(window.adena, n, r.calls, r.at))
+    } catch (e) {
+      set((e as Error).message)
+      wait(false)
+    }
+  }
+  const q = r.quote
+  return (
+    <Dialog title={r.title} onClose={close} locked={busy}>
+      <p>{r.detail}</p>
+      <Metric name="Network">{n}</Metric>
+      <Metric name="From">{short(r.calls[0].value.caller)}</Metric>
+      {q && (
+        <>
+          <Metric name="Swap input">
+            {fmt(q.swap)} {labels[q.s.input]}
+          </Metric>
+          <Metric name="Estimated output">
+            {fmt(q.received)} {labels[1 - q.s.input]}
+          </Metric>
+          <Metric name={q.direct ? 'Minimum swap output' : 'Est. minimum at quoted tick'}>
+            {fmt(q.minimum)} {labels[1 - q.s.input]}
+          </Metric>
+          <Metric name="Price impact">{num(q.impact, 3)}%</Metric>
+          <Metric name="Est. unused wugnot / GNS">
+            {num(q.report.reduce((v, b) => v + b.refundX, 0) / 1e6, 6)} /{' '}
+            {num(q.report.reduce((v, b) => v + b.refundY, 0) / 1e6, 6)}
+          </Metric>
+          <details>
+            <summary>Mint budgets &amp; estimated liquidity</summary>
+            {q.rows.map((b, i) => (
+              <p key={i}>
+                {b.lo} → {b.hi} · {fmt(b.x)} wugnot + {fmt(b.y)} GNS · L ≈ {num(q.report[i].liq)}
+              </p>
+            ))}
+          </details>
+        </>
+      )}
+      <Metric name="Gas cost at minimum rate">
+        ≈ {num(simulation ? simulation.gas / 1e9 : r.gas, 4)} GNOT
+      </Metric>
+      <small>Adena sets the final fee. Storage deposits may be extra.</small>
+      {simulation ? (
+        <>
+          <p className="good">
+            <Check size={16} /> {num(simulation.gas)} gas · Simulation passed
+          </p>
+          <details>
+            <summary>
+              Simulated execution{' '}
+              {resultIDs(simulation.output).length > 0
+                ? '· ' + resultIDs(simulation.output).length + ' new NFTs'
+                : ''}
+            </summary>
+            <pre>{simulation.output.trim().replace(/\n{2,}/g, '\n')}</pre>
+          </details>
+        </>
+      ) : (
+        <p className={simulationError ? 'warning' : ''}>
+          {simulationError || 'Simulating all calls on ' + n + '…'}
+        </p>
+      )}
+      <Metric name="Expires in">{Math.max(0, remaining)}s</Metric>
+      <details>
+        <summary>Review all {r.calls.length} calls</summary>
+        {r.calls.map(({ value: v }, i) => (
+          <div key={i} className="call">
+            <b>
+              {i + 1}. {v.func} {v.send}
+            </b>
+            <p>{v.pkg_path}</p>
+            <code>{v.args.join(' · ')}</code>
+          </div>
+        ))}
+      </details>
+      {r.calls.some((c) => c.value.func === 'Deposit') && (
+        <p className="warning">
+          Wrap {r.calls.find((c) => c.value.func === 'Deposit')?.value.send} from your native balance
+          before supplying liquidity.
+        </p>
+      )}
+      {r.calls.some((c) => c.value.func === 'Approve') && (
+        <p>Includes token or NFT approvals. Check every spender and limit in Adena.</p>
+      )}
+      {q?.direct && (
+        <p className="warning">
+          Experimental GnoSwap batch. Multiple NFTs are minted directly to you, outside the v9 index.
+          Existing pool and router allowances used here are reset to zero. Save the NFT IDs from the
+          receipt. Check the wallet simulation and gas limit.
+        </p>
+      )}
+      {r.readOnly ? (
+        <p className="good">Read-only simulation · No signature or transfer</p>
+      ) : (
+        <>
+          <label className="confirm">
+            <input type="checkbox" checked={accepted} onChange={(e) => accept(e.target.checked)} />I
+            understand the unaudited contract and liquidity risks
+            {n === 'Mainnet' ? ' and that this uses real funds' : ''}.
+          </label>
+          {err && (
+            <p className="warning" role="alert">
+              {err}
+            </p>
+          )}
+          <button
+            className="primary"
+            disabled={!simulation || !accepted || busy || remaining <= 0 || !!err}
+            onClick={submit}
+          >
+            {busy
+              ? 'Waiting for Adena…'
+              : remaining <= 0
+                ? 'Expired · close to refresh'
+                : 'Review in Adena'}{' '}
+            <ArrowUpRight size={18} />
+          </button>
+        </>
+      )}
+    </Dialog>
+  )
+}
+function PositionCard({
+  id,
+  props,
+  start,
+  remove,
+}: {
+  id: string
+  props: Shared
+  start: boolean
+  remove: () => void
+}) {
+  const { network, epoch, wallet, connect, review, slip, setSlip } = props
+  const [action, setAction] = useState<Action>(start ? 'ZapOut' : 'Rebalance'),
+    [range, setRange] = useState(500),
+    [input, setInput] = useState(0),
+    [value, setValue] = useState('1'),
+    [err, setErr] = useState('')
+  const key = [id, network, epoch].join('/')
+  const { data: p, error } = useRead((sig) => new Gno(network, sig).position(id), key)
+  const param = action === 'ZapOut' ? input : range
+  const t = useRead(
+    (sig) => new Gno(network, sig).transition(id, action as 'ZapOut' | 'Rebalance', param),
+    [key, action, param].join('/'),
+    200,
+    !!p && (action === 'ZapOut' || action === 'Rebalance'),
+  )
+  if (!p)
+    return (
+      <div className="row card compact">
+        #{id} · {error || 'Checking position…'}
+        <button onClick={remove} className="icon" aria-label="Hide position">
+          <X size={16} />
+        </button>
+      </div>
+    )
+  const active = p.lo <= p.tick && p.tick < p.hi,
+    fees = (Number(p.f0) + Number(p.f1) / p.price) / 1e6
+  const gas = { ZapOut: 0.26, Compound: 0.25, AddTo: 0.3, Rebalance: 0.35 }[action]
+  const ready = async () => {
+    if (!wallet) return connect()
+    setErr('')
+    try {
+      const at = Date.now(),
+        api = new Gno(network),
+        s = { input, amount: units(value), slip, range, weights: [100] }
+      const [fresh, w, tx] = await Promise.all([
+        api.position(id),
+        api.wallet(wallet.owner),
+        action === 'ZapOut' || action === 'Rebalance' ? api.transition(id, action, param) : undefined,
+      ])
+      if (fresh.tick !== p.tick || (tx && tx.tick !== fresh.tick))
+        throw Error('Price moved. Refresh positions and review again.')
+      const summary = tx
+        ? (action === 'ZapOut'
+            ? 'Est. principal payout ' + fmt(tx.total) + ' ' + labels[input]
+            : 'New ticks ' + tx.lo + ' → ' + tx.hi) +
+          ' · Swap ' +
+          fmt(tx.sold) +
+          ' ' +
+          labels[tx.input] +
+          ' for ≈ ' +
+          fmt(tx.received) +
+          ' ' +
+          labels[1 - tx.input]
+        : action === 'AddTo'
+          ? value + ' ' + labels[input]
+          : 'Fees ' + fmt(fresh.f0) + ' wugnot + ' + fmt(fresh.f1) + ' GNS'
+      review({
+        title: actions[action] + ' #' + id,
+        previous: fresh,
+        at,
+        gas,
+        detail: summary + ' · ' + slip / 100 + '% slippage',
+        calls: manageCalls(fresh, w, action, s, at),
+      })
+    } catch (e) {
+      setErr((e as Error).message)
+    }
+  }
+  const renderBand = (lo: number, hi: number) => {
+    const from = Math.min(p.lo, p.tick - 100, lo, t.data?.lo ?? p.lo),
+      to = Math.max(p.hi, p.tick + 100, hi, t.data?.hi ?? p.hi)
+    return (
+      <div className="health">
+        <div className="row">
+          <small>{num(price(lo))}</small>
+          <small>{num(price(hi))}</small>
+        </div>
+        <div>
+          <span
+            style={{
+              left: (100 * (lo - from)) / (to - from) + '%',
+              width: (100 * (hi - lo)) / (to - from) + '%',
+            }}
+          />
+          <i style={{ left: (100 * (p.tick - from)) / (to - from) + '%' }} />
+        </div>
+      </div>
+    )
+  }
+  return (
+    <section className="card position">
+      <div className="row">
+        <Pair />
+        <button className="icon" title="Hide" onClick={remove}>
+          <X size={16} />
+        </button>
+      </div>
+      <div className="row">
+        <h3>Position #{id}</h3>
+        <span className={active ? 'good' : 'bad'}>{active ? 'In range' : 'Out of range'}</span>
+      </div>
+      <Metric name="Principal">
+        {fmt(p.x)} wugnot + {fmt(p.y)} GNS
+      </Metric>
+      <Metric name="Unclaimed fees">
+        {fmt(p.f0)} wugnot + {fmt(p.f1)} GNS
+      </Metric>
+      <Metric name="Lower / upper vs spot">
+        {num((price(p.lo) / p.price - 1) * 100, 2)}% / {num((price(p.hi) / p.price - 1) * 100, 2)}%
+      </Metric>
+      {renderBand(p.lo, p.hi)}
+      <div className="seg actions">
+        {(Object.keys(actions) as Action[]).map((a) => (
+          <button
+            key={a}
+            aria-pressed={action === a}
+            onClick={() => {
+              setErr('')
+              setAction(a)
+            }}
+          >
+            {actions[a]}
+          </button>
+        ))}
+      </div>
+      {action === 'Rebalance' && (
+        <>
+          <div className="row wrap">
+            <b>New range</b>
+            <Range value={range} onChange={setRange} />
+          </div>
+          {t.data && renderBand(t.data.lo, t.data.hi)}
+          <p>Move to a new NFT and reinvest fees. The old NFT will be empty.</p>
+        </>
+      )}
+      {action === 'ZapOut' && (
+        <div className="row">
+          <b>Receive</b>
+          <div className="seg">
+            {labels.map((l, i) => (
+              <button key={l} aria-pressed={input === i} onClick={() => setInput(i)}>
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {action === 'AddTo' && (
+        <Amount {...{ wallet, input, setInput, amount: value, setAmount: setValue }} />
+      )}
+      {action === 'Compound' && (
+        <>
+          <Metric name="Fee value">≈ {num(fees, 6)} GNOT</Metric>
+          <p className={fees < gas ? 'warning' : 'good'}>
+            {fees < gas
+              ? 'Estimated gas exceeds accrued fees. Waiting may cost less.'
+              : 'Accrued fees exceed estimated gas.'}
+          </p>
+        </>
+      )}
+      {t.data && (
+        <>
+          <Metric name="Simulated swap">
+            {fmt(t.data.sold)} {labels[t.data.input]} → {fmt(t.data.received)} {labels[1 - t.data.input]}
+          </Metric>
+          {action === 'ZapOut' && (
+            <Metric name="Estimated principal payout">
+              {fmt(t.data.total)} {labels[input]}
+            </Metric>
+          )}
+          <small>Excludes fee collection and withdrawal costs.</small>
+        </>
+      )}
+      {t.error && <p className="warning">{t.error}</p>}
+      <Slippage {...{ slip, setSlip }} />
+      <Metric name="Est. network fee">≈ {gas} GNOT</Metric>
+      <p>
+        Owner {short(p.owner)} · {p.approved ? 'NFT approved' : 'NFT approval required'}
+      </p>
+      {err && <p className="warning">{err}</p>}
+      <button
+        className="primary"
+        disabled={(!!wallet && wallet.owner !== p.owner) || (action === 'Compound' && !fees)}
+        onClick={ready}
+      >
+        {!wallet
+          ? 'Connect wallet'
+          : wallet.owner !== p.owner
+            ? 'Owner only'
+            : props.watch
+              ? 'Simulate ' + actions[action].toLowerCase()
+              : 'Review ' + actions[action].toLowerCase()}{' '}
+        <ArrowRight size={18} />
+      </button>
+    </section>
+  )
+}
+function App() {
+  const [network, change] = useState<Network>('Mainnet'),
+    [page, go] = useState('Earn'),
+    [owner, setOwner] = useState(''),
+    [connected, auth] = useState(false),
+    [walletModal, modal] = useState(false),
+    [review, setReview] = useState<Review>(),
+    [slip, setSlip] = useState(100),
+    [epoch, bump] = useState(0),
+    [manual, setManual] = useState(''),
+    [excluded, exclude] = useState<string[]>([]),
+    [exitID, open] = useState(''),
+    [receipt, receiptOf] = useState<{ hash: string; r: Review }>()
+  const key = 'funnel-positions-' + network + '-' + owner
+  const { data: confirmed, error: receiptError } = useRead(
+    (sig) => fetchReceipt(network, receipt!.hash, sig),
+    network + (receipt?.hash || ''),
+    0,
+    !!receipt,
+  )
+  const [tracked, track] = useState<string[]>([])
+  useEffect(() => {
+    try {
+      track((JSON.parse(localStorage.getItem(key) || '[]') as string[]).filter(validID))
+    } catch {
+      track([])
+    }
+    exclude([])
+    open('')
+  }, [key])
+  const add = (id: string, exit = false) => {
+    if (!validID(id)) return
+    const ids = [...new Set([id, ...tracked])]
+    track(ids)
+    exclude(excluded.filter((a) => a !== id))
+    setManual('')
+    open(exit ? id : '')
+    go('Positions')
+    try {
+      localStorage.setItem(key, JSON.stringify(ids))
+    } catch {}
+  }
+  const refresh = () => bump((n) => n + 1)
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [page])
+  useEffect(() => {
+    if (!confirmed || !receipt) return
+    refresh()
+    if (receipt.r.calls[0].value.caller !== owner) return
+    const ids = [...new Set([...confirmed.ids, ...tracked])]
+    track(ids)
+    try {
+      localStorage.setItem(key, JSON.stringify(ids))
+    } catch {}
+  }, [confirmed])
+
+  const { data: account, error } = useRead(
+    (sig) => new Gno(network, sig).wallet(owner),
+    [network, owner, epoch].join('/'),
+    0,
+    !!owner,
+  )
+  const wallet = account
+  const props = {
+    network,
+    wallet,
+    epoch,
+    slip,
+    setSlip,
+    refresh,
+    watch: !!owner && !connected,
+    connect: () => modal(true),
+    review: (r: Review) => setReview({ ...r, readOnly: !connected }),
+  }
+  const ids = [...new Set([...tracked, ...(account?.ids || [])])].filter((i) => !excluded.includes(i))
+  const [group, setGroup] = useState<string[]>([]),
+    [batchError, batchFail] = useState(''),
+    [loading, working] = useState(false)
+  useEffect(() => {
+    setGroup([])
+    batchFail('')
+  }, [key, epoch])
+  const batch = async (action: 'ZapOut' | 'Compound') => {
+    if (!wallet) return
+    const at = Date.now()
+    working(true)
+    batchFail('')
+    try {
+      const api = new Gno(network)
+      const positions = await Promise.all(group.map((id) => api.position(id)))
+      const calls = positions.flatMap((p) =>
+        manageCalls(p, wallet, action, { slip, input: 0, amount: 0n, range: 1000, weights: [100] }, at),
+      )
+      props.review({
+        title: action === 'ZapOut' ? 'Exit to wugnot' : 'Reinvest fees',
+        at,
+        gas: 0.28 * group.length,
+        calls,
+        detail:
+          'NFTs ' +
+          group.map((i) => '#' + i).join(', ') +
+          ' · ' +
+          slip / 100 +
+          '% tolerance · All calls succeed or revert together.',
+      })
+    } catch (e) {
+      batchFail((e as Error).message)
+    } finally {
+      working(false)
+    }
+  }
+  const home = networks[network].home
+  return (
+    <>
+      <Waves />
+      <header>
+        <div className="shell row top">
+          <button className="brand" onClick={() => go('Earn')}>
+            <img src="/mark.svg" width="35" alt="" />
+            Funnel
+          </button>
+          <nav>
+            {['Earn', 'Positions', 'Pools'].map((p) => (
+              <button key={p} aria-pressed={p === page} onClick={() => go(p)}>
+                {p}
+              </button>
+            ))}
+          </nav>
+          <div className="controls">
+            <div className="network">
+              <i />
+              {network}
+              <ChevronDown size={14} />
+              <select
+                aria-label="Network"
+                value={network}
+                onChange={(e) => {
+                  change(e.target.value as Network)
+                  receiptOf(undefined)
+                  auth(false)
+                  setOwner('')
+                }}
+              >
+                <option>Mainnet</option>
+                <option>Onyx</option>
+              </select>
+            </div>
+            <button className="wallet" onClick={props.connect}>
+              <Wallet size={16} />
+              {connected ? short(owner) : 'Connect wallet'}
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="shell">
+        {owner && (
+          <div className="row balance">
+            <button className="link" onClick={props.connect}>
+              {connected ? 'Connected' : 'Viewing'} · {short(owner)}
+            </button>
+            <small>
+              {error ||
+                (!account
+                  ? 'Reading balances…'
+                  : fmt(account.native) +
+                    ' GNOT  ·  ' +
+                    fmt(account.balance[0]) +
+                    ' wugnot  ·  ' +
+                    fmt(account.balance[1]) +
+                    ' GNS')}
+            </small>
+            <button className="icon" onClick={refresh}>
+              <RefreshCw size={14} />
+            </button>
+          </div>
+        )}
+        {receipt && (
+          <section className="card compact">
+            <div className="row">
+              <b className="good">
+                {confirmed ? 'Confirmed at block ' + confirmed.height : 'Submitted'} · {receipt.r.title}
+              </b>
+              <button className="icon" onClick={() => receiptOf(undefined)}>
+                <X size={16} />
+              </button>
+            </div>
+            <p>{receipt.r.detail}</p>
+            <a
+              className="link mono"
+              href={
+                networks[network].explorer +
+                '/transactions/details?txhash=' +
+                encodeURIComponent(receipt.hash)
+              }
+              target="_blank"
+              rel="noreferrer"
+            >
+              {receipt.hash} ↗
+            </a>
+            {confirmed ? (
+              <>
+                <p>
+                  {receipt.r.previous ? 'From #' + receipt.r.previous.id + ' · ' : ''}
+                  {confirmed.ids.length
+                    ? 'Minted ' + confirmed.ids.map((x) => '#' + x).join(', ') + ' · '
+                    : ''}
+                  {num(confirmed.gas)} gas used
+                </p>
+                <details>
+                  <summary>Chain result</summary>
+                  <pre>{confirmed.output.trim().replace(/\n{2,}/g, '\n')}</pre>
+                </details>
+                <button className="link" onClick={() => go('Positions')}>
+                  Manage positions <ArrowRight size={16} />
+                </button>
+              </>
+            ) : (
+              <p>{receiptError || 'Waiting for confirmation…'}</p>
+            )}
+          </section>
+        )}
+        {page === 'Earn' ? (
+          <Studio
+            {...props}
+            demo={() => {
+              setOwner(deployer)
+              auth(false)
+              change('Onyx')
+              receiptOf(undefined)
+              refresh()
+            }}
+            openID={(id) => add(id, true)}
+          />
+        ) : page === 'Positions' ? (
+          <>
+            <div className="row heading">
+              <h1>
+                Positions<span>.</span>
+              </h1>
+              <button className="icon" aria-label="Refresh" onClick={refresh}>
+                <RefreshCw size={18} />
+              </button>
+            </div>
+            {wallet && ids.length > 1 && (
+              <section className="card batch">
+                <h3>Manage together</h3>
+                <p>Choose up to five active NFTs owned by this address.</p>
+                <div className="controls wrap">
+                  {ids.map((i) => (
+                    <button
+                      key={i}
+                      className="outline"
+                      disabled={loading || (!group.includes(i) && group.length >= 5)}
+                      aria-pressed={group.includes(i)}
+                      onClick={() =>
+                        setGroup(group.includes(i) ? group.filter((x) => x !== i) : [...group, i])
+                      }
+                    >
+                      #{i}
+                    </button>
+                  ))}
+                </div>
+                <Slippage {...{ slip, setSlip }} />
+                <div className="controls wrap">
+                  <button
+                    className="outline"
+                    disabled={loading || !group.length}
+                    onClick={() => batch('Compound')}
+                  >
+                    Compound selected
+                  </button>
+                  <button
+                    className="outline"
+                    disabled={loading || !group.length}
+                    onClick={() => batch('ZapOut')}
+                  >
+                    Exit selected to wugnot
+                  </button>
+                </div>
+                {batchError && <p className="warning">{batchError}</p>}
+              </section>
+            )}
+            <div className="positionGrid">
+              <section className="card">
+                <h2>Track a position</h2>
+                <p>
+                  Enter a GnoSwap NFT ID, or view a wallet to find its Funnel v9 positions. Block mints
+                  are tracked by ID on this device.
+                </p>
+                <form
+                  className="row"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    add(manual)
+                  }}
+                >
+                  <input
+                    className="text"
+                    aria-label="Position ID"
+                    placeholder="Position ID"
+                    value={manual}
+                    onChange={(e) => setManual(e.target.value)}
+                  />
+                  <button className="outline" disabled={!validID(manual)}>
+                    Track <Plus size={16} />
+                  </button>
+                </form>
+                <button className="link example" onClick={props.connect}>
+                  {owner ? 'Change wallet' : 'Connect or view a wallet'} <ArrowRight size={16} />
+                </button>
+                {!owner && (
+                  <button
+                    className="link example"
+                    onClick={() => {
+                      change('Onyx')
+                      receiptOf(undefined)
+                      setOwner(deployer)
+                      auth(false)
+                      refresh()
+                    }}
+                  >
+                    Try Onyx position #51 <ChevronRight size={15} />
+                  </button>
+                )}
+              </section>
+              {ids.map((id) => (
+                <PositionCard
+                  key={network + id + exitID}
+                  id={id}
+                  start={exitID === id}
+                  props={props}
+                  remove={() => {
+                    setGroup(group.filter((x) => x !== id))
+                    exclude([...excluded, id])
+                    const rest = tracked.filter((x) => x !== id)
+                    track(rest)
+                    localStorage.setItem(key, JSON.stringify(rest))
+                  }}
+                />
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="heading row">
+              <h1>
+                Pools<span>.</span>
+              </h1>
+            </div>
+            <section className="card">
+              <Pair />
+              <p>
+                Funnel Studio supports the 0.30% wugnot / GNS pool. Open the v9 directory to explore
+                other live pairs and fee tiers.
+              </p>
+              <div className="row wrap">
+                <button className="outline" onClick={() => go('Earn')}>
+                  Open studio <ArrowRight size={17} />
+                </button>
+                <a className="link" href={home + ':pools'} target="_blank" rel="noreferrer">
+                  All GnoSwap pools <ExternalLink size={16} />
+                </a>
+              </div>
+            </section>
+          </>
+        )}
+      </main>
+      <footer className="shell row">
+        <span>Funnel · {network} · Unaudited</span>
+        <a href={home} target="_blank" rel="noreferrer">
+          Open gnoweb <ArrowUpRight size={14} />
+        </a>
+      </footer>
+      {walletModal && (
+        <WalletDialog
+          network={network}
+          close={() => modal(false)}
+          connected={owner}
+          choose={(a, isWallet) => {
+            modal(false)
+            receiptOf(undefined)
+            setOwner(a)
+            auth(isWallet)
+            refresh()
+            if (a && !isWallet) go('Positions')
+          }}
+        />
+      )}
+      {review && (
+        <ReviewDialog
+          r={review}
+          n={network}
+          close={() => {
+            setReview(undefined)
+            refresh()
+          }}
+          done={(hash) => {
+            receiptOf({ hash, r: review })
+            setReview(undefined)
+            refresh()
+            window.scrollTo(0, 0)
+          }}
+        />
+      )}
+    </>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)
