@@ -19,6 +19,14 @@ To run the wallet-enabled application locally with Node 24, use `cd web && npm c
 
 The Studio uses the v9 realm for single-range zaps and position management. Its experimental **Blocks** mode uses the v9 market plan and direct GnoSwap messages to fund several tick ranges in one transaction. Each active block produces one NFT. The web client checks the entire transaction with the public Gno simulator. [See a successful Onyx simulation](docs/images/onyx-simulation.png). Both mainnet and Onyx nine-block checks were unsigned. The additional Gno source on this branch targets **v10**, including a composable first-pass `MakeBlockPlan` and post-settlement checks. The live realm remains **v9**.
 
+### Verify the release
+
+The deployed [v9 realm source](https://github.com/mycyi1994-hash/Pluto/tree/e15a2ec884d16e3bc03da08ed565560b665ae9d5/gno/r/funnel) and [v3 math package](https://github.com/mycyi1994-hash/Pluto/tree/e15a2ec884d16e3bc03da08ed565560b665ae9d5/gno/p/zapmath) are pinned independently of the development branch. On 16 December 2026, both public nodes returned all eight Gno files byte-for-byte as committed. The two module files per network also matched after accounting for their recorded publisher, height and deposit cap. [See the SHA-256 records](docs/evidence/deployment.txt).
+
+- Run `python3 scripts/check_deployment.py` in a full checkout to repeat the read-only source comparison. In a shallow checkout fetch the pinned revision first using `git fetch origin e15a2ec884d16e3bc03da08ed565560b665ae9d5`.
+- Run `cd web && npm ci && npm run test:mainnet` with Node 24 to verify the six historical transactions, simulate nine mints and sample pool depth. Neither command requires a key.
+- [Review workflow and handoffs](docs/REVIEW.md)
+
 ### Native Gno app
 
 Funnel is a Gno realm that makes GnoSwap concentrated liquidity a one-call

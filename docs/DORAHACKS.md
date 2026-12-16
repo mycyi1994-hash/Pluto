@@ -24,6 +24,7 @@ Open [the demo](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/), select Cu
 
 **Evidence**
 
+- [Deployed v9 source](https://github.com/mycyi1994-hash/Pluto/tree/e15a2ec884d16e3bc03da08ed565560b665ae9d5/gno/r/funnel) and zapmath/v3 were compared against both networks with read-only vm/qfile queries. The [verification record](https://github.com/mycyi1994-hash/Pluto/blob/claude/practical-lamport-gg6elw/docs/evidence/deployment.txt) includes file digests. Reproduce with `python3 scripts/check_deployment.py` from a full checkout.
 - Mainnet transactions created #1604 and #1605. Adding funds to #1605 and rebalancing produced #1606. Its exit returned 3.981376 wugnot against an estimate of 3.981366. The repository lists transaction hashes and block heights.
 - Onyx #51 demonstrates fee collection and reinvestment into the same NFT. The 90-second Studio walkthrough uses the public Onyx wallet in read-only mode.
 - A nine-range Curve batch simulated successfully on Onyx and mainnet. These are unsigned simulations. The block strategy uses direct GnoSwap calls and the v9 quote. The additional v10 source in the repository has not been deployed.
