@@ -10,18 +10,19 @@ affair:
 | One token | `ZapIn` | A position NFT in your wallet, leftovers refunded |
 | A position | `ZapOut` | The one token you choose, and the empty NFT back |
 | A position that drifted out of range | `Rebalance` | A new position around today's price, earned fees reinvested |
+| A position earning fees | `Compound` / `AddTo` | The same position, bigger: its fees (and one more token) added back |
 
 Funnel holds no funds between transactions. Everything works from gnoweb with a
 wallet such as Adena (forms on the realm's own pages), or from `gnokey`.
 
-**Try it:** [live on Onyx testnet](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8) ·
-[a quote](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8:quote?in=gno.land%2Fr%2Fgnoland%2Fwugnot.wugnot&other=gno.land%2Fr%2Fgnoswap%2Fgns.GNS&amount=10000000&fee=3000&range=1000) ·
-[a wallet](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8:wallet?addr=g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8) ·
-[source](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8$source)
+**Try it:** [live on Onyx testnet](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9) ·
+[a quote](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9:quote?in=gno.land%2Fr%2Fgnoland%2Fwugnot.wugnot&other=gno.land%2Fr%2Fgnoswap%2Fgns.GNS&amount=10000000&fee=3000&range=1000) ·
+[a wallet](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9:wallet?addr=g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8) ·
+[source](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9$source)
 
 ![Funnel home page on gnoweb](docs/images/home.png)
 
-**Demo video:** [`docs/demo/funnel-demo.mp4`](docs/demo/funnel-demo.mp4) (3 minutes, narrated; recorded on v7, whose pages are the same as v8).
+**Demo video:** [`docs/demo/funnel-demo.mp4`](docs/demo/funnel-demo.mp4) (3 minutes, narrated; recorded on v7, before Compound and AddTo were added).
 
 Built for the Gnome Tavern hackathon on Gno.land.
 
@@ -36,6 +37,7 @@ concentrated-liquidity position there is a chore:
 | Approve the router, swap part of the token, work out how much to swap for the range, convert a % band into ticks on the pool's spacing, approve the pool twice, mint, collect leftovers | `ZapIn` (one signature after a one-time approval) |
 | Decrease liquidity, collect, approve the router, swap one side back | `ZapOut` (one signature after approving the NFT) |
 | All of the above, back to back, when the price leaves your range | `Rebalance` (one signature after approving the NFT) |
+| Collect fees, swap them into the range's ratio, approve the pool twice, increase liquidity | `Compound` (one signature after approving the NFT) |
 
 Mainnet only lets three governance addresses use `MsgRun`, so ordinary users
 cannot script these steps into one transaction themselves. A realm can.
@@ -50,11 +52,12 @@ already filled with the numbers, including the tick you were quoted.
 
 | Page | Path | What it does |
 | --- | --- | --- |
-| Home | `funnel/v8` | How it works, one-click approval links, forms for every action, live activity |
+| Home | `funnel/v9` | How it works, one-click approval links, forms for every action, live activity |
 | Quote | `:quote?in=&other=&amount=&fee=&range=` | ZapIn plan (ticks, swap, kept amount) and a prefilled `ZapIn` form |
 | Wallet | `:wallet?addr=` | Every position Funnel minted for a wallet: in range or not, worth now, exit and rebalance links |
 | Exit | `:exit?id=&out=` | Single-token payout estimate, NFT approval status, prefilled `ZapOut` form |
 | Rebalance | `:rebalance?id=&range=` | New ticks, the one swap needed, prefilled `Rebalance` form |
+| Compound | `:compound?id=` | Position state, NFT approval status, prefilled `Compound` and `AddTo` forms |
 
 ### Zap in
 
@@ -63,7 +66,7 @@ already filled with the numbers, including the tick you were quoted.
 3. Open the quote page and submit the prefilled form, or:
 
 ```
-gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8 -func ZapIn \
+gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9 -func ZapIn \
   -args gno.land/r/gnoland/wugnot.wugnot  `# tokenIn` \
   -args 4000000                           `# amountIn, base units` \
   -args gno.land/r/gnoswap/gns.GNS        `# tokenOther` \
@@ -84,11 +87,11 @@ Both act on a position NFT you own, so approve Funnel for that NFT once
 (`gno.land/r/gnoswap/gnft.Approve(<funnel address>, <id>)`; the pages link it).
 
 ```
-gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8 -func ZapOut \
+gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9 -func ZapOut \
   -args 47 -args gno.land/r/gnoswap/gns.GNS -args 13634 -args 100 -args 0 \
   -gas-fee 500000ugnot -gas-wanted 450000000 -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>
 
-gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8 -func Rebalance \
+gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9 -func Rebalance \
   -args 48 -args 300 -args 13634 -args 100 -args 0 \
   -gas-fee 500000ugnot -gas-wanted 450000000 -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>
 ```
@@ -101,11 +104,33 @@ deadline. Only the NFT's owner can call them; a staked position must be unstaked
 | --- | --- | --- |
 | ![Wallet page](docs/images/wallet.png) | ![Rebalance page](docs/images/rebalance.png) | ![Exit page](docs/images/exit.png) |
 
+### Compound and add
+
+`Compound` collects a position's swap fees and adds them back into **the same
+position** (same NFT, same range). `AddTo` does the same and also zaps one more
+token into it. Funnel takes the NFT only inside the call, collects the fees as its
+owner, swaps the mix into the range's ratio with the two-token formula, calls
+`IncreaseLiquidity`, hands the NFT back and refunds what the range could not take.
+Approve the NFT before each call (the transfer uses the approval up), or use
+`gnft.SetApprovalForAll` once.
+
+```
+gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9 -func Compound \
+  -args 51 -args 13618 -args 100 -args 0 \
+  -gas-fee 500000ugnot -gas-wanted 450000000 -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>
+
+gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9 -func AddTo \
+  -args 51 -args gno.land/r/gnoland/wugnot.wugnot -args 2000000 -args 13618 -args 100 -args 0 \
+  -gas-fee 500000ugnot -gas-wanted 450000000 -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>
+```
+
+![Compound page with prefilled Compound and AddTo forms](docs/images/compound.png)
+
 ### From another realm
 
 Every action is a crossing function whose caller is `cur.Previous()`, so another
 realm can zap for itself (`funnel.ZapIn(cross(cur), ...)` after approving Funnel),
-and the read-only `MakePlan`, `MakeExitPlan`, `MakeRebalancePlan` and
+and the read-only `MakePlan`, `MakeExitPlan`, `MakeRebalancePlan`, `MakeCompoundPlan` and
 `PositionsOf` can be called by anyone. The math package `zapmath` has no
 dependency on Funnel and can be imported on its own.
 
@@ -113,12 +138,12 @@ dependency on Funnel and can be imported on its own.
 
 | Network | Realm | Math package |
 | --- | --- | --- |
-| Onyx testnet (`onyx-1`) | [`gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8`](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v8) | [`gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3`](https://onyx.testnets.gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3) |
+| Onyx testnet (`onyx-1`) | [`gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9`](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9) | [`gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3`](https://onyx.testnets.gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3) |
 | Mainnet (`gnoland-1`) | pending: same paths and code, deployed with the same key once the hackathon's mainnet GNOT arrives | |
 
-Funnel v8's address (approve this one): `g1f6krkp5l7hlem32z3zl0zxu8ummlhrpg6xmglr`.
-Earlier versions stay on Onyx because package paths are permanent; v8 is current. v8 is v7 plus
-two hardening fixes from a final review: calls that carry native GNOT are rejected (GNOT
+Funnel v9's address (approve this one): `g1qcha9v2kvszu46qpacmhtm0sxzch00rmflq9dk`.
+Earlier versions stay on Onyx because package paths are permanent; v9 is current. v9 adds
+`Compound` and `AddTo` to v8. v8 was v7 plus two hardening fixes from a final review: calls that carry native GNOT are rejected (GNOT
 sent with a call could otherwise be left in the realm), and error text shown on the planning
 pages is rendered as inline code, so a crafted link cannot inject markdown or a fake link.
 
@@ -127,7 +152,19 @@ pages is rendered as inline code, so a crafted link cannot inject markdown or a 
 Real transactions against the live GnoSwap wugnot/GNS 0.3% pool. After every call
 Funnel's own wugnot and GNS balances were zero and every NFT was back with its owner.
 
-**v8 (current):**
+**v9 (current):**
+
+| Tx | Call | Result | Gas |
+| --- | --- | --- | --- |
+| `t2Se+s1ji5px9XDMclQLuLxxbmOT/FkfdR4vEvMa4/Q=` (height 1890921) | ZapIn 10 wugnot, ±10% | position #51, liquidity 190,932,059; refund 0.368338 GNS | 308M |
+| `XOTVrehU+qJxl/RFKI9Vl5NvZdO8X2WC4KJmnSeru9c=` (height 1890928) | Compound #51 (after two router swaps through the pool) | fees 0.000088 wugnot + 0.000293 GNS collected and added back: liquidity +3,086, same NFT; refund 0.000002 wugnot | 249M |
+| `zUWMRVkXKvzwPSrNDE8lAj84R2APLJssWvhYDYin2D8=` (height 1890933) | AddTo #51, 2 wugnot | liquidity +38,459,661 (now 229,394,806); refund 0.015878 GNS | 250M |
+| Compound without approving the NFT | approval guard | reverts with `approve Funnel (g1qcha9v…) for position NFT #51 first` | |
+
+The fees are small because the test position earned them from two of our own swaps; the
+point is that collection, the ratio swap and `IncreaseLiquidity` ran in one call on the same NFT.
+
+**v8:**
 
 | Tx | Call | Result | Gas |
 | --- | --- | --- | --- |
@@ -163,6 +200,7 @@ Guards, checked on the same pool:
 - ZapOut or Rebalance of someone else's position reverts with `position #1 is owned by g1semyl…, not the caller`;
 - before the NFT approval they revert with `approve Funnel (…) for position NFT #45 first`;
 - Rebalance of an emptied position reverts with `position #46 has no liquidity`;
+- Compound before the NFT approval reverts with `approve Funnel (…) for position NFT #51 first` (v9);
 - any call that carries native GNOT reverts (v8), so GNOT can never be stranded in Funnel;
 - a planning page opened with a crafted token key shows the error as inline code, never as a link (v8).
 
@@ -184,6 +222,15 @@ Rebalance    ├─ checks: caller owns the NFT, Funnel is approved, price guard
              ├─ gnft.TransferFrom(funnel → caller)   the NFT goes straight back
              ├─ ZapOut:    sell the other side, pay out one token
              └─ Rebalance: SwapAmountPair → one swap → position.Mint(new band) → refund
+
+Compound / caller ──gnft.Approve(funnel, id)──▶ funnel
+AddTo        ├─ same checks; AddTo also pulls the extra token from the caller
+             ├─ gnft.TransferFrom(caller → funnel)
+             ├─ position.CollectFee(id)              fees paid to the owner: funnel
+             ├─ SwapAmountPair(fees + extra) → one swap into the range's ratio
+             ├─ position.IncreaseLiquidity(id)       same NFT, same range
+             ├─ gnft.TransferFrom(funnel → caller)
+             └─ refund both tokens, reset allowances
 ```
 
 The math is in a separate pure package, `zapmath`, so any realm can import it.
@@ -196,7 +243,7 @@ The math is in a separate pure package, `zapmath`, so any realm can import it.
 - **Swap share, one token.** With the range's token values for one unit of liquidity, v0
   (token0 side, priced in token1) and v1, and the total fee f (pool fee + router fee):
   token0 input X → swap `X·v1 / (v1 + v0·(1−f))`; token1 input Y → swap `Y·v0 / (v0 + v1·(1−f))`.
-- **Swap share, two tokens** (`SwapAmountPair`, used by Rebalance). With x the token0
+- **Swap share, two tokens** (`SwapAmountPair`, used by Rebalance, Compound and AddTo). With x the token0
   holding valued in token1 and y the token1 holding: if `v1·x > v0·y`, sell token0 worth
   `(v1·x − v0·y) / (v1 + v0·(1−f))`, otherwise sell token1 `(v0·y − v1·x) / (v0 + v1·(1−f))`.
   With one side zero it reduces to the one-token formula; ranges outside the price sell
@@ -209,8 +256,8 @@ The math is in a separate pure package, `zapmath`, so any realm can import it.
   moved more than the slippage setting; every swap's minimum output is the quote at that tick
   minus the slippage.
 - **No custody.** Funnel measures its balances before and after, so it only ever moves the
-  caller's own tokens, and it zeroes the router and pool allowances it set. During ZapOut and
-  Rebalance it holds the NFT only between two calls in the same transaction.
+  caller's own tokens, and it zeroes the router and pool allowances it set. During ZapOut,
+  Rebalance, Compound and AddTo it holds the NFT only between two calls in the same transaction.
 
 ## Tests
 
@@ -236,8 +283,8 @@ verified with the real transactions above.
   before ZapOut or Rebalance.
 - Uncollected swap fees are paid out (ZapOut) or reinvested (Rebalance), net of GnoSwap's
   withdrawal fee; the estimates leave them out.
-- Gas: about 0.28 billion gas units for ZapIn, 0.23 billion for ZapOut and 0.32 billion for
-  Rebalance (0.23 to 0.32 GNOT at the minimum gas price), most of it inside GnoSwap.
+- Gas: about 0.28 billion gas units for ZapIn, 0.23 billion for ZapOut, 0.25 billion for
+  Compound or AddTo and 0.32 billion for Rebalance (0.23 to 0.32 GNOT at the minimum gas price), most of it inside GnoSwap.
 - Unaudited. Use amounts you can afford to lose.
 
 ## A note for Gno builders: GPAS review queue
