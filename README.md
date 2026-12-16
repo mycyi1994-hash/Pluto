@@ -139,16 +139,26 @@ dependency on Funnel and can be imported on its own.
 | Network | Realm | Math package |
 | --- | --- | --- |
 | Onyx testnet (`onyx-1`) | [`gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9`](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9) | [`gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3`](https://onyx.testnets.gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3) |
-| Mainnet (`gnoland-1`) | [`gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9`](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9): deployed (tx `jgap+HLz/7DGhFBZj7khIZZGcm9vzFleGJMB5Lf0QyU=`, height 2324394), in GPAS's manual review queue | [`gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3`](https://gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3): deployed (tx `wSxlcmMpyK1NtewLaaA+7dvvESszPJe7zgfAckz4v2o=`, height 2324393), passed GPAS |
+| Mainnet (`gnoland-1`) | [`gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9`](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9): deployed (tx `jgap+HLz/7DGhFBZj7khIZZGcm9vzFleGJMB5Lf0QyU=`, height 2324394), passed GPAS review, **live** | [`gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3`](https://gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3): deployed (tx `wSxlcmMpyK1NtewLaaA+7dvvESszPJe7zgfAckz4v2o=`, height 2324393), passed GPAS |
 
-Mainnet uses the same code as Onyx v9 (git commit `e15a2ec`, deployed by `scripts/deploy_mainnet.sh`). Mainnet GPAS sends most
-realms to a manual review queue; Funnel v9 passed the automatic checks on Onyx.
+Mainnet uses the same code as Onyx v9 (git commit `e15a2ec`, deployed by `scripts/deploy_mainnet.sh`). Mainnet GPAS sent it to manual
+review; it was approved and went live on 2026-12-16.
 
 Funnel v9's Onyx address (approve this one on Onyx): `g1qcha9v2kvszu46qpacmhtm0sxzch00rmflq9dk`.
 Earlier versions stay on Onyx because package paths are permanent; v9 is current. v9 adds
 `Compound` and `AddTo` to v8. v8 was v7 plus two hardening fixes from a final review: calls that carry native GNOT are rejected (GNOT
 sent with a call could otherwise be left in the realm), and error text shown on the planning
 pages is rendered as inline code, so a crafted link cannot inject markdown or a fake link.
+
+### Verified on mainnet
+
+Real transactions on `gnoland-1` against GnoSwap's wugnot/GNS 0.3% pool. After them Funnel's
+wugnot and GNS balances were zero and NFT #1604 was back with its owner.
+
+| Tx | Call | Result | Gas |
+| --- | --- | --- | --- |
+| `EHNRT2zDf9CrjMt6LedLnkkglYmHKl3wy1C9A6n/B8I=` (height 2327177) | ZapIn 2 wugnot, ±10% | position **#1604** minted to the caller (ticks 13020 → 15060); refund 0 wugnot / 0.000013 GNS | 331M |
+| `rNC8bPZPaiHzRDkyAi1oRt/QlAU/dsy88tYoPyHcCXg=` (height 2327182) | ZapOut #1604 → wugnot | **1.990688 wugnot** paid out; exit page estimated 1.990682 | 275M |
 
 ### Verified on Onyx
 
