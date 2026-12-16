@@ -11,6 +11,7 @@ import {
   scenario,
   MAX,
   quoteAt,
+  mintAmounts,
   sqrtTick,
   Q,
 } from '../src/math'
@@ -26,12 +27,15 @@ import {
   realm,
   fields,
   parsePlan,
+  address,
+  validAddress,
   validID,
   type Account,
   type Holding,
   type Adena,
 } from '../src/sdk'
-import { resultIDs, hashHex, encode } from '../src/simulate'
+import { resultIDs, hashHex, encode, execution, simulate } from '../src/simulate'
+import reference from '../src/reference.json'
 const input = { input: 0, amount: 2000000n, range: 1000, slip: 100, weights: preset('Curve') }
 const wallet: Account = {
   owner: deployer,
@@ -89,11 +93,33 @@ test('tick bounds and reverse quotes', () => {
   assert.deepEqual(boundaries(0, 420, 60, 5), [0, 60, 180, 240, 360, 420])
   assert.throws(() => boundaries(0, 120, 60, 5))
   assert.equal(sqrtTick(0), Q)
+  assert.equal(sqrtTick(-887272), 4295128739n)
+  assert.equal(sqrtTick(887272), 1461446703485210103287273052203988822378723970342n)
+  assert.throws(() => sqrtTick(-887273))
+  assert.throws(() => sqrtTick(1.1))
+  assert.throws(() => boundaries(0, 120, 60, 0))
   for (const t of [-14076, 0, 13596]) {
     const s = sqrtTick(t),
       n = quoteAt(s, 1000000n, false, 4500n)
     assert.ok(quoteAt(s, n, true, 4500n) < 1000000n)
   }
+})
+test('Q96 mints round liquidity down and spent reserves up on either side of the range', () => {
+  const band = { lo: -60, hi: 60, x: 1000000n, y: 2000000n, amount: 1000000n, index: 0 }
+  assert.deepEqual(mintAmounts(band, sqrtTick(-60)), { liq: 166674749n, refundX: 0n, refundY: 2000000n })
+  assert.deepEqual(mintAmounts(band, Q), { liq: 333850249n, refundX: 0n, refundY: 1000000n })
+  assert.deepEqual(mintAmounts(band, sqrtTick(60)), { liq: 333349499n, refundX: 1000000n, refundY: 0n })
+})
+test('address checksum and plan validation reject inconsistent RPC data', () => {
+  assert.ok(validAddress(address) && validAddress(deployer))
+  assert.equal(validAddress(address.slice(0, -1) + 'q'), false)
+  const plan = reference.Onyx.plan
+  assert.equal(parsePlan(plan, 60, 0, 10000000n).swap, m.swap)
+  assert.throws(() => parsePlan(plan, 60, 1, 10000000n))
+  assert.throws(() => parsePlan(plan, 60, 0, 1n))
+  assert.throws(() => parsePlan(plan.replace(String(m.sqrt), '1'), 60))
+  assert.throws(() => parsePlan(plan.replace(String(m.spot), '1'), 60))
+  assert.throws(() => parsePlan(plan.replace('4500 uint64', '-1 uint64'), 60))
 })
 test('mirror drag fills skipped bars and clamps', () => {
   assert.deepEqual(draw([0, 0, 0, 0, 0], 0, 1, 123, true), [100, 100, 0, 100, 100])
@@ -190,6 +216,12 @@ test('Adena guard rejects wrong chain, account switch and failed delivery', asyn
   calls[0].value.caller = 'other'
   await assert.rejects(sign(a, 'Onyx', calls, Date.now()), /Account changed/)
   assert.equal(requested, 1)
+  calls[0].value.caller = deployer
+  a.DoContract = async () => ({
+    status: 'success',
+    data: { hash: 'hash', deliverTx: { ResponseBase: { Error: 'reverted' } } },
+  })
+  await assert.rejects(sign(a, 'Onyx', calls, Date.now()), /not confirmed/)
 })
 test('extract actual mint IDs without interpreting token amounts as IDs', () => {
   assert.deepEqual(resultIDs('(1604 uint64)\n("1234" string)\n(55 int64)\n(1605 uint64)'), [
@@ -197,4 +229,91 @@ test('extract actual mint IDs without interpreting token amounts as IDs', () => 
     '1605',
   ])
   assert.equal(hashHex('EHNRT2zDf9CrjMt6LedLnkkglYmHKl3wy1C9A6n/B8I=').length, 64)
+  assert.equal(hashHex('0X' + 'a'.repeat(64)), 'a'.repeat(64))
+})
+test('settings changes during a pending quote cannot change the spend or the number of blocks', async () => {
+  const settings = { ...input, weights: [50, 50, 50] }
+  const pending = estimate(api, settings)
+  settings.amount = 1n
+  settings.weights.fill(0)
+  const quote = await pending
+  assert.equal(quote.s.amount, input.amount)
+  assert.equal(quote.rows.length, 3)
+  assert.deepEqual(quote.s.weights, [50, 50, 50])
+})
+test('ZapIn returns refunds, including zero, while a malformed result blocks review', async () => {
+  const quote = await estimate(api, { ...input, amount: 10000000n, weights: [100] })
+  const calls = depositCalls(quote, wallet)
+  // Public mainnet position #1604, only its typed return values.
+  const output = '(1604 uint64)\n("40563725" string)\n(0 int64)\n(13 int64)\n\n'
+  assert.deepEqual(execution(calls, output).single, { refundX: 0n, refundY: 13n })
+  assert.throws(() => execution(calls, '(1604 uint64)'))
+  assert.throws(() => execution(calls, output.replace('13 int64', '-1 int64')))
+})
+for (const i of [0, 1])
+  test('simulation checks actual swap and per-mint spend, input ' + i, async () => {
+    const quote = await estimate(api, { ...input, input: i, weights: [10, 60, 10] })
+    const calls = depositCalls(quote, wallet)
+    const tuple = (n: bigint) => '("' + n + '" string)\n'
+    const swap = tuple(quote.swap) + tuple(quote.received)
+    const mint = quote.rows.map(
+      (r, j) => '(' + (55 + j) + ' uint64)\n' + tuple(75n) + tuple(r.x) + tuple(r.y),
+    )
+    const output = swap + '\n' + mint.join('\n')
+    const { direct } = execution(calls, output)
+    assert.deepEqual(direct, {
+      sold: quote.swap,
+      received: quote.received,
+      usedX: i ? quote.minimum : input.amount - quote.swap,
+      usedY: i ? input.amount - quote.swap : quote.minimum,
+    })
+    assert.throws(() => execution(calls, output.replace('(56 uint64)', '(55 uint64)')), /duplicate/)
+    assert.throws(() => execution(calls, output.replace(mint[0], '')), /Incomplete/)
+    assert.throws(
+      () => execution(calls, output.replace(swap, tuple(quote.swap) + tuple(quote.minimum - 1n))),
+      /swap/,
+    )
+    assert.throws(
+      () =>
+        execution(
+          calls,
+          output.replace(mint[0], '(55 uint64)\n' + tuple(75n) + tuple(MAX) + tuple(MAX)),
+        ),
+      /mint/,
+    )
+  })
+test('every managed position needs the matching typed simulation output', () => {
+  const calls = (['Rebalance', 'ZapOut', 'AddTo', 'Compound'] as const).flatMap((action) =>
+    manageCalls(pos, wallet, action, input, Date.now()),
+  )
+  const output = [
+    '(55 uint64)\n("235887419" string)\n(0 int64)\n(15296 int64)',
+    '(11859995 int64)\n(0 int64)',
+    '("38436872" string)\n(0 int64)\n(13699 int64)',
+    '("7081" string)\n(2 int64)\n(0 int64)',
+  ].join('\n\n(undefined)\n\n')
+  assert.doesNotThrow(() => execution(calls, output))
+  assert.throws(() => execution(calls, output.replace('(55 uint64)', '')), /Rebalance/)
+  assert.throws(() => execution(calls, output.replace('7081', '0')), /Compound/)
+  assert.throws(() => execution(calls, output.replace('(2 int64)', '')), /Incomplete/)
+})
+test('read-only ABCI rejects successful envelopes with missing amounts or malformed gas', async (t) => {
+  const quote = await estimate(api, { ...input, amount: 10000000n, weights: [100] })
+  const calls = depositCalls(quote, wallet)
+  let bytes = [10, 0, 24, 100]
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ result: { response: { Value: btoa(String.fromCharCode(...bytes)) } } }),
+  )
+  await assert.rejects(simulate('Onyx', calls), /Incomplete simulated/)
+  bytes = [10, 0, 24, 101]
+  await assert.rejects(simulate('Onyx', calls), /simulation failed/)
+  bytes = [10, 4, 2, 8]
+  await assert.rejects(simulate('Onyx', calls), /Incomplete/)
+})
+test('insufficient GNS cannot be fixed by wrapping native GNOT', () => {
+  const partial: Account = { ...wallet, balance: [3000000n, input.amount - 1n] }
+  assert.throws(
+    () => manageCalls(pos, partial, 'AddTo', { ...input, input: 1 }, Date.now()),
+    /Insufficient GNS balance/,
+  )
 })

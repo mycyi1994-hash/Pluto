@@ -19,3 +19,10 @@ const samples = await api.depth(q.m)
 assert.equal(samples.length, 55)
 assert.ok(samples.every((x) => x.liquidity >= 0n))
 console.log('Depth samples:', samples.length)
+const { records, verify } = await import('../src/receipts')
+const checked = await Promise.all(records.map((tx) => verify(tx, AbortSignal.timeout(20000))))
+assert.deepEqual(
+  checked,
+  records.map(() => 'Matched'),
+)
+console.log('Mainnet v9 receipts matched:', checked.length, 'of', records.length)

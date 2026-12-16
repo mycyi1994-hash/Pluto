@@ -20,15 +20,21 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npm run build:demo
       - name: Browser workflows without a wallet or RPC
         run: |
           python -m pip install playwright==1.56.0
           python -m playwright install --with-deps chromium
           python test/browser.py
+          python test/browser.py --demo
       - uses: actions/upload-artifact@v6
         with:
           name: funnel-studio
           path: web/dist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: funnel-read-only
+          path: web/dist-demo
   gno:
     runs-on: ubuntu-24.04
     steps:

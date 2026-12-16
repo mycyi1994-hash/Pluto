@@ -1,4 +1,16 @@
-import { allocate, fund, Market, net, quoteAt, ratio, sqrtTick, MAX, price, Q } from './math'
+import {
+  allocate,
+  fund,
+  Market,
+  mintAmounts,
+  net,
+  quoteAt,
+  ratio,
+  roundUp,
+  sqrtTick,
+  MAX,
+  Q,
+} from './math'
 import reference from './reference.json'
 export const deployer = 'g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8'
 export const realm = 'gno.land/r/' + deployer + '/funnel/v9',
@@ -22,7 +34,20 @@ export const networks = {
 }
 export type Network = keyof typeof networks
 export const address = 'g1qcha9v2kvszu46qpacmhtm0sxzch00rmflq9dk'
-export const validAddress = (s: string) => /^g1[023456789acdefghjklmnpqrstuvwxyz]{38}$/.test(s)
+// Gno uses Bech32 with the HRP "g", 20 address bytes and a six-character checksum.
+export function validAddress(s: string) {
+  if (s.length !== 40 || !s.startsWith('g1')) return false
+  const alphabet = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l'
+  const generators = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3]
+  let check = 1
+  for (const n of [3, 0, 7, ...Array.from(s.slice(2), (c) => alphabet.indexOf(c))]) {
+    if (n < 0) return false
+    const top = check >>> 25
+    check = ((check & 0x1ffffff) << 5) ^ n
+    for (let i = 0; i < generators.length; i++) if (top & (1 << i)) check ^= generators[i]
+  }
+  return check === 1
+}
 export const validID = (s: string) => /^[1-9]\d{0,19}$/.test(s) && BigInt(s) < 1n << 64n
 export const poolPrice = (m: Market) => (Number(m.sqrt) / Number(Q)) ** 2
 const tok = (i: number) => tokens[i].slice(0, tokens[i].lastIndexOf('.'))
@@ -43,15 +68,30 @@ export function fields(raw: string) {
 function verify(ok: unknown, msg = 'Unexpected RPC response.'): asserts ok {
   if (!ok) throw Error(msg)
 }
-export function parsePlan(data: string, spacing: number): Market {
+export function parsePlan(data: string, spacing: number, input?: number, amount?: bigint): Market {
   const v = fields(data)
   verify(
     v.length === 12 &&
       v[0] === pool &&
+      v[1] === tokens[0] &&
+      v[2] === tokens[1] &&
+      v[3] === '3000' &&
+      (v[4] === 'true' || v[4] === 'false') &&
+      (input == null || (input === 0) === (v[4] === 'true')) &&
+      +v[7] >= -887272 &&
+      +v[8] <= 887272 &&
+      +v[7] % spacing === 0 &&
+      +v[8] % spacing === 0 &&
       +v[7] <= +v[5] &&
       +v[5] < +v[8] &&
-      +v[6] > 0 &&
+      BigInt(v[6]) >= sqrtTick(+v[5]) &&
+      BigInt(v[6]) <= sqrtTick(+v[5] + 1) &&
+      +v[9] >= 3000 &&
       +v[9] < 1000000 &&
+      BigInt(v[10]) >= 0n &&
+      BigInt(v[10]) <= (amount ?? MAX) &&
+      BigInt(v[11]) <= MAX &&
+      BigInt(v[11]) === quoteAt(BigInt(v[6]), BigInt(v[10]), v[4] === 'false', BigInt(v[9])) &&
       spacing === 60,
   )
   return {
@@ -117,9 +157,10 @@ export class Gno {
     const plan = await this.query(
       expr(realm, 'MakePlan', tokens[input], amount, tokens[1 - input], 3000, range),
     )
-    return parsePlan(plan, 60)
+    return parsePlan(plan, 60, input, amount)
   }
   async dry(input: number, swap: bigint) {
+    verify([0, 1].includes(input) && swap >= 0n && swap <= MAX)
     if (!swap) return 0n
     const a = tokens[input],
       b = tokens[1 - input]
@@ -227,10 +268,16 @@ export class Gno {
   async transition(id: string, action: 'ZapOut' | 'Rebalance', param: number) {
     verify(validID(id))
     const exit = action === 'ZapOut'
+    verify(Number.isInteger(param) && (exit ? [0, 1].includes(param) : param >= 0 && param <= 9900))
     const v = await this.values(
       expr(realm, exit ? 'MakeExitPlan' : 'MakeRebalancePlan', BigInt(id), exit ? tokens[param] : param),
     )
-    verify(v.length === (exit ? 20 : 21) && v[exit ? 2 : 3] === pool)
+    verify(
+      v.length === (exit ? 20 : 21) &&
+        v[0] === id &&
+        v[exit ? 2 : 3] === pool &&
+        (!exit || v[12] === tokens[param]),
+    )
     const input = v[exit ? 15 : 19] === 'true' ? 0 : 1
     const sold = BigInt(v[exit ? 14 : 18]),
       received = await this.dry(input, sold)
@@ -249,6 +296,8 @@ export type Holding = Awaited<ReturnType<Gno['position']>>
 export type Account = Awaited<ReturnType<Gno['wallet']>>
 export type Settings = { amount: bigint; input: number; range: number; slip: number; weights: number[] }
 export async function estimate(api: Gno, s: Settings) {
+  // Do not let UI edits during asynchronous reads change a reviewed quote.
+  s = { ...s, weights: [...s.weights] }
   const at = Date.now(),
     { amount, input, range, slip, weights } = s
   verify(Number.isInteger(slip) && slip >= 1 && slip <= 500, 'Slippage must be between 0.01% and 5%.')
@@ -263,15 +312,20 @@ export async function estimate(api: Gno, s: Settings) {
   if (!direct) rows[0].swap = swap
   // Solve for the post-swap mix using active liquidity. If a tick is
   // crossed this is approximate, so the exact batch must pass ABCI simulation.
-  const L = direct && swap ? await api.liquidity() : 0n
+  const L = swap ? await api.liquidity() : 0n
   let projected = m.sqrt
-  if (direct && swap) {
+  if (swap) {
     verify(L > 0n, 'No active liquidity.')
-    for (let iter = 0; iter < 5; iter++) {
+    // A fixed number of iterations can oscillate when trading near a band boundary.
+    // As we sell more, the target swap at the projected price decreases.
+    let lo = 0n,
+      hi = amount
+    while (true) {
       const afterPoolFee = (swap * 997n) / 1000n
       projected = input
         ? m.sqrt + (afterPoolFee * Q) / L
-        : (L * m.sqrt * Q) / (L * Q + afterPoolFee * m.sqrt)
+        : roundUp(L * m.sqrt * Q, L * Q + afterPoolFee * m.sqrt)
+      if (!direct) break
       const leg = allocate({ ...m, sqrt: projected }, weights, amount, !!input)
       const raw = leg.reduce((n, r) => n + r.swap, 0n)
       // Express target reserves at projected price, with minimum router output
@@ -280,8 +334,10 @@ export async function estimate(api: Gno, s: Settings) {
       const keep = (amount - raw) * (input ? projected : m.sqrt) * BigInt(10000 - slip)
       const next = (amount * value) / (value + keep)
       rows = leg
-      if (next === swap) break
-      swap = next
+      if (next === swap || lo === hi) break
+      if (next > swap) lo = swap + 1n
+      else hi = swap
+      swap = (lo + hi) / 2n
     }
   }
   const received = await api.dry(input, swap)
@@ -304,19 +360,16 @@ export async function estimate(api: Gno, s: Settings) {
     left -= n
     verify(r.x + r.y > 0n, 'Block amount too small.')
   })
-  verify(left === 0n && swap <= amount && impact < 5, 'Trade exceeds the price impact limit.')
-  const p = poolPrice({ ...m, sqrt: projected })
+  verify(
+    left === 0n && swap <= amount && (!swap || (spot > 0n && received * 100n > spot * 95n)),
+    'Trade exceeds the price impact limit.',
+  )
   const report = funded.map((r) => {
-    const a = Math.sqrt(price(r.lo)),
-      b = Math.sqrt(price(r.hi)),
-      mid = Math.min(b, Math.max(a, Math.sqrt(p)))
-    const dx = 1 / mid - 1 / b,
-      dy = mid - a
-    const liq = Math.min(dx ? Number(r.x) / dx : Infinity, dy ? Number(r.y) / dy : Infinity)
+    const { liq, refundX, refundY } = mintAmounts(r, projected)
     return {
-      liq: Math.floor(liq),
-      refundX: Math.max(0, Number(r.x) - liq * dx),
-      refundY: Math.max(0, Number(r.y) - liq * dy),
+      liq: Number(liq),
+      refundX: Number(refundX),
+      refundY: Number(refundY),
     }
   })
   return {
@@ -361,6 +414,7 @@ function prepare(wallet: Account, input: number, amount: bigint, direct: boolean
   const list: Call[] = []
   const need = amount - wallet.balance[input]
   if (need > 0n) {
+    verify(input === 0, 'Insufficient GNS balance.')
     verify(need >= 1000n, 'Minimum wrap is 0.001 GNOT. Adjust the amount or pre-wrap.')
     verify(!input && wallet.native > need, 'Insufficient balance. Keep native GNOT for gas.')
     list.push(call(wallet.owner, tok(0), 'Deposit', [], need + 'ugnot'))
@@ -437,6 +491,7 @@ export function manageCalls(p: Holding, w: Account, action: Action, s: Settings,
       slip >= 1 &&
       slip <= 500 &&
       [0, 1].includes(input) &&
+      Number.isInteger(range) &&
       range >= 0 &&
       range <= 9900,
   )
@@ -454,6 +509,7 @@ export function manageCalls(p: Holding, w: Account, action: Action, s: Settings,
           : []
   return [...list, call(who, realm, action, [p.id, ...extra, p.tick, slip, deadline(at)])]
 }
+type TxStatus = { code?: number; error?: unknown; ResponseBase?: { Error?: unknown } }
 type Reply = {
   status: string
   message?: string
@@ -462,8 +518,8 @@ type Reply = {
     address?: string
     chainId?: string
     hash?: string
-    deliverTx?: { code?: number; error?: unknown }
-    checkTx?: { code?: number; error?: unknown }
+    deliverTx?: TxStatus
+    checkTx?: TxStatus
   }
 }
 export interface Adena {
@@ -479,7 +535,10 @@ declare global {
 }
 export async function identity(a: Adena, n: Network) {
   const [acc, chain] = await Promise.all([a.GetAccount(), a.GetNetwork()])
-  verify(chain.data?.chainId === networks[n].chain, 'Switch Adena to ' + n + ' and retry.')
+  verify(
+    chain.status === 'success' && chain.data?.chainId === networks[n].chain,
+    'Switch Adena to ' + n + ' and retry.',
+  )
   const who = acc.data?.address
   verify(who && validAddress(who) && acc.status === 'success', 'Unlock Adena and reconnect.')
   return who
@@ -498,8 +557,10 @@ export async function sign(a: Adena, n: Network, calls: Call[], at: number) {
       tx?.hash &&
       !tx.checkTx?.code &&
       !tx.checkTx?.error &&
+      !tx.checkTx?.ResponseBase?.Error &&
       !tx.deliverTx?.code &&
-      !tx.deliverTx?.error,
+      !tx.deliverTx?.error &&
+      !tx.deliverTx?.ResponseBase?.Error,
     r.message || 'Transaction not confirmed. Check Adena.',
   )
   return tx.hash

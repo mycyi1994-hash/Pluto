@@ -1,0 +1,79 @@
+.allocation-compare {
+  margin-top: 26px;
+}
+.allocation-compare input {
+  display: block;
+  width: 100%;
+  margin: 12px 0 20px;
+  height: 28px;
+  cursor: pointer;
+}
+.allocation-compare strong {
+  color: var(--lime);
+}
+.allocation-compare table {
+  margin: 12px 0 18px;
+}
+.allocation-compare tbody th {
+  color: var(--ink);
+  font-size: 13px;
+}
+.compare-shape {
+  height: 22px;
+  width: 46px;
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  vertical-align: middle;
+  margin-right: 12px;
+  color: var(--muted);
+}
+.compare-shape span {
+  flex: 1;
+  background: currentColor;
+  border-radius: 2px 2px 0 0;
+}
+.allocation-compare tbody tr:first-child > *,
+.allocation-compare tbody tr:first-child .compare-shape {
+  color: var(--lime);
+}
+.allocation-compare td span {
+  display: none;
+}
+@media (max-width: 620px) {
+  .allocation-compare table,
+  .allocation-compare tbody {
+    display: block;
+  }
+  .allocation-compare thead {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+  .allocation-compare tbody tr {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr 1fr;
+    border-bottom: 1px solid var(--edge);
+    padding: 12px 0;
+    gap: 10px 4px;
+  }
+  .allocation-compare tbody th {
+    grid-column: 1/-1;
+  }
+  .allocation-compare tbody th,
+  .allocation-compare tbody td {
+    padding: 0;
+    text-align: left;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .allocation-compare td span {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    margin-bottom: 3px;
+  }
+}

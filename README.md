@@ -2,13 +2,20 @@
 
 **Draw your liquidity strategy. Fund it with one token.**
 
+[Open the read-only Studio](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/) · [Try a three-block strategy](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#strategy=0.1000.20-80-20) · [Check six mainnet receipts](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#proof)
+
 [Mainnet v9](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9) · [Onyx v9](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9) · [90-second walkthrough](docs/demo/studio.mp4) · [Studio and SDK](web/README.md) · [Mobile](docs/images/studio-mobile.png) · [Mainnet receipts](#verified-on-mainnet)
 
 ![Liquidity Studio with a nine-block Curve budget](docs/images/studio.png)
 
 ### Try the editor
 
-With Node 24, run `cd web && npm ci && npm run dev`. Open the printed URL and choose **Try a read-only Onyx demo**. Draw or mirror the bars. Inspect the budget and select **Simulate only**. No wallet or signature is needed. Under **Positions** inspect the existing Onyx NFT #51.
+1. Open the demo with 2 wugnot on Onyx. Drag a bar or use **Mirror**. Each bar gets a fraction of the same budget.
+2. Choose **Compare**. Move the price by −12% and compare five allocations with the same starting value. Expand the gas example to see the cost of additional ranges.
+3. Choose **Simulate only**. The default nine-block Curve produces 16 unsigned calls. Check the unused amounts, gas, mint count and call arguments. The public build has no wallet connection, signing or broadcast code.
+4. Use **Strategy** to save or share the shape. Open **Proof** and choose **Verify receipts** to independently check six historical v9 executions. [View a recorded check](docs/images/mainnet-receipts.png) if the RPC is offline.
+
+To run the wallet-enabled application locally with Node 24, use `cd web && npm ci && npm run dev`. Try **Positions** with Onyx #51 while that fixture remains active.
 
 The Studio uses the v9 realm for single-range zaps and position management. Its experimental **Blocks** mode uses the v9 market plan and direct GnoSwap messages to fund several tick ranges in one transaction. Each active block produces one NFT. The web client checks the entire transaction with the public Gno simulator. [See a successful Onyx simulation](docs/images/onyx-simulation.png). Both mainnet and Onyx nine-block checks were unsigned. The additional Gno source on this branch targets **v10**, including a composable first-pass `MakeBlockPlan` and post-settlement checks. The live realm remains **v9**.
 

@@ -1,5 +1,9 @@
+import { demoBuild } from './build'
+import { decodeStrategy } from './strategyData'
+import { Proof } from './Proof'
+import { reconcile, requiredNative } from './review'
 import { simulate, receipt as fetchReceipt, resultIDs } from './simulate'
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { Activity, useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowRight,
@@ -101,13 +105,14 @@ function Dialog({
   return (
     <dialog
       ref={ref}
+      aria-labelledby="dialog-title"
       onCancel={(e) => {
         e.preventDefault()
         if (!locked) onClose()
       }}
     >
       <div className="row">
-        <h2>{title}</h2>
+        <h2 id="dialog-title">{title}</h2>
         <button disabled={locked} className="icon" aria-label="Close" onClick={onClose}>
           <X size={19} />
         </button>
@@ -131,6 +136,7 @@ function WalletDialog({
     [address, enter] = useState(''),
     [busy, wait] = useState(false)
   const connect = async () => {
+    if (demoBuild) return
     wait(true)
     set('')
     try {
@@ -161,17 +167,25 @@ function WalletDialog({
           </button>
         </>
       )}
-      <p>Use Adena on {network}. Your wallet will ask you to approve each transaction.</p>
-      <button className="primary" disabled={busy} onClick={connect}>
-        <Wallet size={18} />
-        {busy ? 'Waiting for Adena…' : 'Connect Adena'}
-      </button>
-      {err && (
-        <p role="alert" className="warning">
-          {err}
-        </p>
+      {!demoBuild && (
+        <>
+          <p>Use Adena on {network}. Your wallet will ask you to approve each transaction.</p>
+          <button className="primary" disabled={busy} onClick={connect}>
+            <Wallet size={18} />
+            {busy ? 'Waiting for Adena…' : 'Connect Adena'}
+          </button>
+          {err && (
+            <p role="alert" className="warning">
+              {err}
+            </p>
+          )}
+        </>
       )}
-      <p>Or inspect positions without signing.</p>
+      <p>
+        {demoBuild
+          ? 'View positions for a public address. This demo cannot sign or send transactions.'
+          : 'Or inspect positions without signing.'}
+      </p>
       <input
         className="text"
         aria-label="Public address"
@@ -193,12 +207,14 @@ function WalletDialog({
   )
 }
 function ReviewDialog({
+  native,
   r,
   n,
   close,
   done,
 }: {
   r: Review
+  native?: bigint
   n: Network
   close: () => void
   done: (hash: string) => void
@@ -216,8 +232,18 @@ function ReviewDialog({
     const t = setInterval(() => tick(Date.now()), 500)
     return () => clearInterval(t)
   }, [])
+  const q = r.quote
+  const refund = simulation && q ? reconcile(q, simulation) : undefined
+  const verified = !!simulation && (!q || !!refund)
+  const required = simulation
+    ? requiredNative(
+        r.calls.map((c) => c.value.send),
+        simulation.gas,
+      )
+    : null
+  const enough = required !== null && native !== undefined && native >= required
   const submit = async () => {
-    if (r.readOnly || !simulation || busy) return
+    if (demoBuild || r.readOnly || !enough || !verified || !accepted || remaining <= 0 || busy) return
     if (!window.adena) {
       set('Reconnect your wallet.')
       return
@@ -230,7 +256,6 @@ function ReviewDialog({
       wait(false)
     }
   }
-  const q = r.quote
   return (
     <Dialog title={r.title} onClose={close} locked={busy}>
       <p>{r.detail}</p>
@@ -248,10 +273,11 @@ function ReviewDialog({
             {fmt(q.minimum)} {labels[1 - q.s.input]}
           </Metric>
           <Metric name="Price impact">{num(q.impact, 3)}%</Metric>
-          <Metric name="Est. unused wugnot / GNS">
-            {num(q.report.reduce((v, b) => v + b.refundX, 0) / 1e6, 6)} /{' '}
-            {num(q.report.reduce((v, b) => v + b.refundY, 0) / 1e6, 6)}
-          </Metric>
+          {refund && (
+            <Metric name="Simulated unused · wugnot / GNS">
+              {fmt(refund.refundX)} / {fmt(refund.refundY)}
+            </Metric>
+          )}
           <details>
             <summary>Mint budgets &amp; estimated liquidity</summary>
             {q.rows.map((b, i) => (
@@ -265,10 +291,27 @@ function ReviewDialog({
       <Metric name="Gas cost at minimum rate">
         ≈ {num(simulation ? simulation.gas / 1e9 : r.gas, 4)} GNOT
       </Metric>
-      <small>Adena sets the final fee. Storage deposits may be extra.</small>
-      {simulation ? (
+      <small>
+        {demoBuild ? 'Reference fee only.' : 'Adena sets the final fee.'} Storage deposits may be extra.
+      </small>
+      {simulation && !enough && (
+        <p role="alert" className="warning">
+          {required === null || native === undefined
+            ? 'Native balance or fee unavailable. Refresh before signing.'
+            : 'At least ' +
+              fmt(required) +
+              ' GNOT needed for the wrap and reference fee. Balance ' +
+              fmt(native) +
+              ' GNOT.'}
+        </p>
+      )}
+      {simulation && !verified ? (
+        <p role="alert" className="warning">
+          Mint count or token totals do not match this plan. Close and refresh.
+        </p>
+      ) : simulation ? (
         <>
-          <p className="good">
+          <p role="status" className="good">
             <Check size={16} /> {num(simulation.gas)} gas · Simulation passed
           </p>
           <details>
@@ -282,7 +325,7 @@ function ReviewDialog({
           </details>
         </>
       ) : (
-        <p className={simulationError ? 'warning' : ''}>
+        <p role={simulationError ? 'alert' : 'status'} className={simulationError ? 'warning' : ''}>
           {simulationError || 'Simulating all calls on ' + n + '…'}
         </p>
       )}
@@ -305,17 +348,17 @@ function ReviewDialog({
           before supplying liquidity.
         </p>
       )}
-      {r.calls.some((c) => c.value.func === 'Approve') && (
+      {!demoBuild && r.calls.some((c) => c.value.func === 'Approve') && (
         <p>Includes token or NFT approvals. Check every spender and limit in Adena.</p>
       )}
-      {q?.direct && (
+      {!demoBuild && q?.direct && (
         <p className="warning">
           Experimental GnoSwap batch. Multiple NFTs are minted directly to you, outside the v9 index.
           Existing pool and router allowances used here are reset to zero. Save the NFT IDs from the
-          receipt. Check the wallet simulation and gas limit.
+          receipt. {!demoBuild && 'Check the wallet simulation and gas limit.'}
         </p>
       )}
-      {r.readOnly ? (
+      {demoBuild || r.readOnly ? (
         <p className="good">Read-only simulation · No signature or transfer</p>
       ) : (
         <>
@@ -331,7 +374,7 @@ function ReviewDialog({
           )}
           <button
             className="primary"
-            disabled={!simulation || !accepted || busy || remaining <= 0 || !!err}
+            disabled={!verified || !enough || !accepted || busy || remaining <= 0 || !!err}
             onClick={submit}
           >
             {busy
@@ -350,11 +393,13 @@ function PositionCard({
   id,
   props,
   start,
+  report,
   remove,
 }: {
   id: string
   props: Shared
   start: boolean
+  report: (p: Holding) => void
   remove: () => void
 }) {
   const { network, epoch, wallet, connect, review, slip, setSlip } = props
@@ -365,6 +410,9 @@ function PositionCard({
     [err, setErr] = useState('')
   const key = [id, network, epoch].join('/')
   const { data: p, error } = useRead((sig) => new Gno(network, sig).position(id), key)
+  useEffect(() => {
+    if (p) report(p)
+  }, [p, report])
   const param = action === 'ZapOut' ? input : range
   const t = useRead(
     (sig) => new Gno(network, sig).transition(id, action as 'ZapOut' | 'Rebalance', param),
@@ -372,11 +420,20 @@ function PositionCard({
     200,
     !!p && (action === 'ZapOut' || action === 'Rebalance'),
   )
+  const actionScope = [key, action, range, input, value, slip].join('/')
+  const activeScope = useRef(actionScope)
+  activeScope.current = actionScope
+  useEffect(() => {
+    activeScope.current = actionScope
+    return () => {
+      activeScope.current = ''
+    }
+  }, [actionScope])
   if (!p)
     return (
       <div className="row card compact">
         #{id} · {error || 'Checking position…'}
-        <button onClick={remove} className="icon" aria-label="Hide position">
+        <button onClick={remove} className="icon" aria-label={'Hide position #' + id}>
           <X size={16} />
         </button>
       </div>
@@ -396,6 +453,7 @@ function PositionCard({
         api.wallet(wallet.owner),
         action === 'ZapOut' || action === 'Rebalance' ? api.transition(id, action, param) : undefined,
       ])
+      if (activeScope.current !== actionScope) return
       if (fresh.tick !== p.tick || (tx && tx.tick !== fresh.tick))
         throw Error('Price moved. Refresh positions and review again.')
       const summary = tx
@@ -450,7 +508,7 @@ function PositionCard({
     <section className="card position">
       <div className="row">
         <Pair />
-        <button className="icon" title="Hide" onClick={remove}>
+        <button className="icon" aria-label={'Hide position #' + id} onClick={remove}>
           <X size={16} />
         </button>
       </div>
@@ -505,7 +563,10 @@ function PositionCard({
         </div>
       )}
       {action === 'AddTo' && (
-        <Amount {...{ wallet, input, setInput, amount: value, setAmount: setValue }} />
+        <Amount
+          inputId={'amount-' + id}
+          {...{ wallet, input, setInput, amount: value, setAmount: setValue }}
+        />
       )}
       {action === 'Compound' && (
         <>
@@ -543,7 +604,9 @@ function PositionCard({
         onClick={ready}
       >
         {!wallet
-          ? 'Connect wallet'
+          ? demoBuild
+            ? 'View address'
+            : 'Connect wallet'
           : wallet.owner !== p.owner
             ? 'Owner only'
             : props.watch
@@ -555,9 +618,11 @@ function PositionCard({
   )
 }
 function App() {
-  const [network, change] = useState<Network>('Mainnet'),
-    [page, go] = useState('Earn'),
-    [owner, setOwner] = useState(''),
+  const [initial, setInitial] = useState(() => decodeStrategy(location.hash))
+  const [network, change] = useState<Network>(initial || demoBuild ? 'Onyx' : 'Mainnet'),
+    [page, go] = useState(location.hash === '#proof' ? 'Proof' : 'Earn'),
+    [linkVersion, reloadLink] = useState(0),
+    [owner, setOwner] = useState(initial || demoBuild ? deployer : ''),
     [connected, auth] = useState(false),
     [walletModal, modal] = useState(false),
     [review, setReview] = useState<Review>(),
@@ -567,6 +632,32 @@ function App() {
     [excluded, exclude] = useState<string[]>([]),
     [exitID, open] = useState(''),
     [receipt, receiptOf] = useState<{ hash: string; r: Review }>()
+  useEffect(() => {
+    const load = () => {
+      const strategy = decodeStrategy(location.hash)
+      if (document.querySelector('dialog[open]')) return
+      if (location.hash === '#proof') {
+        go('Proof')
+        return
+      }
+      if (!strategy) return
+      reloadLink((n) => n + 1)
+      setInitial(strategy)
+      go('Earn')
+      change('Onyx')
+      setOwner(deployer)
+      auth(false)
+      receiptOf(undefined)
+      setSlip(100)
+      bump((n) => n + 1)
+    }
+    window.addEventListener('hashchange', load)
+    return () => window.removeEventListener('hashchange', load)
+  }, [])
+  useEffect(() => {
+    if (!initial) return
+    history.replaceState(null, '', location.pathname + location.search)
+  }, [initial])
   const key = 'funnel-positions-' + network + '-' + owner
   const { data: confirmed, error: receiptError } = useRead(
     (sig) => fetchReceipt(network, receipt!.hash, sig),
@@ -598,6 +689,8 @@ function App() {
   }
   const refresh = () => bump((n) => n + 1)
   useEffect(() => {
+    if (page === 'Proof' && location.hash === '#proof')
+      history.replaceState(null, '', location.pathname + location.search)
     window.scrollTo(0, 0)
   }, [page])
   useEffect(() => {
@@ -617,6 +710,9 @@ function App() {
     0,
     !!owner,
   )
+  const scope = [key, epoch, page, connected, walletModal, slip, !!review].join('/')
+  const current = useRef(scope)
+  current.current = scope
   const wallet = account
   const props = {
     network,
@@ -626,10 +722,39 @@ function App() {
     setSlip,
     refresh,
     watch: !!owner && !connected,
+    loadingWallet: !!owner && !account && !error,
+    walletError: error,
     connect: () => modal(true),
-    review: (r: Review) => setReview({ ...r, readOnly: !connected }),
+    review: (r: Review) => {
+      if (
+        scope !== current.current ||
+        !owner ||
+        !r.calls.length ||
+        r.calls.some((c) => c.value.caller !== owner)
+      )
+        return
+      setReview({ ...r, readOnly: demoBuild || !connected })
+    },
   }
   const ids = [...new Set([...tracked, ...(account?.ids || [])])].filter((i) => !excluded.includes(i))
+  const bookKey = [key, epoch].join('/')
+  const [holdings, setHoldings] = useState<{ key: string; items: Record<string, Holding> }>({
+    key: '',
+    items: {},
+  })
+  const report = useCallback(
+    (p: Holding) => {
+      setHoldings((old) => ({
+        key: bookKey,
+        items: { ...(old.key === bookKey ? old.items : {}), [p.id]: p },
+      }))
+    },
+    [bookKey],
+  )
+  const mine =
+    holdings.key === bookKey && owner
+      ? ids.map((id) => holdings.items[id]).filter((p) => p && p.owner === owner)
+      : []
   const [group, setGroup] = useState<string[]>([]),
     [batchError, batchFail] = useState(''),
     [loading, working] = useState(false)
@@ -676,8 +801,8 @@ function App() {
             <img src="/mark.svg" width="35" alt="" />
             Funnel
           </button>
-          <nav>
-            {['Earn', 'Positions', 'Pools'].map((p) => (
+          <nav aria-label="Main">
+            {['Earn', 'Positions', 'Pools', 'Proof'].map((p) => (
               <button key={p} aria-pressed={p === page} onClick={() => go(p)}>
                 {p}
               </button>
@@ -695,7 +820,7 @@ function App() {
                   change(e.target.value as Network)
                   receiptOf(undefined)
                   auth(false)
-                  setOwner('')
+                  setOwner(demoBuild ? deployer : '')
                 }}
               >
                 <option>Mainnet</option>
@@ -704,7 +829,7 @@ function App() {
             </div>
             <button className="wallet" onClick={props.connect}>
               <Wallet size={16} />
-              {connected ? short(owner) : 'Connect wallet'}
+              {demoBuild ? 'View address' : connected ? short(owner) : 'Connect wallet'}
             </button>
           </div>
         </div>
@@ -713,20 +838,21 @@ function App() {
         {owner && (
           <div className="row balance">
             <button className="link" onClick={props.connect}>
-              {connected ? 'Connected' : 'Viewing'} · {short(owner)}
+              {demoBuild ? 'Read only' : connected ? 'Connected' : 'Viewing'} · {short(owner)}
             </button>
-            <small>
+            {demoBuild && <span className="view-mode">No signature or transfer</span>}
+            <small className={demoBuild && account && page === 'Earn' ? 'funded' : undefined}>
               {error ||
                 (!account
                   ? 'Reading balances…'
                   : fmt(account.native) +
-                    ' GNOT  ·  ' +
+                    '\u00a0GNOT  ·  ' +
                     fmt(account.balance[0]) +
-                    ' wugnot  ·  ' +
+                    '\u00a0wugnot  ·  ' +
                     fmt(account.balance[1]) +
-                    ' GNS')}
+                    '\u00a0GNS')}
             </small>
-            <button className="icon" onClick={refresh}>
+            <button className="icon" aria-label="Refresh balances" onClick={refresh}>
               <RefreshCw size={14} />
             </button>
           </div>
@@ -737,7 +863,7 @@ function App() {
               <b className="good">
                 {confirmed ? 'Confirmed at block ' + confirmed.height : 'Submitted'} · {receipt.r.title}
               </b>
-              <button className="icon" onClick={() => receiptOf(undefined)}>
+              <button className="icon" aria-label="Dismiss receipt" onClick={() => receiptOf(undefined)}>
                 <X size={16} />
               </button>
             </div>
@@ -776,8 +902,10 @@ function App() {
             )}
           </section>
         )}
-        {page === 'Earn' ? (
+        <Activity mode={page === 'Earn' ? 'visible' : 'hidden'}>
           <Studio
+            key={linkVersion}
+            initial={initial}
             {...props}
             demo={() => {
               setOwner(deployer)
@@ -788,6 +916,9 @@ function App() {
             }}
             openID={(id) => add(id, true)}
           />
+        </Activity>
+        {page === 'Earn' ? null : page === 'Proof' ? (
+          <Proof />
         ) : page === 'Positions' ? (
           <>
             <div className="row heading">
@@ -798,6 +929,33 @@ function App() {
                 <RefreshCw size={18} />
               </button>
             </div>
+            {mine.length > 1 && (
+              <section className="card batch">
+                <h2>{mine.length} positions owned</h2>
+                <Metric name="In range">
+                  {mine.filter((p) => p.tick >= p.lo && p.tick < p.hi).length} / {mine.length}
+                </Metric>
+                <Metric name="Principal at pool price">
+                  ≈{' '}
+                  {num(
+                    mine.reduce((sum, p) => sum + (Number(p.x) + Number(p.y) / p.price) / 1e6, 0),
+                    6,
+                  )}{' '}
+                  wugnot
+                </Metric>
+                <Metric name="Unclaimed fees">
+                  ≈{' '}
+                  {num(
+                    mine.reduce((sum, p) => sum + (Number(p.f0) + Number(p.f1) / p.price) / 1e6, 0),
+                    6,
+                  )}{' '}
+                  wugnot
+                </Metric>
+                <small>
+                  Loaded positions for this address only. Excludes rewards, swap fees and gas.
+                </small>
+              </section>
+            )}
             {wallet && ids.length > 1 && (
               <section className="card batch">
                 <h3>Manage together</h3>
@@ -863,7 +1021,8 @@ function App() {
                   </button>
                 </form>
                 <button className="link example" onClick={props.connect}>
-                  {owner ? 'Change wallet' : 'Connect or view a wallet'} <ArrowRight size={16} />
+                  {demoBuild ? 'View address' : owner ? 'Change wallet' : 'Connect or view a wallet'}{' '}
+                  <ArrowRight size={16} />
                 </button>
                 {!owner && (
                   <button
@@ -886,6 +1045,7 @@ function App() {
                   id={id}
                   start={exitID === id}
                   props={props}
+                  report={report}
                   remove={() => {
                     setGroup(group.filter((x) => x !== id))
                     exclude([...excluded, id])
@@ -937,7 +1097,7 @@ function App() {
             modal(false)
             receiptOf(undefined)
             setOwner(a)
-            auth(isWallet)
+            auth(!demoBuild && isWallet)
             refresh()
             if (a && !isWallet) go('Positions')
           }}
@@ -945,6 +1105,7 @@ function App() {
       )}
       {review && (
         <ReviewDialog
+          native={wallet?.native}
           r={review}
           n={network}
           close={() => {

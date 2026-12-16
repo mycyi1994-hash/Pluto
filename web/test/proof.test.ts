@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
+import { before, test } from 'node:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { hashHex } from '../src/simulate'
+import { networks } from '../src/sdk'
+
+// The browser bundles styles. Only render the markup for this offline test.
+let proof: typeof import('../src/Proof')
+before(async () => {
+  const styles = registerHooks({
+    load(url, context, next) {
+      return url.endsWith('/proof.css')
+        ? { format: 'module', source: '', shortCircuit: true }
+        : next(url, context)
+    },
+  })
+  try {
+    proof = await import('../src/Proof')
+  } finally {
+    styles.deregister()
+  }
+})
+
+test('the page starts with recorded values and a direct mainnet link for each receipt', () => {
+  const { Proof, records } = proof
+  const html = renderToStaticMarkup(createElement(Proof))
+  assert.match(html, /Recorded values/)
+  assert.doesNotMatch(html, /Matched/)
+  assert.match(html, /\+0\.000006/)
+  assert.match(html, /\+0\.000010/)
+  assert.equal(new Set(records.map((tx) => tx.hash)).size, 6)
+  for (const tx of records)
+    assert.ok(html.includes(networks.Mainnet.rpc + '/tx?hash=0x' + hashHex(tx.hash)))
+})
+
+test('mainnet receipt verification checks hash, block, exact payout and gas and separates RPC failures', async (t) => {
+  const { records, verify } = proof
+  const tx = records[1]
+  const signal = AbortSignal.timeout(5000)
+  const original = {
+    hash: 'rNC8bPZPaiHzRDkyAi1oRt/QlAU/dsy88tYoPyHcCXg=',
+    height: '2327182',
+    tx_result: {
+      GasUsed: '275234838',
+      ResponseBase: { Data: btoa('(1990688 int64)\n(0 int64)\n\n') },
+    },
+  }
+  let response = original
+  let offline = false
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, networks.Mainnet.rpc + '/tx?hash=0x' + hashHex(tx.hash))
+    assert.equal(init.signal, signal)
+    if (offline) throw Error('Network unavailable')
+    return Response.json({ result: response })
+  })
+  assert.equal(await verify(tx, signal), 'Matched')
+  for (const changed of [
+    { hash: records[0].hash },
+    { height: '2327183' },
+    { tx_result: { ...original.tx_result, GasUsed: '275234839' } },
+    {
+      tx_result: {
+        ...original.tx_result,
+        ResponseBase: { Data: btoa('(1990687 int64)\n(0 int64)') },
+      },
+    },
+    {
+      tx_result: {
+        ...original.tx_result,
+        ResponseBase: { ...original.tx_result.ResponseBase, Error: 'revert' },
+      },
+    },
+  ]) {
+    response = { ...original, ...changed }
+    assert.equal(await verify(tx, signal), 'Mismatch')
+  }
+  offline = true
+  assert.equal(await verify(tx, signal), 'Unavailable')
+})

@@ -1,0 +1,100 @@
+.strategy-open,
+.strategy-actions button {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font-size: 13px;
+  padding: 9px 12px;
+  white-space: nowrap;
+}
+.strategy-open:hover,
+.strategy-actions button:hover {
+  background: #20221e;
+}
+.strategy-preview,
+.strategy-bars,
+.strategy-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.strategy-preview {
+  text-align: left;
+}
+.strategy-preview small {
+  display: block;
+  font-weight: 600;
+}
+.strategy-bars {
+  align-items: flex-end;
+  height: 32px;
+  width: 60px;
+  gap: 2px;
+}
+.strategy-bars span {
+  flex: 1;
+  background: var(--lime);
+  border-radius: 2px 2px 0 0;
+  min-height: 2px;
+}
+.strategy-current {
+  background: #090a09;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  margin-top: 20px;
+  border-radius: 14px;
+  font-size: 16px;
+}
+.strategy-current .strategy-bars {
+  height: 46px;
+  width: 36%;
+  max-width: 120px;
+  gap: 3px;
+}
+.strategy-modal p {
+  font-size: 13px;
+}
+.strategy-actions button {
+  flex: 1;
+  min-height: 42px;
+}
+.strategy-actions button:first-child {
+  background: var(--lime);
+  color: #0d1007;
+}
+.strategy-actions button:first-child:not(:disabled):hover {
+  color: #0d1007;
+  background: #d5ff4c;
+}
+.strategy-modal [role='status']:not(:empty),
+.strategy-modal input {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  color: var(--lime);
+}
+.strategy-modal input {
+  padding: 10px;
+  background: #090a09;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.strategy-caption {
+  margin: 24px 0 10px;
+}
+.strategy-entry {
+  border-top: 1px solid var(--edge);
+  gap: 14px;
+}
+.strategy-entry button:first-child {
+  padding: 12px 0;
+  flex: 1;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.strategy-entry button:first-child > span:last-child {
+  color: var(--lime);
+}
+.strategy-modal .icon {
+  width: 36px;
+  height: 36px;
+}

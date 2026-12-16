@@ -55,20 +55,67 @@ export interface Market {
 export type Band = { lo: number; hi: number; amount: bigint; x: bigint; y: bigint; index: number }
 export function boundaries(lo: number, hi: number, step: number, count: number) {
   const n = (hi - lo) / step
-  if (!Number.isInteger(n) || n < count || lo % step || hi % step || lo < -887272 || hi > 887272)
+  if (
+    ![lo, hi, step, count].every(Number.isInteger) ||
+    count < 1 ||
+    step <= 0 ||
+    !Number.isInteger(n) ||
+    n < count ||
+    lo % step ||
+    hi % step ||
+    lo < -887272 ||
+    hi > 887272
+  )
     throw Error('Widen the price range to fit the selected blocks.')
   return Array.from({ length: count + 1 }, (_, i) => lo + step * Math.round((i * n) / count))
 }
-// sqrt(1.0001)^tick in Q96, exponentiating in Q192 to keep precision.
+// GnoSwap gnsmath/v1 TickMathGetSqrtRatioAtTick uses rounded Q128.128
+// multipliers. A different intermediate precision changes extreme ticks.
+const tickFactors = [
+  0xfffcb933bd6fad37aa2d162d1a594001n,
+  0xfff97272373d413259a46990580e213an,
+  0xfff2e50f5f656932ef12357cf3c7fdccn,
+  0xffe5caca7e10e4e61c3624eaa0941cd0n,
+  0xffcb9843d60f6159c9db58835c926644n,
+  0xff973b41fa98c081472e6896dfb254c0n,
+  0xff2ea16466c96a3843ec78b326b52861n,
+  0xfe5dee046a99a2a811c461f1969c3053n,
+  0xfcbe86c7900a88aedcffc83b479aa3a4n,
+  0xf987a7253ac413176f2b074cf7815e54n,
+  0xf3392b0822b70005940c7a398e4b70f3n,
+  0xe7159475a2c29b7443b29c7fa6e889d9n,
+  0xd097f3bdfd2022b8845ad8f792aa5825n,
+  0xa9f746462d870fdf8a65dc1f90e061e5n,
+  0x70d869a156d2a1b890bb3df62baf32f7n,
+  0x31be135f97d08fd981231505542fcfa6n,
+  0x9aa508b5b7a84e1c677de54f3e99bc9n,
+  0x5d6af8dedb81196699c329225ee604n,
+  0x2216e584f5fa1ea926041bedfe98n,
+  0x48a170391f7dc42444e8fa2n,
+]
 export function sqrtTick(t: number) {
-  let x = 6277415582627465222980879537863866035143131484452495518431n
-  const scale = Q * Q
-  let result = scale
-  for (let i = Math.abs(t); i; i >>= 1) {
-    if (i & 1) result = (result * x) / scale
-    x = (x * x) / scale
-  }
-  return ((t < 0 ? (scale * scale) / result : result) + Q - 1n) / Q
+  if (!Number.isInteger(t) || Math.abs(t) > 887272) throw Error('Tick out of range.')
+  let result = 1n << 128n
+  for (let i = 0; i < tickFactors.length; i++)
+    if (Math.abs(t) & (1 << i)) result = (result * tickFactors[i]) >> 128n
+  if (t > 0) result = ((1n << 256n) - 1n) / result
+  return (result + 0xffffffffn) >> 32n
+}
+
+export const roundUp = (n: bigint, d: bigint) => (n + d - 1n) / d
+
+// GetLiquidityForAmounts floors liquidity, then Mint rounds both positive
+// reserve deltas up. The input sqrt price can still move before execution.
+export function mintAmounts(r: Band, s: bigint) {
+  const a = sqrtTick(r.lo),
+    b = sqrtTick(r.hi)
+  const mid = s < a ? a : s > b ? b : s
+  const lx = mid === b ? 0n : (r.x * ((mid * b) / Q)) / (b - mid)
+  const ly = mid === a ? 0n : (r.y * Q) / (mid - a)
+  const liq = mid === a ? lx : mid === b ? ly : lx < ly ? lx : ly
+  const usedX = roundUp(liq * Q * (b - mid), b * mid)
+  const usedY = roundUp(liq * (mid - a), Q)
+  return { liq, refundX: r.x - usedX, refundY: r.y - usedY }
 }
 export function quoteAt(s: bigint, amount: bigint, reverse: boolean, fee: bigint) {
   const n = (amount * (SCALE - fee)) / SCALE

@@ -1,0 +1,3 @@
+/// <reference types="vite/client" />
+// Only the regular application includes wallet connection and signing.
+export const demoBuild = import.meta.env.MODE === 'demo'

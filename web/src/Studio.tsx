@@ -1,3 +1,9 @@
+import { MobileTicket } from './MobileTicket'
+import { Costs } from './Costs'
+import { demoBuild } from './build'
+import { Strategy } from './Strategy'
+import { type StrategyData } from './strategyData'
+import { Compare } from './Compare'
 import { useState, useRef, useEffect, ReactNode } from 'react'
 import {
   ArrowDown,
@@ -225,7 +231,7 @@ function Editor({
   }, [weights, kind])
   const last = useRef<number | null>(null)
   const total = weights.reduce((a, b) => a + b, 0)
-  const rows = allocate(m, weights, amount || 1000000n, !!input)
+  const rows = single ? [] : allocate(m, weights, amount || 1000000n, !!input)
   const set = (w: number[]) => {
     if (w.some(Boolean)) {
       setKind('Custom')
@@ -332,6 +338,7 @@ function Editor({
                   key={i}
                   role="slider"
                   aria-label={'Block ' + (i + 1)}
+                  aria-orientation="vertical"
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={w}
@@ -340,7 +347,9 @@ function Editor({
                   onFocus={() => select(i)}
                   onBlur={() => select(null)}
                   onKeyDown={(e) => {
-                    if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
+                    if (
+                      ['ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)
+                    ) {
                       e.preventDefault()
                       set(
                         draw(
@@ -351,7 +360,7 @@ function Editor({
                             ? 0
                             : e.key === 'End'
                               ? 100
-                              : w + (e.key === 'ArrowUp' ? 5 : -5),
+                              : w + (['ArrowUp', 'ArrowRight'].includes(e.key) ? 5 : -5),
                           mirror,
                         ),
                       )
@@ -359,7 +368,13 @@ function Editor({
                   }}
                 >
                   <div className="bar" style={{ height: Math.max(1, w) + '%' }}>
-                    <span>{num((100 * w) / total, 1)}%</span>
+                    <span
+                      data-compact={
+                        w && (100 * w) / total < 1 ? '<1%' : Math.round((100 * w) / total) + '%'
+                      }
+                    >
+                      {num((100 * w) / total, 1)}%
+                    </span>
                     <i />
                   </div>
                 </div>
@@ -377,7 +392,9 @@ function Editor({
             <small>
               <MousePointer2 size={14} />
               {selected === null
-                ? 'Drag blocks to shape your allocation'
+                ? kind === 'Custom'
+                  ? 'Drag a bar or use ↑ ↓ to adjust its weight'
+                  : 'Drag blocks to set weights'
                 : focus
                   ? num(price(focus.lo)) +
                     ' – ' +
@@ -414,12 +431,14 @@ function Editor({
   )
 }
 export function Amount({
+  inputId = 'amount',
   amount,
   setAmount,
   input,
   setInput,
   wallet,
 }: {
+  inputId?: string
   amount: string
   setAmount: (a: string) => void
   input: number
@@ -430,7 +449,7 @@ export function Amount({
   return (
     <div className="amount">
       <div className="row">
-        <label htmlFor="amount">You deposit</label>
+        <label htmlFor={inputId}>You deposit</label>
         {max != null && (
           <button className="link" onClick={() => setAmount(fmt(max))}>
             Max · {fmt(max)}
@@ -439,7 +458,7 @@ export function Amount({
       </div>
       <div className="row">
         <input
-          id="amount"
+          id={inputId}
           placeholder="0"
           inputMode="decimal"
           value={amount}
@@ -480,6 +499,7 @@ function Analysis({
   network,
   live,
   weights,
+  range,
   amount,
   input,
   q,
@@ -488,6 +508,7 @@ function Analysis({
   network: Network
   live: boolean
   weights: number[]
+  range: number
   amount: bigint
   input: number
   q?: Quote
@@ -520,14 +541,14 @@ function Analysis({
   return (
     <section className="card analysis">
       <div className="row">
-        <nav>
-          {['Breakdown', 'Simulator', 'Pool depth'].map((s, i) => (
+        <nav aria-label="Analysis">
+          {['Breakdown', 'Simulator', 'Pool depth', 'Compare'].map((s, i) => (
             <button key={s} aria-pressed={tab === i} onClick={() => setTab(i)}>
               {s}
             </button>
           ))}
         </nav>
-        <small className="wide">{q ? 'Simulated amounts' : 'Preview only'}</small>
+        <small className="wide">{q ? 'Quoted amounts' : 'Preview only'}</small>
       </div>
       {!tab && (
         <>
@@ -558,7 +579,7 @@ function Analysis({
                         {num(price(r.lo))} – {num(price(r.hi))}
                       </td>
                       <td>{num(ratio(r.amount, amount) * 100, 2)}%</td>
-                      <td>{fmt(r.amount)}</td>
+                      <td data-label={'Budget · ' + labels[input]}>{fmt(r.amount)}</td>
                       <td>{fmt(r.x)}</td>
                       <td>{fmt(r.y)}</td>
                     </tr>
@@ -609,6 +630,12 @@ function Analysis({
             </p>
           </div>
         ))}
+      {tab === 3 && (
+        <>
+          <Compare {...{ m, amount, input, weights, move, setMove, range }} />
+          <Costs />
+        </>
+      )}
       {tab === 2 &&
         (live ? <Depth market={m} network={network} /> : <p>Reconnect to view initialized ticks.</p>)}
     </section>
@@ -616,6 +643,8 @@ function Analysis({
 }
 export interface Shared {
   watch?: boolean
+  loadingWallet?: boolean
+  walletError?: string
   network: Network
   wallet?: Account
   connect: () => void
@@ -625,13 +654,19 @@ export interface Shared {
   slip: number
   setSlip: (v: number) => void
 }
-export function Studio(props: Shared & { openID: (id: string) => void; demo: () => void }) {
+export function Studio(
+  props: Shared & { initial: StrategyData | null; openID: (id: string) => void; demo: () => void },
+) {
   const { network, wallet, connect, review, epoch, refresh, slip, setSlip } = props
-  const [range, setRange] = useState(1000),
-    [weights, setWeights] = useState(preset('Curve')),
-    [single, one] = useState(false),
+  const ticket = useRef<HTMLElement>(null)
+  const [version, remount] = useState(0)
+  const [range, setRange] = useState(props.initial?.range ?? 1000),
+    [weights, setWeights] = useState(
+      props.initial && props.initial.weights.length > 1 ? props.initial.weights : preset('Curve'),
+    ),
+    [single, one] = useState(props.initial?.weights.length === 1),
     [value, setValue] = useState(props.watch ? '2' : '100'),
-    [input, setInput] = useState(0),
+    [input, setInput] = useState(props.initial?.input ?? 0),
     [settings, show] = useState(false),
     [exit, setExit] = useState(false),
     [id, setID] = useState(''),
@@ -661,6 +696,7 @@ export function Studio(props: Shared & { openID: (id: string) => void; demo: () 
   const reserve = q ? Number(q.rows.reduce((n, r) => n + r.x, 0n)) * poolPrice(m) : 0
   const share = q ? (100 * reserve) / (reserve + Number(q.rows.reduce((n, r) => n + r.y, 0n))) : 0
   const preview = () => {
+    if (!wallet && props.walletError) return refresh()
     if (!wallet) return connect()
     if (!q || expired) return refresh()
     try {
@@ -693,37 +729,65 @@ export function Studio(props: Shared & { openID: (id: string) => void; demo: () 
         <h1>
           Liquidity Studio<span>.</span>
         </h1>
-        <div className="seg modes">
-          <button
-            aria-pressed={!single}
-            onClick={() => {
-              one(false)
-              if (!range) setRange(1000)
+        <div className="studio-tools">
+          <Strategy
+            data={{ input, range, weights: s.weights }}
+            onApply={(next) => {
+              setRange(next.range)
+              setInput(next.input)
+              one(next.weights.length === 1)
+              setWeights(next.weights.length > 1 ? next.weights : preset('Curve'))
+              remount((v) => v + 1)
+              setExit(false)
+              refresh()
             }}
-          >
-            <ChartNoAxesColumn size={16} />
-            Blocks
-          </button>
-          <button aria-pressed={single} onClick={() => one(true)}>
-            <MoveHorizontal size={16} />
-            Single range
-          </button>
+          />
+          <div className="seg modes">
+            <button
+              aria-pressed={!single}
+              onClick={() => {
+                one(false)
+                if (!range || range === 200) setRange(1000)
+              }}
+            >
+              <ChartNoAxesColumn size={16} />
+              Blocks
+            </button>
+            <button
+              aria-pressed={single}
+              onClick={() => {
+                one(true)
+                if (range === 5000) setRange(1000)
+              }}
+            >
+              <MoveHorizontal size={16} />
+              Single range
+            </button>
+          </div>
         </div>
       </div>
       {!live && base.error && (
-        <div className="warning row">
-          RPC offline · {snapshot(network, range).when.slice(0, 10)} reference only. Signing disabled.
+        <div role="alert" className="warning row">
+          RPC offline · {snapshot(network, range).when.slice(0, 10)} reference only. Simulation
+          unavailable.
           <button onClick={refresh}>Retry</button>
         </div>
       )}
       <div className="workspace">
+        {!exit && (
+          <MobileTicket
+            target={ticket}
+            count={s.weights.filter(Boolean).length}
+            amount={amount ? fmt(amount) + ' ' + labels[input] : 'Set amount'}
+          />
+        )}
         <Editor
-          key={network + String(props.watch)}
+          key={network + String(props.watch) + version}
           {...{ network, m, weights, setWeights, range, setRange, amount, input, single, live }}
         />
-        <section className="card ticket">
+        <section ref={ticket} tabIndex={-1} aria-label="Deposit and exit" className="card ticket">
           <div className="row">
-            <nav>
+            <nav aria-label="Liquidity action">
               {['Zap In', 'Zap Out'].map((s, i) => (
                 <button key={s} aria-pressed={exit === !!i} onClick={() => setExit(!!i)}>
                   {s}
@@ -802,22 +866,30 @@ export function Studio(props: Shared & { openID: (id: string) => void; demo: () 
                 <Metric name="Est. network fee">{q ? '≈ ' + num(q.gas, 2) + ' GNOT' : '—'}</Metric>
               </div>
               {(!amount || error || quote.error) && (
-                <div className="warning">
+                <div role="alert" className="warning">
                   {!amount ? 'Enter a positive amount, up to six decimals.' : error || quote.error}
                 </div>
               )}
               {q && q.impact > 1 && (
-                <div className="warning">High price impact. Check the swap amount.</div>
+                <div role="alert" className="warning">
+                  High price impact. Check the swap amount.
+                </div>
               )}
               <button
                 className="primary"
-                disabled={!!wallet && (!amount || (!q && !quote.error))}
+                disabled={!amount || props.loadingWallet || (!!wallet && !q && !quote.error)}
                 onClick={preview}
               >
-                {!wallet ? (
+                {!amount ? (
+                  'Enter an amount'
+                ) : props.loadingWallet ? (
+                  'Reading balances…'
+                ) : props.walletError ? (
+                  'Retry balances'
+                ) : !wallet ? (
                   <>
                     <Wallet size={19} />
-                    Connect wallet
+                    {demoBuild ? 'View address' : 'Connect wallet'}
                   </>
                 ) : expired || quote.error ? (
                   'Refresh quote'
@@ -831,7 +903,7 @@ export function Studio(props: Shared & { openID: (id: string) => void; demo: () 
                   'Fetching quote…'
                 )}
               </button>
-              {!wallet && (
+              {!wallet && !props.watch && !demoBuild && (
                 <button
                   className="link demo"
                   onClick={() => {
@@ -863,7 +935,7 @@ export function Studio(props: Shared & { openID: (id: string) => void; demo: () 
           )}
         </section>
       </div>
-      <Analysis {...{ network, m, live, amount, input, q, weights: s.weights }} />
+      <Analysis {...{ network, m, live, amount, input, q, range, weights: s.weights }} />
     </>
   )
 }

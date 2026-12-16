@@ -1,0 +1,65 @@
+.ticket-jump {
+  display: none;
+}
+@media (max-width: 820px) {
+  .ticket {
+    scroll-margin: 12px;
+  }
+  .ticket-jump {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    margin: 0 0 -6px;
+    justify-content: space-between;
+    padding: 7px 7px 7px 16px;
+    border-radius: 16px;
+    color: var(--ink);
+    background: #181a16;
+    border: 1px solid #41443a;
+    font-size: 14px;
+    box-shadow: 0 6px 30px #000a;
+  }
+  .ticket-jump b {
+    display: flex;
+    align-items: center;
+    background: var(--lime);
+    color: #0c1000;
+    border-radius: 11px;
+    padding: 10px 11px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .ticket-jump span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .balance small.funded {
+    display: none;
+  }
+}
+
+.view-mode {
+  font-size: 13px;
+  color: var(--muted);
+  margin-right: auto;
+}
+@media (max-width: 820px) {
+  .view-mode {
+    font-size: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .view-mode {
+    font-size: 0;
+  }
+  .view-mode::before {
+    content: "No signing";
+    font-size: 12px;
+  }
+}
+@media (max-width: 820px) {
+  .balance .view-mode {
+    margin-left: 8px;
+  }
+}

@@ -1,6 +1,7 @@
 // Read-only .app/simulate for plain MsgCall batches. Gno v1.9.0 vm.proto,
 // std.proto and abci.proto. The signature slot is deliberately blank.
-import { networks, type Network, type Call } from './sdk'
+import { networks, realm, validID, type Network, type Call } from './sdk'
+import { MAX } from './math'
 function varint(n: number) {
   const out: number[] = []
   while (n >= 128) {
@@ -81,17 +82,83 @@ export async function simulate(network: Network, calls: Call[], signal?: AbortSi
   const { result, gas } = unpack(Uint8Array.from(atob(b.Value), (s) => s.charCodeAt(0)))
   const tx = unpack(result.get(1) ?? new Uint8Array()).result
   const decode = (id: number) => new TextDecoder().decode(tx.get(id))
-  if (tx.has(1) || !gas || !result.has(1))
+  if (tx.has(1) || !Number.isSafeInteger(gas) || gas <= 0 || !result.has(1))
     throw Error(
       decode(4).split('success:false').at(-1)?.slice(0, 320) || 'Transaction simulation failed.',
     )
-  return { gas, output: decode(2) }
+  const output = decode(2)
+  return { gas, output, ...execution(calls, output) }
+}
+
+// A successful ABCI envelope alone cannot tell the review how much was
+// deposited. Mint returns actual amounts, while Funnel ZapIn returns refunds.
+export function execution(calls: Call[], output: string) {
+  const mints = calls.filter((c) => c.value.func === 'Mint')
+  let direct: { sold: bigint; received: bigint; usedX: bigint; usedY: bigint } | undefined
+  let single: { refundX: bigint; refundY: bigint } | undefined
+  if (mints.length) {
+    const actual = [
+      ...output.matchAll(
+        /\((\d+) uint64\)\s+\("(\d+)" string\)\s+\("(\d+)" string\)\s+\("(\d+)" string\)/g,
+      ),
+    ]
+    if (actual.length !== mints.length || new Set(actual.map((m) => m[1])).size !== mints.length)
+      throw Error('Incomplete or duplicate simulated mints. Refresh your quote.')
+    const swap = calls.find((c) => c.value.func === 'ExactInSwapRoute')
+    let sold = 0n,
+      received = 0n,
+      usedX = 0n,
+      usedY = 0n
+    if (swap) {
+      const route = output.slice(0, actual[0].index).match(/\("(\d+)" string\)\s+\("(\d+)" string\)/)
+      if (!route) throw Error('Missing simulated swap amounts.')
+      sold = BigInt(route[1])
+      received = BigInt(route[2])
+      if (sold !== BigInt(swap.value.args[2]) || received < BigInt(swap.value.args[5]) || received > MAX)
+        throw Error('Simulated swap outside the reviewed limits.')
+    }
+    for (const [i, m] of actual.entries()) {
+      const [x, y, minX, minY] = mints[i].value.args.slice(5, 9).map(BigInt)
+      const dx = BigInt(m[3]),
+        dy = BigInt(m[4])
+      if (!validID(m[1]) || BigInt(m[2]) === 0n || dx < minX || dx > x || dy < minY || dy > y)
+        throw Error('Simulated mint outside the reviewed limits.')
+      usedX += dx
+      usedY += dy
+    }
+    direct = { sold, received, usedX, usedY }
+  } else {
+    // Every Funnel call ends with two int64 amounts. ZapOut returns payout
+    // and remainder, while the other actions return two refunds after liquidity.
+    const actions = calls.filter((c) => c.value.pkg_path === realm)
+    const results = [
+      ...output.matchAll(
+        /(?:\((\d+) uint64\)\s+)?(?:\("(\d+)" string\)\s+)?\((\d+) int64\)\s+\((\d+) int64\)/g,
+      ),
+    ]
+    if (actions.length !== results.length)
+      throw Error('Incomplete simulated actions. Refresh your quote.')
+    for (const [i, c] of actions.entries()) {
+      const [, id, liquidity, x, y] = results[i]
+      const fn = c.value.func
+      const creates = fn === 'ZapIn' || fn === 'Rebalance'
+      if (
+        (creates ? !id || !validID(id) : !!id) ||
+        (fn === 'ZapOut' ? !!liquidity : !liquidity || BigInt(liquidity) === 0n) ||
+        BigInt(x) > MAX ||
+        BigInt(y) > MAX
+      )
+        throw Error('Invalid simulated ' + fn + ' result. Refresh your quote.')
+      if (fn === 'ZapIn') single = { refundX: BigInt(x), refundY: BigInt(y) }
+    }
+  }
+  return { direct, single }
 }
 export function resultIDs(output: string) {
   return [...output.matchAll(/\((\d+) uint64\)/g)].map((m) => m[1])
 }
 export function hashHex(hash: string) {
-  if (/^(0x)?[0-9a-f]{64}$/i.test(hash)) return hash.replace(/^0x/, '')
+  if (/^(0x)?[0-9a-f]{64}$/i.test(hash)) return hash.replace(/^0x/i, '')
   if (!/^[A-Za-z0-9+/]{43}=$/.test(hash)) throw Error('Unknown hash format.')
   return Array.from(atob(hash), (x) => x.charCodeAt(0).toString(16).padStart(2, '0')).join('')
 }

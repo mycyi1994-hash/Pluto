@@ -60,4 +60,18 @@ npm run test:mainnet
 
 The browser suite checks offline and mobile workflows. Live scripts only issue read-only queries. They use a public fixture whose balances, NFTs and fees can change. The Onyx script needs active position #51, claimable fees and the deployment wallet's original asset mix. The mainnet script checks nine simulated mints and 55 depth samples. Neither script takes a key. CI builds the static files as an artifact and runs the offline browser, TypeScript and Gno tests.
 
-Deploy the contents of `dist/` at the root of an HTTPS origin. RPC requests go directly to the configured public Gno nodes. The app uses local storage only for tracked IDs. No private keys, seeds or wallet files belong in this directory.
+For read-only hosting, serve `dist-demo/` at the root of an HTTPS origin. RPC requests go directly to the configured public Gno nodes. The app uses local storage for tracked position IDs and saved strategy allocations. No private keys, seeds or wallet files belong in this directory.
+
+## Share and reproduce
+
+Choose **Strategy** to save up to ten allocations in this browser or copy a link. The fragment contains a token index, a range in basis points and relative weights. For example, `#strategy=0.1000.20-80-20` opens a 3-block wugnot strategy in Onyx watch mode. Shared links reset the budget to 2 and fetch fresh prices. No address, amount, spender, signature or transaction data travels in the link.
+
+**Compare** prices the current allocation and supported alternatives from the same starting value. It models a change in the pool price without fees, rewards, impact or transaction costs. **Simulator** uses funded amounts when quoted. The two views answer different questions. Expand the cost comparison to see an independent control using 2 wugnot and a 1% tolerance.
+
+Run `npm run benchmark` for four public Onyx simulations. The script stops if the tick changes between samples. It verifies the number of unique mint IDs and derives amounts left over from simulated swap and mint outputs, including proceeds above the minimum. The dated sample in `src/benchmark.json` is separate from the current quote. Gas depends on pool state and existing approvals.
+
+**Proof** compares all six historical v9 transactions with public mainnet RPC responses. Block height, returned values, transaction hash and gas are checked. The quote values were recorded off-chain. Unavailable responses remain unverified.
+
+## Read-only distribution
+
+Run `npm run build:demo` and serve `dist-demo/`. This build starts in Onyx watch mode, omits the connection and signing paths and checks emitted scripts for wallet and broadcast APIs. Test the artifact using `python test/browser.py --demo` with Playwright and Chromium. The ordinary `npm run build` output in `dist/` is for local use and includes Adena. Keep these directories separate.

@@ -1,0 +1,37 @@
+{
+  "when": "2026-12-16T16:45:43.067Z",
+  "samples": [
+    {
+      "count": 1,
+      "calls": 1,
+      "gas": 277220766,
+      "tick": 13596,
+      "refundX": 0,
+      "refundY": 14932
+    },
+    {
+      "count": 3,
+      "calls": 10,
+      "gas": 303200281,
+      "tick": 13596,
+      "refundX": 0,
+      "refundY": 42076
+    },
+    {
+      "count": 5,
+      "calls": 12,
+      "gas": 381320136,
+      "tick": 13596,
+      "refundX": 0,
+      "refundY": 42157
+    },
+    {
+      "count": 9,
+      "calls": 16,
+      "gas": 533244934,
+      "tick": 13596,
+      "refundX": 0,
+      "refundY": 41390
+    }
+  ]
+}
