@@ -43,6 +43,8 @@ func Render(path string) string {
 		return renderRebalance(query)
 	case "wallet":
 		return renderWallet(query)
+	case "compound":
+		return renderCompound(query)
 	default:
 		return "# 404\n\n[Back to Funnel](" + homeLink() + ")\n"
 	}
@@ -61,11 +63,13 @@ func renderHome() string {
 	b.WriteString("Funnel does it in **one call**: it pulls your token, swaps exactly the share your price range needs, mints the position NFT **to your wallet**, and refunds anything the position does not take. ")
 	b.WriteString("**ZapOut** does the reverse: it closes your position and pays it out in the one token you choose. ")
 	b.WriteString("**Rebalance** moves an out-of-range position back around the current price, fees included. ")
+	b.WriteString("**Compound** puts a position's earned fees back into it, and **AddTo** zaps one more token into it, without a new NFT. ")
 	b.WriteString("Funnel never keeps funds between transactions.\n\n")
 	b.WriteString("| You have | Call | You get |\n| --- | --- | --- |\n")
 	b.WriteString("| One token | `ZapIn` | A position NFT in your wallet, leftovers refunded |\n")
 	b.WriteString("| A position | `ZapOut` | One token, and the empty NFT back |\n")
-	b.WriteString("| A position out of range | `Rebalance` | A new position around today's price, fees reinvested |\n\n")
+	b.WriteString("| A position out of range | `Rebalance` | A new position around today's price, fees reinvested |\n")
+	b.WriteString("| A position earning fees | `Compound` / `AddTo` | The same position, bigger: fees (and an extra token) added back |\n\n")
 
 	b.WriteString("## Zap in three steps\n\n")
 	b.WriteString("1. **Hold the token.** To zap GNOT, wrap it first: [wugnot.Deposit](" +
@@ -99,8 +103,13 @@ func renderHome() string {
 	b.WriteString(rebalanceForm("", "1000"))
 	b.WriteString("\n")
 
+	b.WriteString("## Compound\n\n")
+	b.WriteString("Put a position's earned fees back into the same position in one transaction, or zap one more token into it. The compound page reads the position and fills the forms.\n\n")
+	b.WriteString(compoundForm(""))
+	b.WriteString("\n")
+
 	b.WriteString("## Activity\n\n")
-	b.WriteString(ufmt.Sprintf("**%d** zaps in · **%d** zaps out · **%d** rebalances · **%d** wallets · **%d** pools\n\n", totalZaps, totalExits, totalRebalances, users.Size(), pools.Size()))
+	b.WriteString(ufmt.Sprintf("**%d** zaps in · **%d** zaps out · **%d** rebalances · **%d** compounds · **%d** wallets · **%d** pools\n\n", totalZaps, totalExits, totalRebalances, totalCompounds, users.Size(), pools.Size()))
 	if len(recent) == 0 {
 		b.WriteString("_No zaps yet._\n\n")
 	} else {
@@ -117,7 +126,8 @@ func renderHome() string {
 	b.WriteString("- **Swap share:** with the range's token values v0 (token0 side, priced in token1) and v1, and fee f, Funnel swaps `s = X·v1 / (v1 + v0·(1−f))` of a token0 input, or `s = Y·v0 / (v0 + v1·(1−f))` of a token1 input. All integer Q64.96 math.\n")
 	b.WriteString("- **Two-token inputs:** Rebalance holds both tokens after emptying a position. With x the token0 side valued in token1 and y the token1 side, it sells token0 worth `(v1·x − v0·y) / (v1 + v0·(1−f))` if positive, otherwise token1 `(v0·y − v1·x) / (v0 + v1·(1−f))`.\n")
 	b.WriteString("- **Exit:** ZapOut prices the position's principal with GnoSwap's `GetAmountsForLiquidity`, removes all liquidity (uncollected fees included), returns the NFT in the same call and sells the other side with the same price guard.\n")
-	b.WriteString("- **Protection:** ZapIn, ZapOut and Rebalance take the tick you were quoted. It reverts if the pool moved more than your slippage (1 tick = 1 bp), and the swap's minimum output is the quote at that tick minus your slippage.\n\n")
+	b.WriteString("- **Compound:** Funnel collects the fees as the position's owner (it holds the NFT only inside the call), swaps them into the range's ratio with the same two-token formula and adds them with IncreaseLiquidity.\n")
+	b.WriteString("- **Protection:** every action takes the tick you were quoted. It reverts if the pool moved more than your slippage (1 tick = 1 bp), and the swap's minimum output is the quote at that tick minus your slippage.\n\n")
 	b.WriteString("Source: this realm and [`zapmath`](/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3). Funnel is an independent project, not affiliated with Gno.land or GnoSwap.\n")
 	return b.String()
 }
@@ -270,6 +280,10 @@ func actionLabel(kind string) string {
 		return "zap out"
 	case "rebalance":
 		return "rebalance"
+	case "compound":
+		return "compound"
+	case "add":
+		return "add to"
 	}
 	return "zap in"
 }
@@ -283,6 +297,13 @@ func recordDetails(r ZapRecord) string {
 		return ufmt.Sprintf("from #%d, sold %s, new ticks %d → %d, refund %s / %s",
 			r.FromID, amountLabel(r.TokenIn, r.Swapped), r.TickLower, r.TickUpper,
 			amountLabel(t0, r.Refund0), amountLabel(t1, r.Refund1))
+	}
+	if r.Kind == "compound" || r.Kind == "add" {
+		s := ufmt.Sprintf("#%d: fees %s / %s", r.PositionID, amountLabel(t0, r.Fees0), amountLabel(t1, r.Fees1))
+		if r.Kind == "add" {
+			s += " + " + amountLabel(r.TokenIn, r.AmountIn)
+		}
+		return s + ufmt.Sprintf(" added, refund %s / %s", amountLabel(t0, r.Refund0), amountLabel(t1, r.Refund1))
 	}
 	if r.Kind == "out" {
 		s := amountLabel(r.TokenIn, r.AmountIn) + " paid out"
@@ -577,7 +598,7 @@ func walletRow(addr address, id uint64) string {
 	b.WriteString(head + status + "\n\n")
 	b.WriteString(ufmt.Sprintf("- Ticks %d → %d, pool now at %d\n", lower, upper, tick))
 	b.WriteString("- Worth now: " + amountLabel(token0, amt0) + " + " + amountLabel(token1, amt1) + "\n")
-	b.WriteString("- [Exit → " + symbol(token0) + "](" + exitURL(id, token0) + ") · [Exit → " + symbol(token1) + "](" + exitURL(id, token1) + ") · [Rebalance ±10%](" + rebalanceURL(id, 1000) + ") · [Rebalance ±3%](" + rebalanceURL(id, 300) + ")\n\n")
+	b.WriteString("- [Exit → " + symbol(token0) + "](" + exitURL(id, token0) + ") · [Exit → " + symbol(token1) + "](" + exitURL(id, token1) + ") · [Rebalance ±10%](" + rebalanceURL(id, 1000) + ") · [Rebalance ±3%](" + rebalanceURL(id, 300) + ") · [Compound fees](" + compoundURL(id) + ")\n\n")
 	return b.String()
 }
 
@@ -609,6 +630,10 @@ func exitURL(id uint64, tokenOut string) string {
 	return homeLink() + ":exit?" + q.Encode()
 }
 
+func compoundURL(id uint64) string {
+	return homeLink() + ":compound?id=" + strconv.FormatUint(id, 10)
+}
+
 func rebalanceURL(id uint64, rangeBps int64) string {
 	q := url.Values{}
 	q.Set("id", strconv.FormatUint(id, 10))
@@ -633,4 +658,77 @@ func shortKey(key string) string {
 		return key[:80] + "..."
 	}
 	return key
+}
+
+func compoundForm(id string) string {
+	var b strings.Builder
+	b.WriteString("<gno-form path=\"compound\">\n")
+	b.WriteString(input("id", id, "Position ID, e.g. 50"))
+	b.WriteString("</gno-form>\n")
+	return b.String()
+}
+
+// renderCompound shows a position's state with prefilled Compound and AddTo
+// actions. It reports problems as text and never recovers from a panic.
+func renderCompound(query string) string {
+	values, err := url.ParseQuery(query)
+	if err != nil {
+		return "# Compound\n\nBad query.\n\n" + compoundForm("")
+	}
+	idStr := values.Get("id")
+	var b strings.Builder
+	b.WriteString("# Compound\n\n")
+	id, err := strconv.ParseUint(idStr, 10, 64)
+	if err != nil {
+		b.WriteString("Enter a position ID.\n\n")
+		b.WriteString(compoundForm(""))
+		return b.String()
+	}
+	plan, err := compoundPlan(id)
+	if err != nil {
+		b.WriteString("**This position cannot be compounded:** " + safeReason(err.Error()) + "\n\n")
+		b.WriteString(compoundForm(idStr))
+		return b.String()
+	}
+	t0, t1 := plan.Token0, plan.Token1
+	amt0, amt1 := principal(u256.MustFromDecimal(plan.SqrtPriceX96), plan.TickLower, plan.TickUpper, plan.Liquidity)
+	status := "in range, earning fees"
+	if !plan.InRange {
+		status = "**out of range**: it earns no new fees; Rebalance it first"
+	}
+	b.WriteString(ufmt.Sprintf("Position **#%d** · %s · owner `%s`\n\n", id, shortPool(plan.PoolPath), short(plan.Owner.String())))
+	b.WriteString(ufmt.Sprintf("- Ticks %d → %d, pool now at %d: %s\n", plan.TickLower, plan.TickUpper, plan.CurrentTick, status))
+	b.WriteString("- Worth now: " + amountLabel(t0, amt0) + " + " + amountLabel(t1, amt1) + " (uncollected fees on top)\n\n")
+
+	tick := strconv.Itoa(int(plan.CurrentTick))
+	if !plan.Approved {
+		b.WriteString("**Step 1:** approve Funnel for this NFT: [gnft.Approve](" +
+			txlink.Realm("gno.land/r/gnoswap/gnft").NewLink("Approve").AddArgs("approved", selfAddr.String(), "tid", idStr).URL() + ")\n\n")
+	} else {
+		b.WriteString("Funnel is approved for this NFT.\n\n")
+	}
+	b.WriteString("## Compound fees\n\n")
+	b.WriteString("<gno-form exec=\"Compound\">\n")
+	b.WriteString(input("positionId", idStr, "Position ID"))
+	b.WriteString(input("refTick", tick, "Quoted tick"))
+	b.WriteString(input("slippageBps", "100", "Slippage in bps (100 = 1%)"))
+	b.WriteString(input("deadline", "0", "Deadline, unix seconds (0 = 5 minutes)"))
+	b.WriteString("</gno-form>\n\n")
+	b.WriteString("## Add one token\n\n")
+	b.WriteString("Approve Funnel for the token first, as for ZapIn. The position's fees are added too.\n\n")
+	b.WriteString("<gno-form exec=\"AddTo\">\n")
+	b.WriteString(input("positionId", idStr, "Position ID"))
+	b.WriteString(input("tokenIn", t0, "Token you add: "+t0+" or "+t1))
+	b.WriteString(input("amountIn", "1000000", "Amount in base units"))
+	b.WriteString(input("refTick", tick, "Quoted tick"))
+	b.WriteString(input("slippageBps", "100", "Slippage in bps (100 = 1%)"))
+	b.WriteString(input("deadline", "0", "Deadline, unix seconds (0 = 5 minutes)"))
+	b.WriteString("</gno-form>\n\n")
+	b.WriteString("With gnokey:\n\n```\ngnokey maketx call -pkgpath " + pkgPathOf() + " -func Compound \\\n")
+	b.WriteString("  -args " + idStr + " -args " + tick + " -args 100 -args 0 \\\n")
+	b.WriteString(gasLine)
+	b.WriteString("Funnel takes the NFT only inside the call, collects its fees as owner, swaps them into the range's ratio, adds them with IncreaseLiquidity, hands the NFT back and refunds what the range could not take. The NFT approval is used up by the transfer, so approve again before the next Compound, or use gnft.SetApprovalForAll.\n\n")
+	b.WriteString(compoundForm(idStr))
+	b.WriteString("\n[Back to Funnel](" + homeLink() + ")\n")
+	return b.String()
 }

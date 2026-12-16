@@ -138,3 +138,32 @@ func TestSafeReasonEscapes(t *testing.T) {
 		t.Fatalf("not truncated: %d", len(long))
 	}
 }
+
+func TestCompoundRoute(t *testing.T) {
+	if !strings.Contains(Render("compound"), "Enter a position ID") {
+		t.Error("compound form missing")
+	}
+	if !strings.Contains(Render("compound?id=x"), "Enter a position ID") {
+		t.Error("bad id not handled")
+	}
+	if !strings.Contains(Render(""), "Compound") {
+		t.Error("home does not mention Compound")
+	}
+	if actionLabel("compound") != "compound" || actionLabel("add") != "add to" {
+		t.Error("actionLabel compound/add")
+	}
+}
+
+func TestCompoundRecord(t *testing.T) {
+	before := TotalCompounds()
+	zaps := TotalZaps()
+	record(ZapRecord{Kind: "compound", User: address("g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8"), PoolPath: "a.A:b.B:3000", PositionID: 7, Fees0: 5, Fees1: 6})
+	record(ZapRecord{Kind: "add", User: address("g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8"), PoolPath: "a.A:b.B:3000", PositionID: 7, TokenIn: "a.A", AmountIn: 10})
+	if TotalCompounds() != before+2 || TotalZaps() != zaps {
+		t.Fatalf("compounds %d → %d, zaps %d → %d", before, TotalCompounds(), zaps, TotalZaps())
+	}
+	d := recordDetails(ZapRecord{Kind: "add", PoolPath: "a.A:b.B:3000", PositionID: 7, TokenIn: "a.A", AmountIn: 10, Fees0: 5, Fees1: 6})
+	if !strings.Contains(d, "#7: fees 5 A / 6 B + 10 A added") {
+		t.Errorf("recordDetails = %q", d)
+	}
+}

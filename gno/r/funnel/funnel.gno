@@ -7,7 +7,8 @@
 // Funnel once per token and then calls ZapIn: Funnel pulls the token, swaps
 // the share that the chosen range needs in the other token, mints the
 // position straight to the user and refunds whatever the position does not
-// take. ZapOut does the reverse: it closes a position the caller owns, sells
+// take. Compound adds a position's earned fees back into it, and AddTo zaps
+// one token into an existing position. ZapOut does the reverse: it closes a position the caller owns, sells
 // one side and pays out a single token, handing the NFT back. Funnel never
 // holds funds between transactions.
 //
@@ -57,6 +58,7 @@ var (
 	totalZaps  int64
 	totalExits int64
 	totalRebalances int64
+	totalCompounds  int64
 	users     avl.Tree // address string -> zap count (int64)
 	pools     avl.Tree // pool path -> zap count (int64)
 	owned     avl.Tree // address string -> []uint64, positions Funnel minted for that wallet
@@ -84,6 +86,8 @@ type ZapRecord struct {
 	Refund0    int64
 	Refund1    int64
 	FromID     uint64
+	Fees0      int64 // fees collected (compound, add)
+	Fees1      int64
 }
 
 // Plan is a zap worked out against the pool's current state.
@@ -365,6 +369,8 @@ func record(r ZapRecord) {
 		totalExits++
 	case "rebalance":
 		totalRebalances++
+	case "compound", "add":
+		totalCompounds++
 	default:
 		totalZaps++
 	}
@@ -430,6 +436,9 @@ func TotalExits() int64 { return totalExits }
 
 // TotalRebalances returns how many Rebalance calls Funnel has executed.
 func TotalRebalances() int64 { return totalRebalances }
+
+// TotalCompounds is the number of Compound and AddTo calls.
+func TotalCompounds() int64 { return totalCompounds }
 
 // UniqueUsers returns how many distinct addresses have zapped.
 func UniqueUsers() int { return users.Size() }
