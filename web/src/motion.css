@@ -325,3 +325,233 @@ main .studio-intro {
     font-size: 0.875rem;
   }
 }
+
+.amount-tick {
+  display: inline-block;
+}
+.review-flow > svg.range-flow,
+.demo-merge .range-flow {
+  color: var(--lime);
+  width: clamp(32px, 10vw, 60px);
+  height: 42px;
+  filter: drop-shadow(0 0 8px #caff1a26);
+}
+.demo-merge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.demo-merge .coin {
+  width: 26px;
+}
+.demo-merge .range-flow {
+  width: 92px;
+  height: 52px;
+}
+.fiber-pulse,
+.range-flow .ray {
+  opacity: 0;
+  pointer-events: none;
+  stroke-dasharray: 0.13 1.15;
+}
+.fiber-pulse {
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-width: 2.2;
+}
+@keyframes flow-through {
+  0% {
+    stroke-dashoffset: 0.16;
+    opacity: 0;
+  }
+  12%,
+  55% {
+    opacity: 0.98;
+  }
+  72%,
+  100% {
+    stroke-dashoffset: -1.06;
+    opacity: 0;
+  }
+}
+@keyframes collect {
+  0%,
+  50%,
+  100% {
+    fill: currentColor;
+  }
+  63% {
+    fill: #fffee0;
+  }
+}
+@keyframes tick-in {
+  from {
+    opacity: 0.62;
+    transform: translateY(0.16em);
+    color: #e1ff84;
+  }
+}
+@keyframes page-enter {
+  from {
+    opacity: 0.54;
+    translate: 0 7px;
+  }
+}
+@keyframes transfer {
+  from {
+    opacity: 0;
+    transform: translateX(-45%);
+  }
+  25%,
+  71% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(45%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .amount-tick {
+    animation: tick-in 0.29s var(--settle);
+  }
+  .distribution-map .fiber-pulse {
+    animation: flow-through 3.2s cubic-bezier(0.3, 0.1, 0.26, 1) infinite;
+  }
+  .distribution-map .fiber-tip {
+    animation: collect 3.2s infinite;
+  }
+  .range-flow .ray {
+    animation: flow-through 1.8s ease-in-out infinite;
+  }
+  main[data-page]
+    :is(.heading, .portfolio-heading, .portfolio-welcome, .demo-overview, .proof .receipt-meta) {
+    animation: page-enter 240ms var(--settle);
+  }
+  main[data-page]
+    :is(.workspace, .strategy-journey, .pool-overview, .demo-strategies, .portfolio-list) {
+    animation: page-enter 0.29s var(--settle);
+  }
+  .demo-strategy details[open] .demo-breakdown,
+  .sc-details[open] .sc-origin,
+  .sc-details[open] .sc-nfts > li,
+  .manage-panel:not([hidden]) .summary-line,
+  .sc-metrics > div {
+    animation: surface-in 0.28s var(--settle) backwards;
+  }
+  .sc-nfts > li:nth-child(2),
+  .sc-metrics > div:nth-child(2) {
+    animation-delay: 45ms;
+  }
+  .sc-nfts > li:nth-child(n + 3),
+  .sc-metrics > div:nth-child(3) {
+    animation-delay: 90ms;
+  }
+  .sc-chart svg rect {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: expand-y 0.46s var(--settle) backwards;
+  }
+  .demo-preview [role='status'] svg {
+    animation: checked 0.4s ease-out;
+    border-radius: 50%;
+  }
+  .flow-nfts > div:nth-child(2) {
+    animation-delay: 0.44s;
+  }
+  .flow-nfts > div:nth-child(3) {
+    animation-delay: 0.49s;
+  }
+  .flow-nfts b {
+    transform-origin: left;
+    animation: expand-x 0.34s 0.45s var(--settle) backwards;
+  }
+  .flow-stem {
+    position: relative;
+    overflow: hidden;
+  }
+  .flow-stem::after {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, #fbffdf, transparent);
+    animation: transfer 0.34s ease-out both;
+  }
+  .flow-stem:last-child::after {
+    animation-delay: 0.92s;
+  }
+  .flow-point {
+    animation: checked 0.45s 0.87s ease-out;
+  }
+  .flow-canvas .signal {
+    animation-duration: 0.72s;
+  }
+  .flow-canvas .fork.exit .signal {
+    animation-delay: 0.62s;
+  }
+  .route-end.finish {
+    animation-delay: 1s;
+  }
+  .review-flow .review-bars i {
+    animation-duration: 0.46s;
+  }
+}
+@media (max-width: 420px) {
+  .review-flow > svg.range-flow {
+    width: 26px;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :is(.card, .demo-strategy, .strategy-card, .primary, .copy-plan, .wallet, .demo-withdraw) {
+    position: relative;
+  }
+  html:not([data-still])
+    :is(
+      .card,
+      .demo-strategy,
+      .strategy-card,
+      .primary,
+      .copy-plan,
+      .wallet,
+      .demo-withdraw
+    )::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      170px circle at var(--light-x, -250px) var(--light-y, -250px),
+      #deff85b8,
+      transparent
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 0.24s;
+  }
+  html:not([data-still])
+    :is(
+      .card,
+      .demo-strategy,
+      .strategy-card,
+      .primary,
+      .copy-plan,
+      .wallet,
+      .demo-withdraw
+    ):hover::after {
+    opacity: 1;
+  }
+  html:not([data-still])
+    :is(.primary, .wallet, .copy-plan, .demo-withdraw):hover:not(:disabled)::after {
+    mask: none;
+    inset: 0;
+    background: radial-gradient(105px circle at var(--light-x) var(--light-y), #fff4, transparent);
+  }
+}

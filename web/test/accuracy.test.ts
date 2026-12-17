@@ -4,8 +4,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import quotes from '../../docs/evidence/mainnet-v11-previews.json'
 import receipts from '../../docs/evidence/mainnet-v11.json'
-import { compareStrategy, quoteSource, tokenAmount } from '../src/accuracy'
-import { StrategyJourney } from '../src/StrategyJourney'
+import { compareStrategy, tokenAmount } from '../src/accuracy'
+import { QuoteComparison, StrategyJourney } from '../src/StrategyJourney'
 
 test('strategy #1 compares all six token amounts with the recorded pre-sign quotes', () => {
   const rows = compareStrategy()
@@ -27,7 +27,6 @@ test('strategy #1 compares all six token amounts with the recorded pre-sign quot
       ['Exit remainder', 'GNS', '0.000000', '0.000000', 0n],
     ],
   )
-  assert.deepEqual(JSON.parse(decodeURIComponent(quoteSource.split(',')[1])), quotes)
 })
 
 test('absolute differences preserve one micro-unit in either direction', () => {
@@ -66,13 +65,25 @@ test('the comparison distinguishes recorded evidence from RPC verification', () 
     )
   for (const status of ['Recorded', 'Unavailable'] as const) {
     const html = render(status)
-    assert.match(html, /off-chain/)
-    assert.match(html, /recorded receipts/)
-    assert.match(html, /future fills/)
-    assert.match(html, /Absolute difference/)
-    assert.equal(html.match(/scope="row"/g)?.length, 6)
-    assert.match(html, /download="mainnet-v11-previews.json"/)
+    assert.match(html, /Recorded receipts compared with pre-sign quotes/)
+    assert.match(html, /6 of 6 amounts matched/)
+    assert.equal(html.match(/class="fill-amount"/g)?.length, 6)
+    assert.doesNotMatch(html, /download=|<table|0\.000000|JSON/)
   }
-  assert.doesNotMatch(render('Mismatch'), /<table/)
+  assert.doesNotMatch(render('Mismatch'), /class="fill-amount"/)
   assert.match(render('Mismatch'), /receipt mismatch/)
+})
+
+test('a quote variance shows both values and signed difference', () => {
+  const altered = structuredClone(quotes)
+  const entry = altered.previews.ZapInBlocks
+  entry.output = entry.output.replace('53466', '53465').replace('(0 int64)', '(7 int64)')
+  const rows = compareStrategy(altered)
+  assert.ok(rows)
+  const html = renderToStaticMarkup(createElement(QuoteComparison, { mismatch: false, rows }))
+  assert.match(html, /4 of 6 amounts matched/)
+  assert.match(html, /Quoted 0\.053465 wugnot/)
+  assert.match(html, /0\.053466/)
+  assert.match(html, /Difference \+0\.000001 wugnot/)
+  assert.match(html, /Difference −0\.000007 wugnot/)
 })

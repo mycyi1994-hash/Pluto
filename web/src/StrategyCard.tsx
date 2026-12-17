@@ -262,6 +262,7 @@ function Allocation({ data }: { data: Strategy }) {
           return (
             <g key={i}>
               <rect
+                style={{animationDelay:i*28+'ms'}}
                 x={x}
                 y={61 - height}
                 width={unit - 4}

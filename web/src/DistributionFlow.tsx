@@ -49,6 +49,7 @@ function ribbons(weights: number[], amount: bigint, input: number) {
       shape: curve(0) + curve(1, true) + 'Z',
       lines: Array.from({ length: strands + 1 }, (_, i) => curve(i / strands)).join(' '),
       trail: curve(0.35),
+      axis: curve(0.5),
       edge: curve(0.9),
       end,
       width,
@@ -138,7 +139,9 @@ export function DistributionFlow({
                 pathLength="100"
                 style={{ animationDelay: -i * 0.42 + 's' }}
               />
+              <path d={r.axis} className="fiber-pulse" pathLength="1" />
               <rect
+                className="fiber-tip"
                 x={r.end - r.width / 2}
                 y="69"
                 width={r.width}

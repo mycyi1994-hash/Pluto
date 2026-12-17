@@ -1,5 +1,5 @@
 import { Picker } from './Picker'
-import { MotionNav } from './Motion'
+import { AmountTick, MotionNav } from './Motion'
 import { DistributionFlow } from './DistributionFlow'
 import { toRanges, rangesForBlock } from './projection'
 import { Introduction } from './Release'
@@ -217,7 +217,7 @@ function Editor({
       </div>
       <div className="row spot">
         <span>
-          1 wugnot = <b>{num(poolPrice(m), 5)} GNS</b>
+          1 wugnot = <b><AmountTick value={num(poolPrice(m),5)}/> GNS</b>
         </span>
         <small className={live ? 'good' : ''}>{live ? '● Live price' : 'Reference price'}</small>
       </div>
@@ -344,7 +344,7 @@ function Editor({
                     }
                   }}
                 >
-                  <div className="bar" style={{ height: Math.max(1, w) + '%' }}>
+                  <div className="bar" style={{ height: Math.max(1, w) + '%', transitionDelay: directEdit ? '0ms' : Math.abs(i - (weights.length-1)/2)*13 + 'ms' }}>
                     <span
                       data-compact={
                         w && (100 * w) / total < 1 ? '<1%' : Math.round((100 * w) / total) + '%'
@@ -886,10 +886,10 @@ export function Studio(
                 <div className="mix">
                   <div className="row">
                     <span>
-                      wugnot <b>{display ? num(share, 1) + '%' : '—'}</b>
+                      wugnot <b><AmountTick value={display ? num(share, 1) + '%' : '—'}/></b>
                     </span>
                     <span>
-                      GNS <b>{display ? num(100 - share, 1) + '%' : '—'}</b>
+                      GNS <b><AmountTick value={display ? num(100 - share, 1) + '%' : '—'}/></b>
                     </span>
                   </div>
                   <div data-empty={!display}>
@@ -901,8 +901,8 @@ export function Studio(
                   <b>
                     {display ? (
                       <>
-                        {fmt(display.swap)} <span>{labels[input]}</span> <ArrowRight size={15} />{' '}
-                        {fmt(display.received)} <span>{other}</span>
+                        <AmountTick value={fmt(display.swap)}/> <span>{labels[input]}</span> <ArrowRight size={15} />{' '}
+                        <AmountTick value={fmt(display.received)}/> <span>{other}</span>
                       </>
                     ) : (
                       '—'

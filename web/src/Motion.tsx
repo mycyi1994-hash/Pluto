@@ -60,3 +60,42 @@ export function useRankMotion() {
   })
   return { tbody, capture }
 }
+
+// Never interpolate a financial value. Only reveal the new formatted number.
+export function AmountTick({ value }: { value: string }) {
+  return (
+    <bdi key={value} className="amount-tick">
+      {value}
+    </bdi>
+  )
+}
+
+// The same fan reads left to right on entry and on withdrawal. A single
+// funded range stays a straight line, even in a multi-range plan.
+export function RangeFlow({ count, exit = false }: { count: number; exit?: boolean }) {
+  return (
+    <svg className="range-flow" aria-hidden viewBox="0 0 80 48" fill="none">
+      {Array.from({ length: count }, (_, i) => {
+        const y = count === 1 ? 24 : 4 + (i * 40) / (count - 1)
+        const d = exit
+          ? 'M5 ' + y + ' C40 ' + y + ' 40 24 75 24'
+          : 'M5 24 C40 24 40 ' + y + ' 75 ' + y
+        return (
+          <g key={i}>
+            <path d={d} stroke="currentColor" strokeOpacity=".52" strokeWidth="1.4" />
+            <path
+              d={d}
+              stroke="#f1ffae"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              pathLength={1}
+              className="ray"
+            />
+            <circle cx={exit ? 5 : 75} cy={y} r="1.9" fill="currentColor" />
+          </g>
+        )
+      })}
+      <circle cx={exit ? 75 : 5} cy="24" r="4" fill="currentColor" />
+    </svg>
+  )
+}

@@ -453,7 +453,7 @@ function App() {
           )}
         </div>
       </header>
-      <main className="shell">
+      <main className="shell" data-page={page}>
         {receipt && page !== 'Proof' && (
           <section className="card compact">
             <div className="row">

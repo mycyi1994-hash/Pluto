@@ -184,14 +184,11 @@ def proof(p, demo):
     expect(history.locator('.strategy-txs a').first).to_contain_text('2350665')
     expect(history.locator('.strategy-txs a').last).to_contain_text('2350677')
     expect(history.locator('.route-notes a').last).to_have_attribute('href',re.compile(r'/v11\$source$'))
-    expect(history.locator('.strategy-accuracy tbody tr')).to_have_count(6)
     expect(history.locator('.accuracy-score')).to_contain_text('6 of 6')
-    details=history.locator('.strategy-accuracy details')
-    expect(details.locator('table')).to_be_hidden()
-    details.locator('summary').click()
-    expect(details.locator('table')).to_be_visible()
+    expect(history.locator('.strategy-accuracy table, .strategy-accuracy [download]')).to_have_count(0)
+    expect(history.locator('.fill-values strong')).to_have_text(['0.053466', '0.217491', '0.099517'])
+    expect(history.locator('.fill-balances strong')).to_have_text(['0', '0', '0'])
     check_view(p,'amounts',demo)
-    details.locator('summary').click()
     p.get_by_role('button', name='Verify receipts', exact=True).click()
     expect(history.locator('[data-check="Unavailable"]')).to_have_count(8)
     expect(history.get_by_role('status')).to_contain_text('0 of 8 matched')
@@ -423,6 +420,7 @@ def sample_portfolio(p):
     initial = p.locator('.demo-totals').text_content()
     curve.locator('.demo-withdraw').click()
     preview = p.locator('.demo-preview')
+    expect(preview.locator('.range-flow .ray')).to_have_count(9)
     expect(preview.locator('.demo-estimate')).to_contain_text('1,296.83 GNS')
     preview.get_by_role('button', name='wugnot', exact=True).click()
     expect(preview.locator('.demo-estimate')).to_contain_text('324.2075 wugnot')
@@ -593,6 +591,11 @@ def portfolio(p, demo):
 def motion_checks(p, url):
     p.goto(url)
     p.locator('.plot').wait_for()
+    expect(p.locator('.field-stream i').first).to_be_attached()
+    expect(p.locator('.fiber-pulse')).to_have_count(9)
+    assert p.locator('.field-depth canvas').evaluate('el=>el.width>300 && el.height>200')
+    assert p.locator('.field-stream i').first.evaluate("""el=>getComputedStyle(el).offsetPath!=='none' &&
+        getComputedStyle(el).animationName==='converge'""")
     # Rapid switches must end at the new state. Drag and keyboard input never lag.
     p.evaluate("""() => {
       const tabs=document.querySelectorAll('.shapes button')

@@ -3,11 +3,6 @@ import receipts from '../../docs/evidence/mainnet-v11.json'
 import { MAX, SCALE } from './math'
 import { contracts, networks } from './sdk'
 
-// Include the original off-chain record, including both subsequent transaction hashes.
-export const quoteSource =
-  'data:application/json;charset=utf-8,' +
-  encodeURIComponent(JSON.stringify(quotes, null, 2) + '\n')
-
 const quantities = [
   ['Swap input', 'wugnot'],
   ['Swap output', 'GNS'],

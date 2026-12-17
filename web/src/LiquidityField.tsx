@@ -1,109 +1,169 @@
-import { memo } from "react";
-import "./liquidity-field.css";
+import { memo, useEffect, useRef } from 'react'
+import { motionOK } from './Motion'
+import './liquidity-field.css'
 
-// One continuous set of contours, with a few illuminated paths following the
-// same surface. The viewBox stretches to keep the crest behind the header gap.
-const contours = Array.from({ length: 41 }, (_, i) => {
-  const v = i / 40;
-  return [
-    `M -40 ${372 + v * 398}`,
-    `C ${160 + v * 120} ${252 + v * 100}, ${230 + v * 50} ${738 - v * 620}, 520 ${478 - v * 168}`,
-    `C ${765 - v * 50} ${274 + v * 172}, ${760 + v * 120} ${64 - v * 85}, ${935 + v * 170} ${82 + v * 185}`,
-    `S ${1160 + v * 90} ${550 - v * 264}, 1490 ${478 - v * 392}`,
-  ].join(" ");
-});
+const turn = 2 * Math.PI
+const lime = '193,255,42'
+const ice = '227,255,160'
+const violet = '148,114,255'
+
+// Project a twisting, flared surface. Both the static mesh and the paths
+// followed by light use this projection, including the depth-dependent tilt.
+function draw(canvas: HTMLCanvasElement, lights: HTMLDivElement) {
+  const w = canvas.clientWidth
+  const h = canvas.clientHeight
+  const ctx = canvas.getContext('2d')
+  if (!ctx || !w || !h) return
+  const dpi = Math.min(devicePixelRatio, 2, Math.sqrt(5500000 / (w * h)))
+  canvas.width = Math.round(w * dpi)
+  canvas.height = Math.round(h * dpi)
+  ctx.scale(dpi, dpi)
+  const phone = w < 840
+  const cx = w * (phone ? 0.82 : w < 1180 ? 0.72 : 0.585)
+  const cy = phone ? 163 : 172
+  const spread = Math.max(w * 0.92, h * 1.35)
+  const throat = phone ? 34 : 57
+  const project = (t: number, a: number) => {
+    const r = throat + spread * t ** 2.15
+    const angle = a + (2.5 * Math.log(r / throat)) / 3
+    const X = Math.cos(angle)
+    const Y = Math.sin(angle)
+    const z = 1 / (1 - 0.18 * t * Y)
+    const x = r * X * z
+    const y = r * Y * (0.32 + 0.34 * t) * z
+    return [
+      cx + x + 0.23 * y - r * 0.12,
+      cy + y - 0.25 * x + r * (0.06 + 0.28 * t) + 0.065 * r * Math.sin(angle * 3 + t * 5),
+    ]
+  }
+  let seed = 583
+  const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  function aura(x: number, y: number, size: number, rgb: string, alpha: number, squash = 1) {
+    ctx!.save()
+    ctx!.translate(x, y)
+    ctx!.rotate(-0.25)
+    ctx!.scale(1, squash)
+    const g = ctx!.createRadialGradient(0, 0, 0, 0, 0, size)
+    g.addColorStop(0, 'rgba(' + rgb + ',' + alpha + ')')
+    g.addColorStop(1, 'rgba(' + rgb + ',0)')
+    ctx!.fillStyle = g
+    ctx!.fillRect(-size, -size, size * 2, size * 2)
+    ctx!.restore()
+  }
+  aura(cx, cy, throat * 6, lime, 0.22, 0.41)
+  aura(cx + 32, cy - 5, throat * 3, lime, 0.25, 0.43)
+  aura(cx + 5, cy, throat * 1.36, '1,5,3', 1, 0.36)
+  const gradient = ctx.createLinearGradient(0, cy + 210, w, cy - 120)
+  gradient.addColorStop(0, '#ae91ff')
+  gradient.addColorStop(0.26, '#6453ac')
+  gradient.addColorStop(0.43, '#8fbd60')
+  gradient.addColorStop(0.59, '#dcff61')
+  gradient.addColorStop(1, '#b2ec25')
+  ctx.strokeStyle = gradient
+  // Rings describe depth. Sparse luminous strands spiral inward between them.
+  for (let j = 0; j < 47; j++) {
+    const t = j / 46
+    ctx.beginPath()
+    for (let k = 0; k <= 240; k++) {
+      const [x, y] = project(t, (k * turn) / 240)
+      ctx.lineTo(x, y)
+    }
+    ctx.globalAlpha = (j % 6 === 0 ? 0.34 : 0.13) * (1.1 - 0.68 * t)
+    ctx.lineWidth = j === 0 ? 1.5 : 0.8
+    ctx.stroke()
+  }
+  const paths: string[] = []
+  for (let j = 0; j < 156; j++) {
+    const a = (j * turn) / 156
+    const bright = j % 13 === 0
+    let path = ''
+    ctx.beginPath()
+    for (let k = 0; k <= 76; k++) {
+      const t = k / 76
+      const [x, y] = project(t, a)
+      ctx.lineTo(x, y)
+      if (j % 4 === 0) path += (k ? ' L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)
+    }
+    ctx.globalAlpha = bright ? 0.54 : 0.065 + rnd() * 0.2
+    ctx.lineWidth = bright ? 1.15 : 0.74
+    ctx.stroke()
+    if (j % 4 === 0) paths.push(path)
+  }
+  ctx.globalAlpha = 1
+  for (let j = 0; j < 4400; j++) {
+    const [x, y] = project(rnd(), rnd() * turn)
+    if (x < 0 || x > w || y < 0 || y > h) continue
+    const c = x < cx * 0.69 ? violet : j % 3 === 0 ? ice : lime
+    const s = 0.5 + rnd() ** 4 * 1.5
+    if (j % 43 === 0) aura(x, y, 7, c, 0.46)
+    ctx.fillStyle = 'rgba(' + c + ',' + (0.17 + rnd() * 0.65) + ')'
+    ctx.fillRect(x, y, s, s)
+  }
+  const stars = document.createDocumentFragment()
+  for (const path of paths) {
+    const star = document.createElement('i')
+    star.style.offsetPath = 'path("' + path + '")'
+    star.style.animationDuration = 6 + rnd() * 8 + 's'
+    star.style.animationDelay = -rnd() * 14 + 's'
+    stars.appendChild(star)
+  }
+  lights.replaceChildren(stars)
+}
 
 export const LiquidityField = memo(function LiquidityField() {
+  const scene = useRef<HTMLDivElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const lights = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const target = scene.current!
+    const mesh = canvas.current!
+    const dots = lights.current!
+    const observer = new ResizeObserver(() => draw(mesh, dots))
+    observer.observe(mesh)
+    const move = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse' || !motionOK()) return
+      if (event.target instanceof Element) {
+        for (const selector of [
+          '.card,.demo-strategy,.strategy-card',
+          '.primary,.copy-plan,.wallet,.demo-withdraw',
+        ]) {
+          const el = event.target.closest<HTMLElement>(selector)
+          if (!el) continue
+          const rect = el.getBoundingClientRect()
+          el.style.setProperty('--light-x', event.clientX - rect.left + 'px')
+          el.style.setProperty('--light-y', event.clientY - rect.top + 'px')
+        }
+      }
+      const dx = event.clientX / innerWidth - 0.5
+      const dy = event.clientY / innerHeight - 0.5
+      target.style.transform =
+        'perspective(1250px) translate3d(' +
+        -dx * 32 +
+        'px,' +
+        -dy * 22 +
+        'px,0) rotateX(' +
+        dy * 2 +
+        'deg) rotateY(' +
+        -dx * 2 +
+        'deg)'
+    }
+    const home = () => {
+      target.style.transform = ''
+    }
+    window.addEventListener('pointermove', move, { passive: true })
+    document.documentElement.addEventListener('pointerleave', home)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('pointermove', move)
+      document.documentElement.removeEventListener('pointerleave', home)
+    }
+  }, [])
   return (
     <div className="liquidity-field" aria-hidden>
-      <div className="field-grid" />
-      {/* Animate whole layers so browsers can composite cached paths. */}
-      <svg
-        className="field-lines"
-        viewBox="0 0 1440 930"
-        fill="none"
-        preserveAspectRatio="none"
-      >
-        <defs>
-          <linearGradient
-            id="field-lime"
-            gradientUnits="userSpaceOnUse"
-            x1="0"
-            x2="1440"
-          >
-            <stop stopColor="#c6ff24" stopOpacity=".84" />
-            <stop offset=".18" stopColor="#5e971e" stopOpacity=".15" />
-            <stop offset=".39" stopColor="#73972c" stopOpacity=".1" />
-            <stop offset=".58" stopColor="#baff28" stopOpacity=".86" />
-            <stop offset=".73" stopColor="#71af29" stopOpacity=".5" />
-            <stop offset=".9" stopColor="#b5ff3e" stopOpacity=".6" />
-            <stop offset="1" stopColor="#cbff1d" stopOpacity=".95" />
-          </linearGradient>
-          <pattern
-            id="field-points"
-            width="88"
-            height="88"
-            patternUnits="userSpaceOnUse"
-          >
-            <path d="M40,44h8m-4,-4v8" stroke="#c9f593" opacity=".33" />
-          </pattern>
-        </defs>
-        <rect width="1440" height="930" fill="url(#field-points)" />
-        <g>
-          {contours.map((d, i) => (
-            <path
-              d={d}
-              key={i}
-              stroke="url(#field-lime)"
-              strokeWidth={i % 8 === 0 ? 1.15 : 0.8}
-              opacity={i % 8 === 0 ? 0.84 : 0.57}
-            />
-          ))}
-          {[2, 12, 24, 35].map((i, j) => (
-            <path
-              key={i}
-              className="field-ray"
-              d={contours[i]}
-              pathLength="1000"
-              stroke="#e1ff8b"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeDashoffset={32 - j * 115}
-            />
-          ))}
-        </g>
-      </svg>
-      <svg
-        className="field-echo"
-        viewBox="0 0 1440 930"
-        fill="none"
-        preserveAspectRatio="none"
-      >
-        <g opacity=".42">
-          {Array.from({ length: 21 }, (_, i) => (
-            <path
-              key={i}
-              d={`M -10 ${225 + i * 9} C 210 ${285 + i * 3} 160 730 430 ${720 + i * 7} S 1000 ${990 - i * 32} 1460 ${535 + i * 11}`}
-              stroke="#977cff"
-              strokeWidth=".95"
-              strokeDasharray={i % 5 === 0 ? "none" : "1.5 4"}
-            />
-          ))}
-        </g>
-        <g className="field-stars">
-          {Array.from({ length: 108 }, (_, i) => (
-            <rect
-              x={(i * 109) % 1440}
-              y={((i + 15) * i * 57 + 36) % 929}
-              key={i}
-              width={i % 5 === 0 ? 3 : 1.6}
-              height={i % 5 === 0 ? 3 : 1.6}
-              fill={i % 3 === 0 ? "#bca6ff" : "#d1ff74"}
-              opacity={0.18 + (i % 4) * 0.17}
-            />
-          ))}
-        </g>
-      </svg>
+      <div className="field-depth" ref={scene}>
+        <canvas ref={canvas} />
+        <div ref={lights} className="field-stream" />
+      </div>
     </div>
-  );
-});
+  )
+})

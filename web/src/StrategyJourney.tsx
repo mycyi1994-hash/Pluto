@@ -3,13 +3,13 @@ import {
   ArrowRight,
   ArrowUpRight,
   ArrowRightLeft,
-  ChevronDown,
+  Check,
+  CircleCheck,
   Code2,
-  Download,
   RotateCcw,
 } from 'lucide-react'
 import { Coin } from './Assets'
-import { compareStrategy, quoteSource, tokenAmount } from './accuracy'
+import { compareStrategy, tokenAmount } from './accuracy'
 import { networks } from './sdk'
 import { strategyReceipts, type Status } from './receipts'
 
@@ -37,19 +37,56 @@ function Branch({ exit = false }: { exit?: boolean }) {
 }
 
 const comparison = compareStrategy()
-const payout = comparison?.find(({ label }) => label === 'Exit payout')
-const exactCount = comparison?.filter(({ difference }) => difference === 0n).length
+type Amount = NonNullable<typeof comparison>[number]
 
-function QuoteComparison({ mismatch }: { mismatch: boolean }) {
+// Matching amounts are shown once. A discrepancy always exposes both values,
+// even for refunds or remainders that are normally zero.
+function Result({ item }: { item: Amount }) {
+  const { label, token, quote, executed, difference } = item
+  return (
+    <div className="fill-amount" data-same={difference === 0n}>
+      <dt>{label}</dt>
+      <dd>
+        <Coin i={token === 'GNS' ? 1 : 0} />
+        <strong>{executed === 0n ? '0' : tokenAmount(executed)}</strong>
+        <span>{token}</span>
+      </dd>
+      {difference !== 0n && (
+        <dd className="fill-variance">
+          <span>
+            Quoted {tokenAmount(quote)} {token}
+          </span>
+          <b>
+            Difference {executed > quote ? '+' : '−'}
+            {tokenAmount(difference)} {token}
+          </b>
+        </dd>
+      )}
+    </div>
+  )
+}
+
+export function QuoteComparison({
+  mismatch,
+  rows = comparison,
+}: {
+  mismatch: boolean
+  rows?: typeof comparison
+}) {
+  const exact = rows?.filter(({ difference }) => difference === 0n).length ?? 0
+  const valid = !mismatch && rows?.length === 6
   return (
     <section className="strategy-accuracy" aria-labelledby="strategy-accuracy-title">
       <div className="row wrap">
         <h3 id="strategy-accuracy-title">Quote vs. execution</h3>
-        <a href={quoteSource} download="mainnet-v11-previews.json">
-          Quote data (JSON) <Download size={15} aria-hidden />
-        </a>
+        {valid && (
+          <span className="accuracy-score" data-exact={exact === rows.length}>
+            {exact === rows.length && <CircleCheck size={18} aria-hidden />}
+            {exact} of {rows.length} amounts matched
+          </span>
+        )}
       </div>
-      {mismatch || !comparison || !payout ? (
+      {!valid ? (
         <p className="bad">
           {mismatch
             ? 'The mainnet check found a receipt mismatch. Comparison unavailable.'
@@ -57,60 +94,19 @@ function QuoteComparison({ mismatch }: { mismatch: boolean }) {
         </p>
       ) : (
         <>
-          <div className="accuracy-result">
-            <div className="accuracy-score" data-exact={exactCount === comparison.length}>
-              <strong>
-                {exactCount} of {comparison.length}
-              </strong>
-              <span>amounts matched exactly</span>
-            </div>
-            <div>
-              <span>Exit quote</span>
-              <strong>
-                {tokenAmount(payout.quote)} <small>{payout.token}</small>
-              </strong>
-            </div>
-            <span className="accuracy-sign" aria-hidden>
-              {payout.difference === 0n ? '=' : '≠'}
-            </span>
-            <div>
-              <span>Exit payout</span>
-              <strong>
-                {tokenAmount(payout.executed)} <small>{payout.token}</small>
-              </strong>
-            </div>
-          </div>
-          <details>
-            <summary>
-              Amount breakdown <ChevronDown size={16} aria-hidden />
-            </summary>
-            <p>We compared off-chain quotes from just before signing with the recorded receipts.</p>
-            <table aria-labelledby="strategy-accuracy-title">
-              <thead>
-                <tr>
-                  <th scope="col">Amount</th>
-                  <th scope="col">Quote</th>
-                  <th scope="col">Executed</th>
-                  <th scope="col">Absolute difference</th>
-                </tr>
-              </thead>
-              <tbody>
-                {comparison.map(({ label, token, quote, executed, difference }) => (
-                  <tr key={label + token}>
-                    <th scope="row">
-                      {label} <span>{token}</span>
-                    </th>
-                    <td>{tokenAmount(quote)}</td>
-                    <td>{tokenAmount(executed)}</td>
-                    <td data-different={difference !== 0n}>{tokenAmount(difference)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p>
-              Differences exclude network costs. They don’t measure profit or predict future fills.
-            </p>
-          </details>
+          <dl className="fill-values">
+            <Result item={rows[0]} />
+            <Result item={rows[1]} />
+            <Result item={rows[4]} />
+          </dl>
+          <dl className="fill-balances">
+            <Result item={rows[2]} />
+            <Result item={rows[3]} />
+            <Result item={rows[5]} />
+          </dl>
+          <p className="fill-source">
+            Recorded receipts compared with pre-sign quotes. Network costs excluded.
+          </p>
         </>
       )}
     </section>
@@ -195,7 +191,10 @@ export function StrategyJourney({ checks, copy }: { checks: Status[]; copy: () =
           <div key={tx.hash}>
             <div className="row wrap">
               <strong>{tx.action}</strong>
-              <span data-check={checks[i]}>{checks[i]}</span>
+              <span data-check={checks[i]}>
+                {checks[i] === 'Matched' && <Check size={17} strokeWidth={2.7} aria-hidden />}
+                {checks[i]}
+              </span>
             </div>
             <p>
               {i ? '3 NFT approvals + group exit' : 'Token approval + entry'} · 1 signed transaction
@@ -218,9 +217,7 @@ export function StrategyJourney({ checks, copy }: { checks: Status[]; copy: () =
       </div>
       <QuoteComparison mismatch={checks.includes('Mismatch')} />
       <div className="row wrap route-notes">
-        <span>
-          Team wallet · No tokens refunded on entry · All three NFTs had zero liquidity after exit.
-        </span>
+        <span>Team wallet · All three positions closed</span>
         <div className="row">
           <a href={realm + ':strategy?id=1'} target="_blank" rel="noreferrer">
             Strategy #1 <ArrowUpRight size={15} />

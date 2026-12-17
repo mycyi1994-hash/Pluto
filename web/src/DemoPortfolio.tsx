@@ -1,3 +1,4 @@
+import { AmountTick, RangeFlow } from './Motion'
 import { useState } from 'react'
 import {
   ArrowUpRight,
@@ -194,10 +195,14 @@ function WithdrawalPreview({
                 ))}
               </div>
             </div>
+            <div className="demo-merge" aria-hidden>
+              <RangeFlow count={sample.weights.length} exit />
+              <Coin i={token === 'wugnot' ? 0 : 1} />
+            </div>
             <div className="demo-estimate" aria-live="polite">
               Simulated payout
               <strong>
-                {amount(total, token)} {token}
+                <AmountTick value={amount(total, token)}/> {token}
               </strong>
             </div>
             <p>

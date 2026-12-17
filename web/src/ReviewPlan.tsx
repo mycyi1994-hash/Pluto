@@ -1,12 +1,5 @@
-import {
-  AlertCircle,
-  ArrowRight,
-  Check,
-  ChevronDown,
-  Clock3,
-  Layers3,
-  LoaderCircle,
-} from 'lucide-react'
+import { RangeFlow } from './Motion'
+import { AlertCircle, Check, ChevronDown, Clock3, Layers3, LoaderCircle } from 'lucide-react'
 import { Coin, num, short } from './Assets'
 import { Metric } from './Studio'
 import { labels, networks, tokens, type Network } from './sdk'
@@ -52,7 +45,7 @@ function DepositFlow({ quote: q }: { quote: NonNullable<Review['quote']> }) {
         </span>
         <strong className={amount.length > 7 ? 'long-amount' : ''}>{amount}</strong>
       </div>
-      <ArrowRight aria-hidden />
+      <RangeFlow count={weights.filter(Boolean).length} />
       <div>
         <span className="review-bars" aria-hidden>
           {weights.map((weight, i) => (
@@ -108,7 +101,7 @@ function ExitFlow({
             <span>{strategyId ? 'strategy' : count === 1 ? 'position' : 'positions'}</span>
           </strong>
         </div>
-        <ArrowRight aria-hidden />
+        <RangeFlow count={count} exit />
         <div>
           <span>
             <Coin i={token} />
