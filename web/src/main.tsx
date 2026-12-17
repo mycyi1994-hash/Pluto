@@ -20,7 +20,7 @@ import './style.css'
 import './portfolio.css'
 import './motion.css'
 import './studio.css'
-import { MotionNav, motionOK } from './Motion'
+import { MotionNav } from './Motion'
 import {
   Call,
   deployer,
@@ -245,7 +245,6 @@ function ReviewDialog({
   )
 }
 function App() {
-  const main = useRef<HTMLElement>(null)
   const [still, setStill] = useState(false)
   const [initial, setInitial] = useState(() => decodeStrategy(location.hash))
   const [network, change] = useState<Network>(
@@ -334,11 +333,6 @@ function App() {
   }
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
-    if (motionOK())
-      main.current?.animate([{ opacity: 0.62 }, { opacity: 1 }], {
-        duration: 190,
-        easing: 'ease-out',
-      })
   }, [page])
   useEffect(() => {
     if (!confirmed || !receipt) return
@@ -517,7 +511,7 @@ function App() {
           )}
         </div>
       </header>
-      <main className="shell" ref={main}>
+      <main className="shell">
         {receipt && page !== 'Proof' && (
           <section className="card compact">
             <div className="row">
@@ -818,11 +812,6 @@ function App() {
             setReview(undefined)
             refresh()
             window.scrollTo(0, 0)
-            if (motionOK())
-              main.current?.animate([{ opacity: 0.62 }, { opacity: 1 }], {
-                duration: 190,
-                easing: 'ease-out',
-              })
           }}
         />
       )}

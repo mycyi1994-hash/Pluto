@@ -242,6 +242,8 @@ footer {
   position: relative;
 }
 main {
+  /* Keep one stable stacking context across route and chart transitions. */
+  isolation: isolate;
   min-height: calc(100vh - 190px);
 }
 .heading {
