@@ -1,3 +1,6 @@
+import { Coin, Pair, num } from './Assets'
+import { tokenShare } from './allocation'
+import { Breakdown } from './Breakdown'
 import { MobileTicket } from './MobileTicket'
 import { Costs } from './Costs'
 import { demoBuild } from './build'
@@ -9,6 +12,7 @@ import { cachedDepth } from './depthData'
 import { Compare } from './Compare'
 import { useState, useRef, useEffect, useMemo, ReactNode } from 'react'
 import {
+  ShieldCheck,
   ArrowDown,
   ChevronsLeftRight,
   Check,
@@ -24,7 +28,7 @@ import {
   PencilLine,
   ArrowRight,
 } from 'lucide-react'
-import { Market, draw, shapes, preset, fmt, allocate, price, ratio, units } from './math'
+import { Market, draw, shapes, preset, fmt, allocate, price, units } from './math'
 import {
   labels,
   poolPrice,
@@ -65,48 +69,6 @@ export function useRead<T>(
     }
   }, [key, enabled])
   return state.key === key && enabled ? state : { data: undefined, error: undefined }
-}
-export const short = (s: string) => s.slice(0, 6) + '…' + s.slice(-4)
-export const num = (x: number, d = 4) => x.toLocaleString('en-US', { maximumFractionDigits: d })
-export function Coin({ i }: { i: number }) {
-  return (
-    <span className={'coin c' + i}>
-      {i ? (
-        <svg viewBox="0 0 32 32">
-          <path
-            d="M5 19C10 5 15 28 22 12M11 20C16 14 20 26 27 12"
-            stroke="white"
-            strokeWidth="3"
-            fill="none"
-            strokeLinecap="round"
-          />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 32 32">
-          <path
-            d="M7 12Q-1 8 6 6L11 9Q16 6 21 9L26 6Q33 8 25 12L20 23Q16 30 12 23Z"
-            fill="none"
-            stroke="#111"
-            strokeWidth="2.2"
-          />
-          <circle cx="12" cy="14" r="2" />
-          <circle cx="20" cy="14" r="2" />
-          <path d="M14 20H18L16 23Z" />
-        </svg>
-      )}
-    </span>
-  )
-}
-export function Pair() {
-  return (
-    <div className="pair">
-      <span className="coins">
-        <Coin i={0} />
-        <Coin i={1} />
-      </span>
-      wugnot / GNS <em>0.30%</em>
-    </div>
-  )
 }
 export function Metric({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -448,7 +410,7 @@ export function Slippage({ slip, setSlip }: { slip: number; setSlip: (n: number)
   return (
     <div className="row slip">
       <span>Slippage limit</span>
-      <div className="seg">
+      <div className="seg" role="group" aria-label="Slippage limit">
         {[30, 50, 100, 200].map((n) => (
           <button key={n} aria-pressed={slip === n} onClick={() => setSlip(n)}>
             {n / 100}%
@@ -508,7 +470,7 @@ function Analysis({
             </button>
           ))}
         </nav>
-        <small className="wide">
+        <small className="quote-state">
           {tab === 3
             ? 'Equal starting budgets'
             : tab === 2
@@ -518,52 +480,16 @@ function Analysis({
                 : 'Preview only'}
         </small>
       </div>
-      {!tab && (
-        <>
-          {amount ? (
-            <div className="table">
-              <table>
-                <thead>
-                  <tr>
-                    {[
-                      'Block',
-                      'Price · GNS',
-                      'Weight',
-                      'Budget · ' + labels[input],
-                      'wugnot',
-                      'GNS',
-                    ].map((s) => (
-                      <th key={s}>{s}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.index}>
-                      <td>
-                        <i style={{ opacity: 0.3 + 0.7 * ratio(r.amount, amount) }} />#{r.index + 1}
-                      </td>
-                      <td>
-                        {num(price(r.lo))} – {num(price(r.hi))}
-                      </td>
-                      <td>{num(ratio(r.amount, amount) * 100, 2)}%</td>
-                      <td data-label={'Budget · ' + labels[input]}>{fmt(r.amount)}</td>
-                      <td>{fmt(r.x)}</td>
-                      <td>{fmt(r.y)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p>Enter a valid amount to see your budget.</p>
-          )}
-          <p className="note">
-            Weights are shares of your deposit. Mint amounts may be lower after price movement and
-            rounding. Unused tokens stay in your wallet.
-          </p>
-        </>
-      )}
+      {!tab &&
+        (amount ? (
+          <Breakdown
+            key={[network, input, range, weights.length].join('/')}
+            {...{ m, rows, input, amount }}
+            single={weights.length === 1}
+          />
+        ) : (
+          <p>Enter a positive deposit to see its distribution.</p>
+        ))}
       {tab === 1 &&
         (!amount ? (
           <p>Enter a valid budget to simulate.</p>
@@ -633,8 +559,13 @@ export function Studio(
   }, [network, epoch])
   const expired = !!q && now - q.at >= ttl,
     other = labels[1 - input]
-  const reserve = q ? Number(q.rows.reduce((n, r) => n + r.x, 0n)) * poolPrice(m) : 0
-  const share = q ? (100 * reserve) / (reserve + Number(q.rows.reduce((n, r) => n + r.y, 0n))) : 0
+  const share = q
+    ? tokenShare(
+        q.rows.reduce((n, r) => n + r.x, 0n),
+        q.rows.reduce((n, r) => n + r.y, 0n),
+        poolPrice(m),
+      )
+    : 0
   const preview = () => {
     if (!wallet && props.walletError) return refresh()
     if (!wallet) return connect()
@@ -843,6 +774,12 @@ export function Studio(
                   'Fetching quote…'
                 )}
               </button>
+              {(demoBuild || props.watch) && (
+                <div className="safe-action">
+                  <ShieldCheck size={15} />
+                  Read only · No signing or transfers
+                </div>
+              )}
               {!wallet && !props.watch && !demoBuild && (
                 <button
                   className="link demo"

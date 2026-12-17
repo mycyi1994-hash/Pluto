@@ -1,3 +1,6 @@
+import { PositionCard } from './PositionCard'
+import { Dialog } from './Dialog'
+import { WalletDialog, AccountTrigger } from './AccountMenu'
 import { demoBuild } from './build'
 import { decodeStrategy } from './strategyData'
 import { clearDepth } from './depthData'
@@ -14,7 +17,6 @@ import {
   ChevronDown,
   ShieldCheck,
   RefreshCw,
-  Wallet,
   X,
   Plus,
 } from 'lucide-react'
@@ -22,13 +24,10 @@ import '@fontsource-variable/manrope'
 import './style.css'
 import './portfolio.css'
 import {
-  Account,
-  Action,
   Call,
   deployer,
   Gno,
   Holding,
-  identity,
   labels,
   manageCalls,
   Network,
@@ -36,11 +35,11 @@ import {
   Quote,
   sign,
   ttl,
-  validAddress,
   validID,
 } from './sdk'
-import { Amount, Metric, num, Pair, Range, Shared, short, Slippage, Studio, useRead } from './Studio'
-import { fmt, price, units } from './math'
+import { num, short } from './Assets'
+import { Metric, Slippage, Studio, useRead } from './Studio'
+import { fmt } from './math'
 export type Review = {
   title: string
   at: number
@@ -50,12 +49,6 @@ export type Review = {
   quote?: Quote
   previous?: Holding
   readOnly?: boolean
-}
-const actions: Record<Action, string> = {
-  Rebalance: 'Rebalance',
-  Compound: 'Compound',
-  AddTo: 'Add funds',
-  ZapOut: 'Zap out',
 }
 function Waves() {
   const paths = useMemo(
@@ -86,126 +79,6 @@ function Waves() {
         {paths}
       </g>
     </svg>
-  )
-}
-function Dialog({
-  title,
-  onClose,
-  children,
-  locked = false,
-}: {
-  title: string
-  onClose: () => void
-  children: React.ReactNode
-  locked?: boolean
-}) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    ref.current?.showModal()
-    return () => ref.current?.close()
-  }, [])
-  return (
-    <dialog
-      ref={ref}
-      aria-labelledby="dialog-title"
-      onCancel={(e) => {
-        e.preventDefault()
-        if (!locked) onClose()
-      }}
-    >
-      <div className="row">
-        <h2 id="dialog-title">{title}</h2>
-        <button disabled={locked} className="icon" aria-label="Close" onClick={onClose}>
-          <X size={19} />
-        </button>
-      </div>
-      {children}
-    </dialog>
-  )
-}
-function WalletDialog({
-  network,
-  connected,
-  close,
-  choose,
-}: {
-  network: Network
-  connected: string
-  close: () => void
-  choose: (a: string, isWallet: boolean) => void
-}) {
-  const [err, set] = useState(''),
-    [address, enter] = useState(''),
-    [busy, wait] = useState(false)
-  const connect = async () => {
-    if (demoBuild) return
-    wait(true)
-    set('')
-    try {
-      const a = window.adena
-      if (!a)
-        throw Error('Adena was not detected. Install the extension or view a public address below.')
-      const r = await a.AddEstablish('Funnel')
-      if (
-        r.status !== 'success' &&
-        r.type !== 'ALREADY_CONNECTED' &&
-        !r.message?.toLowerCase().includes('already')
-      )
-        throw Error(r.message || 'Connection declined.')
-      choose(await identity(a, network), true)
-    } catch (e) {
-      set((e as Error).message)
-    } finally {
-      wait(false)
-    }
-  }
-  return (
-    <Dialog title="Wallet" onClose={close} locked={busy}>
-      {connected && (
-        <>
-          <p className="mono">{connected}</p>
-          <button className="outline" onClick={() => choose('', false)}>
-            Disconnect locally
-          </button>
-        </>
-      )}
-      {!demoBuild && (
-        <>
-          <p>Use Adena on {network}. Your wallet will ask you to approve each transaction.</p>
-          <button className="primary" disabled={busy} onClick={connect}>
-            <Wallet size={18} />
-            {busy ? 'Waiting for Adena…' : 'Connect Adena'}
-          </button>
-          {err && (
-            <p role="alert" className="warning">
-              {err}
-            </p>
-          )}
-        </>
-      )}
-      <p>
-        {demoBuild
-          ? 'View positions for a public address. This demo cannot sign or send transactions.'
-          : 'Or inspect positions without signing.'}
-      </p>
-      <input
-        className="text"
-        aria-label="Public address"
-        placeholder="g1…"
-        value={address}
-        onChange={(e) => enter(e.target.value.trim())}
-      />
-      <button
-        className="outline"
-        disabled={!validAddress(address)}
-        onClick={() => choose(address, false)}
-      >
-        View address
-      </button>
-      <button className="link example" onClick={() => choose(deployer, false)}>
-        Explore the deployment wallet <ArrowRight size={14} />
-      </button>
-    </Dialog>
   )
 }
 function ReviewDialog({
@@ -389,292 +262,6 @@ function ReviewDialog({
         </>
       )}
     </Dialog>
-  )
-}
-function PositionCard({
-  id,
-  props,
-  start,
-  report,
-  remove,
-}: {
-  id: string
-  props: Shared
-  start: boolean
-  report: (p: Holding) => void
-  remove: () => void
-}) {
-  const { network, epoch, wallet, connect, review, slip, setSlip } = props
-  const [expanded, expand] = useState(start)
-  const [action, setAction] = useState<Action>(start ? 'ZapOut' : 'Rebalance'),
-    [range, setRange] = useState(500),
-    [input, setInput] = useState(0),
-    [value, setValue] = useState('1'),
-    [err, setErr] = useState('')
-  const key = [id, network, epoch].join('/')
-  const { data: p, error } = useRead((sig) => new Gno(network, sig).position(id), key)
-  useEffect(() => {
-    if (p) report(p)
-  }, [p, report])
-  const param = action === 'ZapOut' ? input : range
-  const t = useRead(
-    (sig) => new Gno(network, sig).transition(id, action as 'ZapOut' | 'Rebalance', param),
-    [key, action, param].join('/'),
-    200,
-    expanded && !!p && (action === 'ZapOut' || action === 'Rebalance'),
-  )
-  const actionScope = [key, action, range, input, value, slip, expanded].join('/')
-  const activeScope = useRef(actionScope)
-  activeScope.current = actionScope
-  useEffect(() => {
-    activeScope.current = actionScope
-    return () => {
-      activeScope.current = ''
-    }
-  }, [actionScope])
-  if (!p)
-    return (
-      <div className="row card compact">
-        #{id} · {error || 'Checking position…'}
-        <button onClick={remove} className="icon" aria-label={'Hide position #' + id}>
-          <X size={16} />
-        </button>
-      </div>
-    )
-  const active = p.lo <= p.tick && p.tick < p.hi,
-    fees = (Number(p.f0) + Number(p.f1) / p.price) / 1e6
-  const gas = { ZapOut: 0.26, Compound: 0.25, AddTo: 0.3, Rebalance: 0.35 }[action]
-  const ready = async () => {
-    if (!wallet) return connect()
-    setErr('')
-    try {
-      const at = Date.now(),
-        api = new Gno(network),
-        s = { input, amount: units(value), slip, range, weights: [100] }
-      const [fresh, w, tx] = await Promise.all([
-        api.position(id),
-        api.wallet(wallet.owner),
-        action === 'ZapOut' || action === 'Rebalance' ? api.transition(id, action, param) : undefined,
-      ])
-      if (activeScope.current !== actionScope) return
-      if (fresh.tick !== p.tick || (tx && tx.tick !== fresh.tick))
-        throw Error('Price moved. Refresh positions and review again.')
-      const summary = tx
-        ? (action === 'ZapOut'
-            ? 'Est. principal payout ' + fmt(tx.total) + ' ' + labels[input]
-            : 'New ticks ' + tx.lo + ' → ' + tx.hi) +
-          ' · Swap ' +
-          fmt(tx.sold) +
-          ' ' +
-          labels[tx.input] +
-          ' for ≈ ' +
-          fmt(tx.received) +
-          ' ' +
-          labels[1 - tx.input]
-        : action === 'AddTo'
-          ? value + ' ' + labels[input]
-          : 'Fees ' + fmt(fresh.f0) + ' wugnot + ' + fmt(fresh.f1) + ' GNS'
-      review({
-        title: actions[action] + ' #' + id,
-        previous: fresh,
-        at,
-        gas,
-        detail: summary + ' · ' + slip / 100 + '% slippage',
-        calls: manageCalls(fresh, w, action, s, at),
-      })
-    } catch (e) {
-      setErr((e as Error).message)
-    }
-  }
-  const renderBand = (lo: number, hi: number) => {
-    const from = Math.min(p.lo, p.tick - 100, lo),
-      to = Math.max(p.hi, p.tick + 100, hi)
-    return (
-      <div className="health">
-        <div className="row">
-          <small>{num(price(lo))}</small>
-          <small>Spot {num(p.price)}</small>
-          <small>{num(price(hi))}</small>
-        </div>
-        <div>
-          <span
-            style={{
-              left: (100 * (lo - from)) / (to - from) + '%',
-              width: (100 * (hi - lo)) / (to - from) + '%',
-            }}
-          />
-          <i style={{ left: (100 * (p.tick - from)) / (to - from) + '%' }} />
-        </div>
-      </div>
-    )
-  }
-  const principal = (Number(p.x) * p.price + Number(p.y)) / 1e6
-  const tokenShare = principal ? (100 * Number(p.x) * p.price) / 1e6 / principal : 0
-  return (
-    <section className="card position">
-      <div className="position-title">
-        <Pair />
-        <h3>Position #{id}</h3>
-        <span className={active ? 'range-status' : 'range-status outside'}>
-          {active ? 'In range' : 'Out of range'}
-        </span>
-        <div className="position-controls">
-          <button
-            className="outline"
-            aria-expanded={expanded}
-            aria-controls={'manage-' + id}
-            onClick={() => expand(!expanded)}
-          >
-            Manage <ChevronDown size={16} />
-          </button>
-          <button className="icon" aria-label={'Hide position #' + id} onClick={remove}>
-            <X size={16} />
-          </button>
-        </div>
-      </div>
-      <div className="position-overview">
-        <div className="position-funds">
-          <div>
-            <span>Principal</span>
-            <strong>
-              ≈ {num(principal, 5)} <small>GNS</small>
-            </strong>
-            <small>
-              {fmt(p.x)} wugnot + {fmt(p.y)} GNS
-            </small>
-          </div>
-          <div>
-            <span>Unclaimed fees</span>
-            <strong>
-              ≈ {num(fees * p.price, 6)} <small>GNS</small>
-            </strong>
-            <small>
-              {fmt(p.f0)} wugnot + {fmt(p.f1)} GNS
-            </small>
-          </div>
-        </div>
-        <div className="position-range">
-          <div className="row wrap">
-            <span>Price range</span>
-            <small>GNS per wugnot</small>
-          </div>
-          {renderBand(p.lo, p.hi)}
-          <div className="row">
-            <small>{num((price(p.lo) / p.price - 1) * 100, 2)}%</small>
-            <small>vs spot</small>
-            <small>{num((price(p.hi) / p.price - 1) * 100, 2)}%</small>
-          </div>
-        </div>
-      </div>
-      <div className="row wrap position-foot">
-        <small>Owner {short(p.owner)}</small>
-        <div className="asset-share">
-          <small>{num(tokenShare, 1)}% wugnot</small>
-          <span aria-hidden>
-            <i style={{ width: tokenShare + '%' }} />
-          </span>
-          <small>{num(100 - tokenShare, 1)}% GNS</small>
-        </div>
-      </div>
-      <div className="manage-panel" id={'manage-' + id} hidden={!expanded}>
-        {expanded && (
-          <>
-            <div className="seg actions">
-              {(Object.keys(actions) as Action[]).map((a) => (
-                <button
-                  key={a}
-                  aria-pressed={action === a}
-                  onClick={() => {
-                    setErr('')
-                    setAction(a)
-                  }}
-                >
-                  {actions[a]}
-                </button>
-              ))}
-            </div>
-            <div className="manage-grid">
-              <div>
-                {action === 'Rebalance' && (
-                  <>
-                    <div className="row wrap">
-                      <b>New range</b>
-                      <Range value={range} onChange={setRange} />
-                    </div>
-                    {t.data && renderBand(t.data.lo, t.data.hi)}
-                    <p>Move to a new NFT and reinvest fees. The old NFT will be empty.</p>
-                  </>
-                )}
-                {action === 'ZapOut' && (
-                  <div className="row">
-                    <b>Receive</b>
-                    <div className="seg">
-                      {labels.map((l, i) => (
-                        <button key={l} aria-pressed={input === i} onClick={() => setInput(i)}>
-                          {l}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {action === 'AddTo' && (
-                  <Amount
-                    inputId={'amount-' + id}
-                    {...{ wallet, input, setInput, amount: value, setAmount: setValue }}
-                  />
-                )}
-                {action === 'Compound' && (
-                  <>
-                    <Metric name="Fee value">≈ {num(fees, 6)} GNOT</Metric>
-                    <p className={fees < gas ? 'warning' : 'good'}>
-                      {fees < gas
-                        ? 'Estimated gas exceeds accrued fees. Waiting may cost less.'
-                        : 'Accrued fees exceed estimated gas.'}
-                    </p>
-                  </>
-                )}
-                {t.data && (
-                  <>
-                    <Metric name="Simulated swap">
-                      {fmt(t.data.sold)} {labels[t.data.input]} → {fmt(t.data.received)}{' '}
-                      {labels[1 - t.data.input]}
-                    </Metric>
-                    {action === 'ZapOut' && (
-                      <Metric name="Estimated principal payout">
-                        {fmt(t.data.total)} {labels[input]}
-                      </Metric>
-                    )}
-                    <small>Excludes fee collection and withdrawal costs.</small>
-                  </>
-                )}
-                {t.error && <p className="warning">{t.error}</p>}
-              </div>
-              <div>
-                <Slippage {...{ slip, setSlip }} />
-                <Metric name="Est. network fee">≈ {gas} GNOT</Metric>
-                <p>{p.approved ? 'NFT approved' : 'NFT approval required'}</p>
-                {err && <p className="warning">{err}</p>}
-                <button
-                  className="primary"
-                  disabled={(!!wallet && wallet.owner !== p.owner) || (action === 'Compound' && !fees)}
-                  onClick={ready}
-                >
-                  {!wallet
-                    ? demoBuild
-                      ? 'View address'
-                      : 'Connect wallet'
-                    : wallet.owner !== p.owner
-                      ? 'Owner only'
-                      : props.watch
-                        ? 'Simulate ' + actions[action].toLowerCase()
-                        : 'Review ' + actions[action].toLowerCase()}{' '}
-                </button>
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-    </section>
   )
 }
 function App() {
@@ -896,41 +483,12 @@ function App() {
                   <option>Onyx</option>
                 </select>
               </div>
-              <button className="wallet" onClick={props.connect}>
-                <Wallet size={16} />
-                {demoBuild ? 'View address' : connected ? short(owner) : 'Connect wallet'}
-              </button>
+              <AccountTrigger {...{ owner, connected }} onClick={props.connect} />
             </div>
           )}
         </div>
       </header>
       <main className="shell">
-        {owner && (page === 'Earn' || page === 'Positions') && (
-          <div className="row balance">
-            <button className="link" onClick={props.connect}>
-              {demoBuild ? 'Read only' : connected ? 'Connected' : 'Viewing'} · {short(owner)}
-            </button>
-            {demoBuild && <span className="view-mode">No signature or transfer</span>}
-            <small className={demoBuild && account && page === 'Earn' ? 'funded' : undefined}>
-              {error ||
-                (!account
-                  ? 'Reading balances…'
-                  : fmt(account.native) +
-                    '\u00a0GNOT  ·  ' +
-                    fmt(account.balance[0]) +
-                    '\u00a0wugnot  ·  ' +
-                    fmt(account.balance[1]) +
-                    '\u00a0GNS')}
-            </small>
-            <button
-              className="icon"
-              aria-label={page === 'Positions' ? 'Refresh balances and positions' : 'Refresh balances'}
-              onClick={refresh}
-            >
-              <RefreshCw size={14} />
-            </button>
-          </div>
-        )}
         {receipt && page !== 'Proof' && (
           <section className="card compact">
             <div className="row">
@@ -1012,16 +570,6 @@ function App() {
                 }}
               >
                 <label htmlFor="lookup-id">Track a position</label>
-                {!owner && (
-                  <button
-                    type="button"
-                    className="icon"
-                    aria-label="Refresh positions"
-                    onClick={refresh}
-                  >
-                    <RefreshCw size={16} />
-                  </button>
-                )}
                 <div className="row">
                   <input
                     id="lookup-id"
@@ -1035,9 +583,25 @@ function App() {
                   <button className="outline" disabled={!validID(manual)}>
                     Track <Plus size={16} />
                   </button>
+                  <button
+                    type="button"
+                    className="icon"
+                    aria-label="Refresh positions"
+                    onClick={refresh}
+                  >
+                    <RefreshCw size={16} />
+                  </button>
                 </div>
               </form>
             </div>
+            {error && (
+              <div role="alert" className="warning row wrap">
+                Could not load address balances.{' '}
+                <button className="outline" onClick={refresh}>
+                  Retry
+                </button>
+              </div>
+            )}
             {!ids.length && (
               <section className="card empty-positions">
                 <h2>{props.loadingWallet ? 'Looking for positions…' : 'Track a GnoSwap NFT'}</h2>
@@ -1171,7 +735,11 @@ function App() {
         <WalletDialog
           network={network}
           close={() => modal(false)}
-          connected={owner}
+          {...{ owner, connected, account, error, refresh }}
+          positions={() => {
+            modal(false)
+            go('Positions')
+          }}
           choose={(a, isWallet) => {
             modal(false)
             receiptOf(undefined)

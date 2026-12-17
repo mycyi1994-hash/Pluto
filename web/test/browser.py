@@ -11,12 +11,58 @@ import shutil
 from playwright.sync_api import expect, sync_playwright
 
 
+def check_readability(p, stage):
+    # Check the rendered text against the solid surfaces used by these controls.
+    # #191b18 is deliberately brighter than the two stops on the card gradient.
+    failures = p.evaluate("""() => {
+        const luminance = rgb => rgb.map(x=>x/255)
+          .map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+          .reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0)
+        const channels = s => s.match(/[.0-9]+/g).map(Number)
+        const checks = document.querySelectorAll(
+          '.action-picker button, .value-pair span, .summary-line span, .action-review button, .fee-signal b, '+
+          '.safe-action, .action-result p, .range-cap b, .range-endpoints b, .bar-options b, .row-index, '+
+          '.band-price, .block-inspector p, .token-allocation dd, .address-string, .account-actions button, '+
+          '.address-form label, .account-safety, .balance-list dd, .top .wallet small'
+        )
+        const errors=[]
+        for (const el of checks) {
+            if (!el.offsetWidth || el.disabled) continue
+            const fg = luminance(channels(getComputedStyle(el).color))
+            let bg = [25,27,24]
+            for (let n=el;n && n!==document.body;n=n.parentElement) {
+                const color=channels(getComputedStyle(n).backgroundColor)
+                if (color.length===3) { bg=color; break }
+                if (color[3]>0) {bg=bg.map((x,i)=>x*(1-color[3])+color[i]*color[3]); break}
+            }
+            const l=luminance(bg)
+            const ratio=(Math.max(fg,l)+.05)/(Math.min(fg,l)+.05)
+            if (ratio<4.5 || el.scrollWidth>el.clientWidth+1)
+              errors.push([el.textContent,ratio.toFixed(2),el.scrollWidth,el.clientWidth])
+        }
+        return errors
+    }""")
+    assert not failures, (stage, p.viewport_size['width'], failures)
+
+
 def check_view(p, stage, demo):
     p.evaluate('document.fonts.ready.then(() => true)')
     width = p.viewport_size['width']
-    if os.getenv('FUNNEL_CAPTURES') and stage in ('proof', 'compare', 'simulator', 'pool graph', 'portfolio', 'manage'):
-        target = '.analysis' if stage in ('simulator', 'compare') else 'main'
-        p.locator(target).screenshot(path=str(Path(os.environ['FUNNEL_CAPTURES']) / f'{stage}-{width}.png'))
+    if stage in ('header', 'account', 'allocation', 'single', 'switch', 'manage', 'Compound', 'Add funds', 'Zap out'):
+        check_readability(p, stage)
+    if os.getenv('FUNNEL_CAPTURES'):
+        graphs = ('simulator', 'compare', 'allocation', 'single', 'table', 'three')
+        pos = ('portfolio','manage','Compound','Add funds','Zap out')
+        target = ('.analysis' if stage in graphs else '.position' if stage in pos else
+                  'dialog[open]' if stage in ('wallet','account','switch') else
+                  'header' if stage == 'header' else 'main' if stage in ('proof', 'pool graph') else None)
+        if target:
+            p.locator(target).screenshot(path=str(Path(os.environ['FUNNEL_CAPTURES']) / f'{stage}-{width}.png'))
+    if stage == 'header':
+        boxes = p.locator('header .top > *').evaluate_all('els => els.map(el=>el.getBoundingClientRect())')
+        for i, a in enumerate(boxes):
+            for b in boxes[i+1:]:
+                assert (a['right'] <= b['left'] or b['right'] <= a['left'] or a['bottom'] <= b['top'] or b['bottom'] <= a['top']), (stage, width, a, b)
     actual = p.evaluate('document.documentElement.scrollWidth')
     assert actual == width, f'{stage}: page width {actual}px at {width}px'
     for dialog in p.locator('dialog[open]').all():
@@ -29,8 +75,8 @@ def check_view(p, stage, demo):
 
 def watch_only(p, demo):
     expect(p.get_by_label('Network', exact=True)).to_have_value('Onyx')
-    mode = 'Read only' if demo else 'Viewing'
-    expect(p.locator('.balance .link')).to_contain_text(mode + ' · g1rpcq…8wx8')
+    expect(p.locator('.wallet')).to_contain_text('Read only')
+    expect(p.locator('.wallet')).to_contain_text('g1rpcq…8wx8')
 
 
 def weights(p):
@@ -91,7 +137,7 @@ def shared_links(p, url, link, drawn, demo):
                 watch_only(p, demo)
             else:
                 expect(p.get_by_label('Network', exact=True)).to_have_value('Mainnet')
-                expect(p.locator('.balance')).to_have_count(0)
+                expect(p.locator('.wallet')).to_have_text('Connect wallet')
         check_view(p, 'shared link' if valid else 'malformed link', demo)
 
 
@@ -118,8 +164,34 @@ def exercise(p, url, demo):
     p.locator('main > .warning').first.wait_for()
     if demo:
         watch_only(p, demo)
-        expect(p.locator('.wallet')).to_have_text('View address')
+        expect(p.locator('.wallet')).to_have_attribute('aria-haspopup', 'dialog')
     check_view(p, 'studio', demo)
+    check_view(p, 'header', demo)
+    check_view(p, 'allocation', demo)
+    expect(p.locator('.bar-options button')).to_have_count(9)
+    expect(p.locator('.block-inspector')).to_contain_text('At spot')
+    p.locator('.bar-options button').first.press('Enter')
+    expect(p.locator('.bar-options button').first).to_be_focused()
+    expect(p.locator('.bar-options button[aria-pressed="true"]')).to_have_count(1)
+    expect(p.locator('.bar-options button[data-spot="true"]')).to_have_count(1)
+    expect(p.locator('.block-inspector')).to_contain_text('Block #1')
+    p.get_by_text('All amounts', exact=True).click()
+    expect(p.locator('.amount-grid tbody tr')).to_have_count(9)
+    check_view(p, 'table', demo)
+    p.get_by_role('button', name='Allocation',exact=True).click()
+    p.get_by_role('button', name='Single range', exact=True).click()
+    expect(p.locator('.single-allocation .token-allocation')).to_be_visible()
+    check_view(p, 'single', demo)
+    p.get_by_text('Full', exact=True).click()
+    expect(p.locator('.single-allocation .range-cap')).to_contain_text('Full range')
+    expect(p.locator('.single-allocation .relative-price')).to_have_count(0)
+    p.locator('.ranges').get_by_text('±10%', exact=True).click()
+    p.get_by_text('Blocks', exact=True).click()
+    p.get_by_label('Block count').select_option('3')
+    expect(p.locator('.bar-options button')).to_have_count(3)
+    check_view(p, 'three', demo)
+    p.get_by_label('Block count').select_option('9')
+    p.evaluate('window.scrollTo(0,0)')
     if p.viewport_size['width'] <= 390:
         jump = p.locator('.ticket-jump')
         expect(jump).to_be_visible()
@@ -138,7 +210,7 @@ def exercise(p, url, demo):
     p.locator('.column').first.press('ArrowDown')
     assert weights(p)[0] == weights(p)[-1] == '91'
     p.get_by_label('Block count').select_option('5')
-    expect(p.locator('tbody tr')).to_have_count(5)
+    expect(p.locator('.bar-options button')).to_have_count(5)
     r = p.locator('.plot').bounding_box()
     p.mouse.move(r['x'] + 5, r['y'] + 35)
     p.mouse.down()
@@ -189,7 +261,19 @@ def exercise(p, url, demo):
     p.get_by_text('Zap In', exact=True).click()
     expect(p.locator('#amount')).to_have_value('3.25')
     p.locator('.wallet').click()
+    if demo:
+        expect(p.locator('dialog')).to_contain_text('Demo account')
+        expect(p.get_by_label('Public address')).to_have_count(0)
+        p.get_by_label('Copy address').click()
+        expect(p.get_by_text('Address copied',exact=True)).to_be_visible()
+        assert p.evaluate('window.copiedLink')=='g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8'
+        p.get_by_role('button',name='Switch address').click()
     p.get_by_label('Public address').wait_for()
+    p.get_by_label('Public address').fill('not-an-address')
+    expect(p.get_by_label('Public address')).to_have_attribute('aria-invalid', 'true')
+    expect(p.get_by_role('button',name='View positions',exact=True)).to_be_disabled()
+    check_view(p, 'switch', demo)
+    p.get_by_label('Public address').fill('')
     if demo:
         expect(p.get_by_text('Connect Adena', exact=True)).to_have_count(0)
     else:
@@ -197,6 +281,16 @@ def exercise(p, url, demo):
         p.get_by_text('Adena was not detected', exact=False).wait_for()
     check_view(p, 'wallet', demo)
     p.keyboard.press('Escape')
+    expect(p.locator('.wallet')).to_be_focused()
+    if demo:
+        p.locator('.wallet').press('Enter')
+        expect(p.get_by_text('Balance unavailable. Try refreshing.', exact=True)).to_be_visible()
+        p.get_by_role('button', name='Stop viewing').press('Enter')
+        expect(p.locator('.wallet')).to_have_text('View address')
+        p.locator('.wallet').press('Enter')
+        p.get_by_role('button',name='View demo account').press('Enter')
+        expect(p.get_by_role('heading', name='Positions.', exact=True)).to_be_visible()
+        watch_only(p, demo)
     shared_links(p, url, link, drawn, demo)
 
 
@@ -220,7 +314,18 @@ def portfolio(p, demo):
             }
             const query = decodeURIComponent(new URL(url).searchParams.get('data').slice(2).replace(/../g,'%$&'))
             if (query.includes('MakePlan'))return Response.json(encode(plan))
-            const fields = query.includes('MakeCompoundPlan') ?
+            if (url.includes('bank/balances'))return Response.json(encode('49080800ugnot'))
+            const gns = 'gno.land/r/gnoswap/gns.GNS'
+            const wugnot = 'gno.land/r/gnoland/wugnot.wugnot'
+            const fields = query.includes('GetLiquidity')?['21541642891']:
+              query.includes('PositionsOf')?[51]:
+              query.includes('.Address(')?['g1qcha9v2kvszu46qpacmhtm0sxzch00rmflq9dk']:
+              query.includes('BalanceOf')?[query.includes('wugnot')?10439013:33460944]:
+              query.includes('Allowance')?[0]:
+              query.includes('MakeRebalancePlan')?[51,owner,'false',pool,0,0,0,0,0,0,13596,0,0,0,0,13080,14100,0,423303,'true',0]:
+              query.includes('MakeExitPlan')?[51,owner,pool,0,0,0,12540,14580,13596,0,0,0,query.includes(',"'+gns+'"')?gns:wugnot,0,22130046,'false',0,5682944,11891138,0]:
+              query.includes('DrySwapRoute')?(query.includes('22130046')?[22130046,5682944]:[423303,1632691]):
+              query.includes('MakeCompoundPlan') ?
               [51,owner,'true',pool,0,0,0,12540,14580,0,13596,'156353024338054913565480534600',100,0]:
               query.includes('GetUnclaimedFee')?[1242,0]:
               query.includes('GetPositionTokenBalances')?[6208194,22130046]:
@@ -228,36 +333,70 @@ def portfolio(p, demo):
             if(!fields)throw Error('Offline test')
             return Response.json(encode(fields.map(f=>'("'+f+'" string)').join('')))
         }
+        window.fixtureFetch = window.fetch
     }""", plan)
     p.get_by_text('Pools', exact=True).click()
     expect(p.locator('.pool-overview .depth-plot i')).to_have_count(55)
     expect(p.locator('.pool-stats')).to_contain_text('1,680.853828')
     check_view(p, 'pool graph', demo)
     p.get_by_text('Positions', exact=True).click()
+    if demo:
+        p.get_by_label('Refresh positions').click()
+        p.locator('.wallet').click()
+        expect(p.locator('.balance-list')).to_contain_text('10.439013')
+        check_view(p, 'account', demo)
+        p.get_by_role('button', name='View positions', exact=True).click()
     p.get_by_label('Position ID', exact=True).fill('51')
     p.get_by_role('button', name='Track', exact=True).click()
     manage = p.get_by_role('button', name='Manage', exact=True)
     expect(manage).to_have_attribute('aria-expanded', 'false')
     expect(p.locator('.position-funds')).to_contain_text('6.208194 wugnot')
     check_view(p, 'portfolio', demo)
-    manage.click()
+    manage.press('Enter')
+    expect(manage).to_have_attribute('aria-expanded', 'true')
     expect(p.locator('.manage-grid')).to_be_visible()
+    expect(p.locator('.dual-scale .range-track')).to_have_count(2)
+    expect(p.locator('.position-swap')).to_contain_text('1.632691')
     check_view(p, 'manage', demo)
+    for action in ('Compound', 'Add funds', 'Zap out'):
+        target = p.locator('.action-picker').get_by_role('button', name=action, exact=True)
+        target.press('Space')
+        expect(target).to_be_focused()
+        expect(target).to_have_attribute('aria-pressed', 'true')
+        expect(p.locator('.action-picker button[aria-pressed="true"]')).to_have_count(1)
+        if action == 'Compound':
+            expect(p.locator('.fee-signal')).to_contain_text('Gas exceeds fees by 0.248758 GNOT')
+        if action == 'Add funds':
+            p.locator('#amount-51').fill('0')
+            expect(p.locator('.action-review .primary')).to_be_disabled()
+            p.locator('#amount-51').fill('1.25')
+        if action == 'Zap out':
+            expect(p.locator('.exit-total')).to_contain_text('11.891138')
+        check_view(p, action, demo)
+    if demo:
+        p.evaluate('() => { window.fetch = async () => { throw Error("Offline test") } }')
+        p.get_by_role('group', name='Payout token').get_by_role('button', name='GNS').click()
+        expect(p.locator('.action-result [role=alert]')).to_be_visible()
+        expect(p.locator('.action-review .primary')).to_be_disabled()
+        expect(p.locator('.exit-total')).not_to_contain_text('11.891138')
+        p.evaluate('() => { window.fetch = window.fixtureFetch }')
     manage.click()
     expect(p.locator('.manage-grid')).to_have_count(0)
     p.get_by_text('Pools', exact=True).click()
     expect(p.locator('.pool-overview .depth-plot i')).to_have_count(55)
-    assert p.evaluate('window.batches') == 2
+    assert p.evaluate('window.batches') == (4 if demo else 2)
 
 
 parser = ArgumentParser(description=__doc__)
 parser.add_argument('--demo', action='store_true')
-demo = parser.parse_args().demo
+parser.add_argument('--widths', nargs='+', type=int, default=[320, 390, 768, 1024, 1440])
+options = parser.parse_args()
+demo = options.demo
 os.chdir(Path(__file__).resolve().parents[1] / ('dist-demo' if demo else 'dist'))
 with ThreadingHTTPServer(('127.0.0.1', 0), SimpleHTTPRequestHandler) as server, sync_playwright() as app:
     Thread(target=server.serve_forever, daemon=True).start()
     browser = app.chromium.launch(executable_path=None if os.getenv('GITHUB_ACTIONS') else shutil.which('chromium'))
-    for width in (320, 390, 768, 1024, 1440):
+    for width in options.widths:
         p = browser.new_page(viewport={'width': width, 'height': 880})
         errors = []
         p.on('pageerror', lambda e: errors.append(str(e)))

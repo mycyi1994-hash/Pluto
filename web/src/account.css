@@ -1,0 +1,217 @@
+.top .wallet:has(.account-avatar) {
+  background: #191b18;
+  border: 1px solid #40453c;
+  border-radius: 14px;
+  color: var(--ink);
+  padding: 6px 12px;
+  gap: 10px;
+}
+.top .wallet:has(.account-avatar):hover {
+  border-color: #82935a;
+}
+.account-avatar {
+  display: block;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+.top .wallet span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.top .wallet small {
+  font-size: 0.8125rem;
+  color: #d6f694;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+.top .wallet .menu-chevron {
+  color: var(--muted);
+}
+.account-menu,
+.address-form {
+  margin-top: 22px;
+}
+.account-identity,
+.balance-list > div,
+.balance-list dt,
+.account-safety,
+.account-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.account-identity .account-avatar {
+  width: 48px;
+  height: 48px;
+}
+.account-identity strong {
+  font-size: 1.125rem;
+}
+.account-identity span {
+  display: block;
+  color: var(--secondary);
+  margin-top: 3px;
+  font-size: 0.875rem;
+}
+.account-identity button {
+  margin-left: auto;
+}
+.address-string {
+  font-family: ui-monospace, monospace;
+  letter-spacing: 0;
+  font-size: 0.875rem;
+  user-select: all;
+  color: #ced1cb;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  margin-top: 13px;
+}
+.copy-status,
+.address-form p,
+.account-safety {
+  font-size: 0.875rem;
+}
+.copy-status {
+  color: var(--lime);
+}
+.account-caption {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 20px;
+}
+.account-caption h3 {
+  font-size: 1rem;
+}
+.balance-list {
+  margin: 4px 0 0;
+}
+.balance-list > div {
+  justify-content: space-between;
+  min-height: 48px;
+}
+.balance-list dd {
+  margin: 0;
+  font-weight: 730;
+  overflow-wrap: anywhere;
+}
+.balance-list dt {
+  gap: 9px;
+}
+.balance-list .coin,
+.native-symbol {
+  width: 26px;
+}
+.native-symbol {
+  border-radius: 50%;
+  background: #ade9fb;
+  color: #183458;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  font-weight: 850;
+}
+.account-safety {
+  padding: 14px 0 0;
+  gap: 7px;
+  color: var(--secondary);
+}
+.account-safety svg {
+  color: var(--lime);
+}
+.account-actions {
+  margin-top: 22px;
+}
+.account-actions .outline,
+.account-actions .primary {
+  min-height: 46px;
+  font-size: 0.9375rem;
+  margin: 0;
+  flex: 1;
+  padding: 6px 8px;
+}
+.account-back {
+  margin: 14px auto 0;
+  min-height: 36px;
+  color: var(--secondary);
+  font-size: 0.875rem;
+}
+.address-form label {
+  display: block;
+  margin: 20px 0 10px;
+  color: var(--ink);
+  font-size: 0.9375rem;
+}
+.address-form .text {
+  font-size: 1rem;
+  padding: 14px;
+}
+.address-form p {
+  margin: 10px 0;
+}
+@media (min-width: 821px) and (max-width: 1120px) {
+  .top .wallet small {
+    display: block;
+  }
+  .top .wallet span {
+    display: block;
+    text-align: left;
+    font-size: 0.8125rem;
+  }
+  .top .wallet:has(.account-avatar) {
+    padding: 5px 8px;
+    margin-left: 0;
+  }
+  .top nav {
+    left: 40%;
+    gap: 16px;
+  }
+}
+@media (max-width: 650px) {
+  .top .wallet span {
+    display: block;
+    text-align: left;
+  }
+  .top .wallet small {
+    display: block;
+    font-size: 0.75rem;
+  }
+  .top .wallet:has(.account-avatar) {
+    padding: 4px 7px;
+    gap: 6px;
+  }
+  .top .wallet .account-avatar {
+    display: block;
+    width: 24px;
+    height: 24px;
+  }
+}
+@media (max-width: 460px) {
+  .account-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .account-actions button {
+    width: 100%;
+  }
+}
+@media (max-width: 370px) {
+  .top .wallet .account-avatar {
+    display: none;
+  }
+  .top .wallet:has(.account-avatar) {
+    font-size: 0.75rem;
+  }
+  .account-identity .account-avatar {
+    width: 36px;
+    height: 36px;
+  }
+}
+.address-form .text::placeholder {
+  color: #aab0a6;
+}
+.address-form .text[aria-invalid='true'] {
+  border-color: #ffc88b;
+}

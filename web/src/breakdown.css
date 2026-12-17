@@ -1,0 +1,547 @@
+:root {
+  --violet: #a395ff;
+  --secondary: #c4c9c1;
+  --line: #353833;
+}
+.analysis .quote-state {
+  font-size: 0.8125rem;
+  color: var(--secondary);
+}
+.allocation {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.allocation-top {
+  padding: 20px 0;
+  gap: 16px;
+}
+.allocation-top > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.allocation-top strong,
+.band-budget strong {
+  font-size: clamp(1.25rem, 2vw, 1.625rem);
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+}
+.allocation-top span,
+.band-budget span,
+.allocation-head,
+.block-inspector p,
+.block-inspector .row > span,
+.allocation-note,
+.range-cap,
+.range-endpoints.relative-price {
+  font-size: 0.875rem;
+  color: var(--secondary);
+}
+.allocation .seg button {
+  min-height: 36px;
+}
+.allocation .seg button[aria-pressed='true'] {
+  color: var(--lime);
+}
+.single-allocation,
+.block-browser {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(330px, 1fr);
+  gap: 4%;
+  align-items: center;
+}
+.single-allocation {
+  grid-template-columns: minmax(0, 1.2fr) minmax(315px, 1fr);
+  gap: 8%;
+  padding: 8px 0 16px;
+}
+.token-allocation,
+.token-allocation dt,
+.band-budget,
+.token-allocation dl > div,
+.range-cap,
+.range-endpoints,
+.allocation-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.token-allocation {
+  gap: clamp(16px, 2vw, 32px);
+}
+.asset-ring {
+  width: clamp(74px, 7vw, 100px);
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  padding: 10px;
+  border-radius: 50%;
+}
+.asset-ring > div {
+  border-radius: 50%;
+  background: #131412;
+  height: 100%;
+}
+.token-allocation dl {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+}
+.token-allocation dl > div {
+  padding-block: 12px;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+}
+.token-allocation dl > div + div {
+  border-top: 1px solid var(--line);
+}
+.token-allocation dt {
+  font-size: 0.9375rem;
+  gap: 8px;
+  justify-content: start;
+}
+.token-allocation dt span {
+  color: var(--lime);
+  font-size: 0.875rem;
+}
+.token-allocation dl > div + div dt span {
+  color: var(--violet);
+}
+.token-allocation .coin {
+  width: 23px;
+}
+.token-allocation dd {
+  font-weight: 740;
+  font-size: 1rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.block-inspector {
+  background: #0b0d0b;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: clamp(18px, 2vw, 26px);
+  min-width: 0;
+}
+.block-inspector h3 {
+  font-size: 1.25rem;
+}
+.block-inspector p {
+  margin: 6px 0 0;
+}
+.block-inspector .row .spot-chip,
+.amount-grid .at-spot th span {
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: #243010;
+  color: var(--lime);
+}
+.block-inspector .band-budget {
+  margin-block: 21px 16px;
+  flex-direction: column;
+  align-items: start;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.block-inspector .asset-ring {
+  width: clamp(58px, 5vw, 78px);
+  padding: 8px;
+}
+.block-inspector .asset-ring > div {
+  background: #0b0d0b;
+}
+.block-inspector .token-allocation {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  gap: 16px;
+}
+.block-inspector .token-allocation dl > div {
+  padding-block: 9px;
+}
+.block-inspector .coin {
+  display: none;
+}
+.allocation-head {
+  padding: 0 14px 10px;
+}
+.bar-options {
+  display: grid;
+  gap: 3px;
+}
+.bar-options button {
+  display: grid;
+  grid-template-columns: 1.8rem 8rem 1fr 4.3rem;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  border: 1px solid transparent;
+  padding: 10px 14px;
+  min-height: 42px;
+  font-size: 0.9375rem;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+  border-radius: 10px;
+}
+.bar-options button:hover {
+  background: #ffffff08;
+}
+.row-index {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.band-graph {
+  height: 9px;
+  background: #2b2e28;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.band-graph i {
+  display: block;
+  border-radius: inherit;
+  background: #898f82;
+  width: var(--size);
+  height: 100%;
+}
+.bar-options b {
+  text-align: right;
+  font-weight: 720;
+}
+.bar-options button[aria-pressed='true'] {
+  background: #caff1a0d;
+  border-color: #caff1a40;
+}
+.bar-options button[aria-pressed='true'] :is(.row-index, b) {
+  color: var(--lime);
+}
+.bar-options button[aria-pressed='true'] i {
+  background: var(--lime);
+}
+.allocation-note {
+  line-height: 1.6;
+  margin: 20px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.bar-options button[data-spot='true'] .row-index {
+  color: var(--lime);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.bar-options button[data-spot='true']:not([aria-pressed='true']) .band-graph i {
+  background: #b5d674;
+}
+.amount-grid caption {
+  display: none;
+}
+.amount-grid {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.amount-grid tr th {
+  font-size: 0.875rem;
+}
+.amount-grid tr > :first-child {
+  padding-left: 12px;
+}
+.amount-grid .at-spot {
+  background: #caff1a0b;
+}
+.amount-grid tbody th {
+  color: var(--ink);
+}
+.amount-grid .at-spot th span {
+  margin-left: 8px;
+  font-size: 0.8125rem;
+}
+.range-cap b {
+  color: var(--lime);
+  font-size: 1rem;
+}
+.range-cap {
+  flex-wrap: wrap;
+}
+.range-scale {
+  min-width: 0;
+}
+.range-line {
+  margin-top: 14px;
+}
+.range-track {
+  position: relative;
+  height: 10px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(110deg, #30352c, #30352c 2px, #22251f 2px, #22251f 5px);
+  margin: 12px 0;
+}
+.range-track span {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #617d28, var(--lime) 50%, #617d28);
+}
+.range-track i {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 4px;
+  height: 22px;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 0 2px #111;
+}
+.range-endpoints {
+  font-size: 1rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.range-endpoints > *:last-child {
+  text-align: right;
+}
+.dual-scale .range-line {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0 8px;
+}
+.range-kind {
+  grid-row: 1/3;
+  color: var(--secondary);
+  font-size: 0.875rem;
+}
+.dual-scale .range-track {
+  height: 8px;
+  margin: 10px 0 6px;
+}
+.dual-scale .range-line:nth-of-type(2) .range-track span {
+  background: #93988e;
+}
+.dual-scale .range-line:last-child .range-kind {
+  color: var(--lime);
+}
+@media (max-width: 1000px) {
+  .block-browser {
+    gap: 16px;
+    grid-template-columns: minmax(0, 1.4fr) minmax(290px, 1fr);
+  }
+  .bar-options button {
+    grid-template-columns: 1.4rem 7.5rem 1fr 3.6rem;
+    padding-inline: 8px;
+    gap: 8px;
+    font-size: 0.875rem;
+  }
+  .single-allocation {
+    gap: 5%;
+  }
+  .amount-grid tr > * {
+    padding-inline: 6px;
+    font-size: 0.875rem;
+  }
+}
+@media (max-width: 820px) {
+  .single-allocation,
+  .block-browser {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+  }
+  .single-allocation {
+    padding: 0;
+  }
+  .single-allocation .token-allocation {
+    border-top: 1px solid var(--edge);
+    padding-top: 14px;
+  }
+  .allocation-top {
+    padding: 16px 0;
+  }
+  .allocation-head,
+  .bar-options .band-price,
+  .bar-options b {
+    display: none;
+  }
+  .bar-options {
+    display: flex;
+    gap: 4px;
+  }
+  .bar-options button {
+    display: flex;
+    flex-direction: column-reverse;
+    flex: 1;
+    padding: 7px 0;
+    gap: 4px;
+  }
+  .band-graph {
+    height: 70px;
+    width: 70%;
+    max-width: 42px;
+    display: flex;
+    align-items: end;
+  }
+  .band-graph i {
+    height: var(--size);
+    width: 100%;
+  }
+  .block-inspector .coin {
+    display: grid;
+  }
+  .block-inspector .band-budget {
+    margin: 12px 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+  }
+  .block-inspector .token-allocation {
+    padding-top: 8px;
+  }
+  .amount-grid,
+  .amount-grid tbody {
+    display: block;
+  }
+  .amount-grid .at-spot th span {
+    font-size: 0.75rem;
+    display: block;
+    margin: 4px 0 0;
+    width: fit-content;
+  }
+  .amount-grid thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .amount-grid tbody tr {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px 6px;
+    border-bottom: 1px solid var(--line);
+    padding: 14px 8px;
+  }
+  .amount-grid tbody tr > * {
+    padding: 0 !important;
+    border: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  .amount-grid caption {
+    display: block;
+    text-align: left;
+    font-size: 0.875rem;
+    padding-bottom: 6px;
+    color: var(--secondary);
+  }
+  .amount-grid td:nth-child(2) {
+    text-align: center;
+    grid-column: span 4;
+  }
+  .amount-grid td[data-label] {
+    grid-column: span 2;
+  }
+  .amount-grid td:nth-child(5) {
+    text-align: center;
+  }
+  .amount-grid td:nth-child(3),
+  .amount-grid td:last-child {
+    text-align: right;
+  }
+  .amount-grid td[data-label]::before {
+    display: block;
+    content: attr(data-label);
+    font-size: 0.8125rem;
+    color: var(--secondary);
+    margin-bottom: 4px;
+  }
+}
+@media (max-width: 620px) {
+  .analysis > .row:first-child {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .analysis .quote-state {
+    font-size: 0.8125rem;
+  }
+  .allocation {
+    margin-top: 10px;
+  }
+  .allocation-top .seg {
+    width: 100%;
+  }
+  .allocation .seg button {
+    font-size: 0.875rem;
+  }
+
+  .amount-grid tbody td:nth-child(2) {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 440px) {
+  .block-inspector .coin {
+    display: none;
+  }
+  .block-inspector .token-allocation {
+    gap: 12px;
+  }
+  .block-inspector .asset-ring {
+    width: 54px;
+  }
+  .token-allocation dt,
+  .token-allocation dt span,
+  .token-allocation dd {
+    font-size: 0.875rem;
+  }
+  .token-allocation dl > div {
+    gap: 4px 8px;
+  }
+  .amount-grid tbody tr {
+    padding-inline: 3px;
+  }
+  .amount-grid tbody tr > * {
+    font-size: 0.8125rem;
+  }
+  .amount-grid tbody td:nth-child(2) {
+    white-space: normal;
+  }
+  .amount-grid .at-spot th span {
+    background: none;
+    white-space: nowrap;
+    padding: 0;
+    font-size: 0.75rem;
+  }
+  .amount-grid tbody tr > *:nth-child(3) {
+    white-space: nowrap;
+    justify-self: end;
+  }
+  .row-index {
+    font-size: 0.8125rem;
+  }
+}
+
+@media (max-width: 390px) {
+  .token-allocation dl > div {
+    display: grid;
+    justify-content: stretch;
+  }
+  .token-allocation dt {
+    justify-content: space-between;
+  }
+  .single-allocation dt span {
+    margin-left: auto;
+  }
+  .token-allocation dd {
+    font-size: 1rem;
+  }
+}
+@media (min-width: 821px) and (max-width: 1100px) {
+  .block-inspector .token-allocation dl > div {
+    display: grid;
+    justify-content: stretch;
+  }
+  .block-inspector .token-allocation dt {
+    justify-content: space-between;
+  }
+}

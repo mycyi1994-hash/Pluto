@@ -1,7 +1,8 @@
 import { ExternalLink, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { Gno, networks, poolPrice, type Network } from './sdk'
-import { num, Pair, useRead } from './Studio'
+import { num, Pair } from './Assets'
+import { useRead } from './Studio'
 import { Depth } from './Depth'
 import { fmt } from './math'
 

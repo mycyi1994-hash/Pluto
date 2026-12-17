@@ -66,15 +66,19 @@ For read-only hosting, serve `dist-demo/` at the root of an HTTPS origin. RPC re
 
 Choose **Strategy** to save up to ten allocations in this browser or copy a link. The fragment contains a token index, a range in basis points and relative weights. For example, `#strategy=0.1000.20-80-20` opens a 3-block wugnot strategy in Onyx watch mode. Shared links reset the budget to 2 and fetch fresh prices. No address, amount, spender, signature or transaction data travels in the link.
 
+**Breakdown** opens on the block containing the current tick when one is funded there. Select another bar to inspect its budget and token amounts. **All amounts** shows every block side by side. With **Single range**, the range and token mix appear directly. Deposit weights describe the share of the original budget. Token percentages describe the value at the pool's spot price.
+
 **Compare** prices the current allocation and supported alternatives from the same starting value. It models a change in the pool price without fees, rewards, impact or transaction costs. **Simulator** uses funded amounts when quoted. The two views answer different questions. Expand the cost comparison to see an independent control using 2 wugnot and a 1% tolerance.
 
 Run `npm run benchmark` for four public Onyx simulations. The script stops if the tick changes between samples. It verifies the number of unique mint IDs and derives amounts left over from simulated swap and mint outputs, including proceeds above the minimum. The dated sample in `src/benchmark.json` is separate from the current quote. Gas depends on pool state and existing approvals.
 
 **Pools** shows the current price, pool balances and depth of the supported wugnot / GNS pool. Move across the bars or use the arrow keys to inspect liquidity. The app batches read-only queries and falls back to individual reads on GET-only gateways. Depth plots share results for 30 seconds. Refresh bypasses the chart cache. Quotes and transaction checks never use it.
 
-**Positions** lists principal, fees, range and token composition before loading management estimates. Choose **Manage** to inspect a change. The Studio exit shortcut opens the exit controls directly.
+**Positions** lists principal, fees, range and token composition before loading management estimates. Choose **Manage** to compare the current and proposed ranges on a shared tick scale, check fee value against estimated gas, add funds or see the estimated principal payout. Gas estimates are in GNOT. For the comparison, 1 wugnot represents 1 GNOT. The Studio exit shortcut opens the exit controls directly.
 
 **Proof** groups the two exit histories and compares all six historical v9 transactions with public mainnet RPC responses. Block height, returned values, transaction hash and gas are checked. The quote values were recorded off-chain. Unavailable responses remain unverified.
+
+Open the address in the header to check balances, copy the address, switch the address being viewed or stop viewing it. Viewing a public address does not authorize transactions.
 
 ## Read-only distribution
 
