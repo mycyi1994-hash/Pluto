@@ -18,11 +18,11 @@ function draw(canvas: HTMLCanvasElement, lights: HTMLDivElement) {
   canvas.width = Math.round(w * dpi)
   canvas.height = Math.round(h * dpi)
   ctx.scale(dpi, dpi)
-  const phone = w < 840
-  const cx = w * (phone ? 0.82 : w < 1180 ? 0.72 : 0.585)
-  const cy = phone ? 163 : 172
+  const phone = w <= 840
+  const cx = w * (phone ? 0.83 : w < 1240 ? 0.72 : 0.585)
+  const cy = phone ? 157 : 166
   const spread = Math.max(w * 0.92, h * 1.35)
-  const throat = phone ? 34 : 57
+  const throat = phone ? 25 : 42
   const project = (t: number, a: number) => {
     const r = throat + spread * t ** 2.15
     const angle = a + (2.5 * Math.log(r / throat)) / 3
@@ -30,10 +30,13 @@ function draw(canvas: HTMLCanvasElement, lights: HTMLDivElement) {
     const Y = Math.sin(angle)
     const z = 1 / (1 - 0.18 * t * Y)
     const x = r * X * z
-    const y = r * Y * (0.32 + 0.34 * t) * z
+    const y = r * Y * (0.54 + 0.12 * t) * z
     return [
       cx + x + 0.23 * y - r * 0.12,
-      cy + y - 0.25 * x + r * (0.06 + 0.28 * t) + 0.065 * r * Math.sin(angle * 3 + t * 5),
+      cy +
+        y -
+        0.25 * x +
+        r * (0.06 + 0.28 * t + Math.min(t * 0.26, 0.065) * Math.sin(angle * 3 + t * 5)),
     ]
   }
   let seed = 583
@@ -50,9 +53,28 @@ function draw(canvas: HTMLCanvasElement, lights: HTMLDivElement) {
     ctx!.fillRect(-size, -size, size * 2, size * 2)
     ctx!.restore()
   }
-  aura(cx, cy, throat * 6, lime, 0.22, 0.41)
-  aura(cx + 32, cy - 5, throat * 3, lime, 0.25, 0.43)
-  aura(cx + 5, cy, throat * 1.36, '1,5,3', 1, 0.36)
+  aura(cx, cy, throat * 6, lime, 0.18, 0.53)
+  aura(cx + 32, cy - 5, throat * 3, lime, 0.18, 0.53)
+  // Fade concentric arcs into the opening so the light has a vanishing point.
+  ctx.save()
+  ctx.translate(cx - 0.12 * throat, cy + 0.06 * throat)
+  ctx.transform(1, -0.25, 0.23 * 0.54, 0.54, 0, 0)
+  const core = ctx.createRadialGradient(0, 0, 0, 0, 0, throat * 1.3)
+  core.addColorStop(0, '#010403')
+  core.addColorStop(0.5, '#060b05')
+  core.addColorStop(0.72, '#536f1070')
+  core.addColorStop(0.77, '#ddff7eaa')
+  core.addColorStop(1, '#d0ff2800')
+  ctx.fillStyle = core
+  ctx.fillRect(-2 * throat, -2 * throat, 4 * throat, 4 * throat)
+  for (let j = 0; j < 8; j++) {
+    ctx.beginPath()
+    ctx.arc(0, 0, throat * 0.89 ** j, j * 0.65, j * 0.65 + turn * 0.69)
+    ctx.lineWidth = j ? 0.9 : 1.6
+    ctx.strokeStyle = 'rgba(' + ice + ',' + 0.88 * 0.74 ** j + ')'
+    ctx.stroke()
+  }
+  ctx.restore()
   const gradient = ctx.createLinearGradient(0, cy + 210, w, cy - 120)
   gradient.addColorStop(0, '#ae91ff')
   gradient.addColorStop(0.26, '#6453ac')

@@ -83,8 +83,11 @@ html[data-still] .field-depth {
   }
 }
 @media (max-width: 768px) {
+  .liquidity-field {
+    mask-image: linear-gradient(black 143px, #0004 164px, #0004 250px, black 340px);
+  }
   .field-depth {
-    mask-image: linear-gradient(90deg, #0005, #0001 20%, #0001 56%, #0008 74%, #000d 86%, black);
+    mask-image: linear-gradient(90deg, #0005, #0001 20%, #0001 62%, #0005 75%, #000d 81%, black);
   }
   .field-stream i:nth-child(even) {
     display: none;
