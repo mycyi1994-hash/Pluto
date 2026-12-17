@@ -653,7 +653,7 @@ export function Studio(
           <b>{networks[network].version === 'v11' ? 'Funnel v11' : 'Experimental'}</b>
           <span>
             {networks[network].version === 'v11' ? (
-              'One strategy, one swap at most. Each funded range mints an NFT to the owner.'
+              'One NFT per funded range. Each must use at least 95% of its value after the swap. You receive any remainder.'
             ) : (
               <>
                 Funnel {networks[network].version} quotes the pool. Blocks uses GnoSwap directly to mint

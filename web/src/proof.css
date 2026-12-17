@@ -260,3 +260,18 @@
     gap: 4px;
   }
 }
+.proof .heading .proof-method,
+.proof .quote-caption {
+  font-size: 0.875rem;
+  color: #c1c6bb;
+  max-width: 63ch;
+  margin-top: 8px;
+}
+.proof .quote-detail {
+  font-size: 0.875rem;
+}
+.proof .quote-detail b {
+  background: #2c3029;
+  color: #f1f4ef;
+  font-variant-numeric: tabular-nums;
+}

@@ -11,7 +11,7 @@ Mainnet realm or package path: gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8w
 
 **Funnel is a live Gno.land realm for people who hold one token and want to provide liquidity on GnoSwap.** Choose a price band. After token approval, a single ZapIn call calculates the split, swaps the required share, mints the position NFT to the owner and refunds unused tokens. When the price moves, the same realm can rebalance, reinvest fees, add funds or exit to one token.
 
-[Watch the 68-second walkthrough](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/funnel-v9.mp4) · [Try the read-only Studio](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/) · [Verify six mainnet receipts](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#proof)
+[Watch the 98-second narrated walkthrough](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/funnel-v9.mp4) · [Try the read-only Studio](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/) · [Verify six mainnet receipts](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#proof)
 
 ### Why a Gno realm
 

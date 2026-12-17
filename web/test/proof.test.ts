@@ -37,10 +37,13 @@ test('the page starts with recorded values and a direct mainnet link for each re
 
 test('mainnet receipt verification checks hash, block, exact payout and gas and separates RPC failures', async (t) => {
   const { records, verify } = proof
-  const tx = records[1]
+  const raw = 'mock signed receipt'
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw))
+  const tx = { ...records[1], hash: btoa(String.fromCharCode(...new Uint8Array(digest))) }
   const signal = AbortSignal.timeout(5000)
   const original = {
-    hash: 'rNC8bPZPaiHzRDkyAi1oRt/QlAU/dsy88tYoPyHcCXg=',
+    hash: tx.hash,
+    tx: btoa(raw),
     height: '2327182',
     tx_result: {
       GasUsed: '275234838',
@@ -58,6 +61,7 @@ test('mainnet receipt verification checks hash, block, exact payout and gas and 
   assert.equal(await verify(tx, signal), 'Matched')
   for (const changed of [
     { hash: records[0].hash },
+    { tx: btoa(raw + 'tampered') },
     { height: '2327183' },
     { tx_result: { ...original.tx_result, GasUsed: '275234839' } },
     {

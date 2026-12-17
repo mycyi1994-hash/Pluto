@@ -15,6 +15,7 @@
     "test:live:v11": "node --import tsx test/v11.ts",
     "build:demo:v11": "tsc --noEmit && vite build --mode demo-v11 --outDir dist-demo-v11 && node test/check-demo.mjs --v11",
     "build:onyx": "tsc --noEmit && vite build --mode onyx-wallet --outDir dist-onyx",
+    "test:pool-replay": "node --import tsx test/poolReplay.ts",
     "benchmark": "node --import tsx test/benchmark.ts"
   },
   "dependencies": {

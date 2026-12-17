@@ -755,7 +755,7 @@ func blocksQuote(plan BlockPlan, in, other string, n, band int64, weights string
 	if plan.Swap > 0 && plan.RouteOut < 1 {
 		return head + alert("CAUTION", "No swap quote", "Increase the deposit or refresh.")
 	}
-	return head + "The mint, refunds and strategy record settle together. Check the price again after approving.\n\n" +
+	return head + "Each funded range must use at least 95% of its value after the swap. Unused tokens return to you. Refresh after approving.\n\n" +
 		button(approveURL(in, n), "Approve "+amountLabel(in, n), "outline") + "\n\n" +
 		"<gno-form exec=\"ZapInBlocks\">\n" +
 		input("tokenIn", in, "Deposit token") + input("amountIn", i64(n), "Deposit in base units") +

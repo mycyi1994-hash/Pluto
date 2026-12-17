@@ -6,6 +6,7 @@ import (
 
 	zapmath "gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3"
 	gnsmath "gno.land/p/gnoswap/gnsmath/v1"
+	u256 "gno.land/p/gnoswap/uint256/v1"
 )
 
 func TestFundEveryUnit(t *testing.T) {
@@ -139,9 +140,68 @@ func TestStrategyQuoteToMintBothDirections(t *testing.T) {
 			for i, f := range fundBlocks(b, amount, b.SpotOut, direction) {
 				r := b.Blocks[i]
 				x, y := mintLimits(price, r.Lower, r.Upper, f.x, f.y, 0)
-				if x+y == 0 || x > f.x || y > f.y || x < mintFloor(f.x, 100) || y < mintFloor(f.y, 100) {
+				if x+y == 0 || x > f.x || y > f.y || !sufficientFill(price, f, x, y) {
 					t.Fatalf("inconsistent mint budget for %s at %d: %d/%d vs %d/%d", weights, i, f.x, f.y, x, y)
 				}
+			}
+		}
+	}
+}
+
+func TestBandValueGuard(t *testing.T) {
+	b := funding{10000, 10000}
+	if !sufficientFill(q96, b, 10000, 9000) || !sufficientFill(q96, b, 9000, 10000) ||
+		sufficientFill(q96, b, 10000, 8999) || sufficientFill(q96, b, 8999, 10000) ||
+		sufficientFill(q96, b, 10001, 10000) || sufficientFill(q96, b, 0, 0) ||
+		sufficientFill(q96, funding{1, 0}, 0, 0) || !sufficientFill(q96, funding{0, 1}, 0, 1) {
+		t.Fatal("95% value guard or input bounds")
+	}
+	// With P=4, one extra X offsets four Y, not five.
+	four := new(u256.Uint).Lsh(q96, 1)
+	if !sufficientFill(four, b, 9501, 9496) || sufficientFill(four, b, 9501, 9495) ||
+		!sufficientFill(four, b, 9499, 9504) || sufficientFill(four, b, 9499, 9503) {
+		t.Fatal("wrong exchange rate in value guard")
+	}
+}
+
+func TestBandGuardExtremeTicks(t *testing.T) {
+	const max = int64(9223372036854775807)
+	b := funding{max, max}
+	lo := gnsmath.TickMathGetSqrtRatioAtTick(zapmath.MinTick)
+	hi := gnsmath.TickMathGetSqrtRatioAtTick(zapmath.MaxTick)
+	if !sufficientFill(lo, b, 0, max) || sufficientFill(lo, b, max, 0) ||
+		!sufficientFill(hi, b, max, 0) || sufficientFill(hi, b, 0, max) {
+		t.Fatal("value comparison overflow")
+	}
+}
+
+// Onyx snapshot, 2 wugnot, Curve, 100 bps. The projected post-swap price
+// changes the central range's consumption without changing its budget.
+func TestPostSwapPartialRefund(t *testing.T) {
+	price := "155952631191853578493650249902"
+	p := Plan{TickLower: 12480, TickUpper: 14520, CurrentTick: 13545,
+		SqrtPriceX96: price, FeePips: 4500, ZeroForOne: true}
+	for _, c := range []struct {
+		w, after       string
+		sold, received int64
+	}{
+		{"10,96,10", "155936939448368770821766916997", 1104569, 4260088},
+		{"10,54,96,54,10", "155936893500095270290089180774", 1107804, 4272562},
+		{"10,26,54,83,96,83,54,26,10", "155937262654276341321689556653", 1081816, 4172342},
+	} {
+		b := priceBlocks(p, 2000000, c.w, 60)
+		if b.Swap != c.sold {
+			t.Fatal("quote changed")
+		}
+		s := u256.MustFromDecimal(c.after)
+		for i, f := range fundBlocks(b, 2000000, c.received, true) {
+			row := b.Blocks[i]
+			x, y := mintLimits(s, row.Lower, row.Upper, f.x, f.y, 0)
+			if !sufficientFill(s, f, x, y) {
+				t.Fatal("ordinary post-swap refund rejected")
+			}
+			if i == len(b.Blocks)/2 && y >= mintFloor(f.y, 100) {
+				t.Fatal("fixture must reproduce the former double check")
 			}
 		}
 	}

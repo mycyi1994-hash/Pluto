@@ -1,6 +1,6 @@
 # Funnel Liquidity Studio
 
-[Public read-only demo](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/) · [Mainnet v9 realm](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9) · [68-second video](public/funnel-v9.mp4)
+[Public read-only demo](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/) · [Mainnet v9 realm](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9) · [98-second narrated video](public/funnel-v9.mp4)
 
 A fresh Studio tab starts on Mainnet with Single range. The demo watches the public deployment account with a budget of 2 wugnot. Select **Simulate only** to inspect ZapIn. The three closed demonstration positions are historical. Choose **Try Onyx position #51** in Positions to preview management on the testnet. The normal build starts without a connected wallet.
 
@@ -31,7 +31,7 @@ Run `npm run build:demo:v10` and `npm run preview -- --outDir dist-demo-v10`. Th
 - **Blocks** divides a budget among 3, 5 or 9 adjacent tick-aligned CLMM positions. A block's height is a relative capital weight. Prices advance in ticks, so neighboring price intervals can have different widths. Neither fee income nor liquidity units are proportional to bar height. Drag, mirror, or focus a block and use arrow keys, Home or End. Each nonempty block produces a separate NFT.
 - A block batch uses GnoSwap directly. It contains up to one aggregate swap, limited GRC20 approvals, mint calls and allowance resets. Used router and pool approvals end at zero even if the user previously approved a different amount. Any failed message reverts the batch. A failed transaction can still cost gas. The v9 index cannot discover direct mints. Studio stores confirmed NFT IDs locally by network and account. Track by ID on a second device.
 - Positions can be compounded, increased, rebalanced or exited via v9. Selected positions can be compounded or exited to wugnot in one batch. Each rebalance creates a new centered range. It does not preserve a drawn multi-range shape. Unstake positions first. Claim GNS rewards separately.
-- The interactive editor currently targets the wugnot/GNS 0.30% pool, with 6 decimals each and tick spacing 60. The Pools page links to the full native directory.
+- The interactive editor currently targets the wugnot/GNS 0.30% pool, with 6 decimals each and tick spacing 60. Pools displays balances and depth. It links to a 1 wugnot quote on gnoweb with your selected price band.
 
 ## How the quote works
 

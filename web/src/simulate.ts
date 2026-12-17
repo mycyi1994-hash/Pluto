@@ -224,6 +224,11 @@ export async function receipt(n: Network, hash: string, signal: AbortSignal) {
     const tx = (await res.json()).result
     if (!tx?.tx_result) continue
     if (hashHex(tx.hash).toLowerCase() !== hex.toLowerCase()) throw Error('Receipt hash mismatch.')
+    if (!tx.tx) throw Error('Missing raw transaction.')
+    const bytes = Uint8Array.from(atob(tx.tx), (ch) => ch.charCodeAt(0))
+    const digest = await crypto.subtle.digest('SHA-256', bytes)
+    const actual = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+    if (actual !== hex.toLowerCase()) throw Error('Transaction content hash mismatch.')
     const base = tx.tx_result.ResponseBase
     if (base.Error) throw Error('Transaction reverted. Check the explorer for details.')
     const output = atob(base.Data || '')

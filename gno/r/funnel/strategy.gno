@@ -102,6 +102,39 @@ func fundBlocks(b BlockPlan, amount, received int64, zeroForOne bool) []funding 
 	return out
 }
 
+// Each band must deploy at least 95% of its funded value at the post-swap
+// price. Per-token slippage is checked separately against expected consumption
+// in mintRange. Requiring both sides to consume their full pre-swap allocation
+// would reject a normal refund when the swap changes the pool ratio.
+//
+// With S=sqrt(P)*Q96, compare (20dx-19x)*S^2 + (20dy-19y)*Q96^2 >= 0.
+// Divide through by S, rounding toward the conservative integer in each case.
+// Differences are < 2^68. For a valid pool price both products after division
+// are < 2^228. MulDiv handles the wider intermediate product.
+func sufficientFill(s *u256.Uint, f funding, dx, dy int64) bool {
+	if s.IsZero() || dx < 0 || dy < 0 || dx > f.x || dy > f.y || (dx == 0 && dy == 0) {
+		return false
+	}
+	scaled := func(v int64, factor uint64) *u256.Uint {
+		return new(u256.Uint).Mul(u256.NewUint(uint64(v)), u256.NewUint(factor))
+	}
+	usedX, usedY := scaled(dx, 20), scaled(dy, 20)
+	wantX, wantY := scaled(f.x, 19), scaled(f.y, 19)
+	if usedX.Gte(wantX) && usedY.Gte(wantY) {
+		return true
+	}
+	q192 := new(u256.Uint).Mul(q96, q96)
+	if usedX.Gte(wantX) {
+		extra := new(u256.Uint).Mul(new(u256.Uint).Sub(usedX, wantX), s)
+		return extra.Gte(u256.MulDivRoundingUp(new(u256.Uint).Sub(wantY, usedY), q192, s))
+	}
+	if usedY.Lte(wantY) {
+		return false
+	}
+	missing := new(u256.Uint).Mul(new(u256.Uint).Sub(wantX, usedX), s)
+	return missing.Lte(u256.MulDiv(new(u256.Uint).Sub(usedY, wantY), q192, s))
+}
+
 // ZapInBlocks takes one approved deposit and executes at most one swap.
 // Returns the strategy ID, tagged NFT IDs, actual swap input/output and both refunds.
 func ZapInBlocks(cur realm, tokenIn string, amountIn int64, tokenOther string, fee uint32,
@@ -150,7 +183,7 @@ func ZapInBlocks(cur realm, tokenIn string, amountIn int64, tokenOther string, f
 		id, _, usedX, usedY := mintRange(cur, caller, p.Token0, p.Token1, fee,
 			row.Lower, row.Upper, f.x, f.y, price, deadline, slippageBps)
 		dx, dy := mustParseInt(usedX), mustParseInt(usedY)
-		if dx < mintFloor(f.x, slippageBps) || dy < mintFloor(f.y, slippageBps) {
+		if !sufficientFill(price, f, dx, dy) {
 			panic("funnel: block underfunded after price movement")
 		}
 		leftX -= dx

@@ -1,0 +1,97 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.637 line:12%
+You want to provide liquidity, but you only have one of the two tokens.
+
+00:00:04.637 --> 00:00:08.100 line:12%
+Funnel is a realm on Gno.land that handles the split.
+
+00:00:08.100 --> 00:00:12.320 line:12%
+Here in the read-only studio, start with two wrapped GNOT.
+
+00:00:12.320 --> 00:00:17.050 line:12%
+Choose a range of ten percent on either side of the market price.
+
+00:00:17.050 --> 00:00:19.653 line:12%
+The chart shows where liquidity sits today.
+
+00:00:19.653 --> 00:00:23.650 line:12%
+Move across the bars to inspect the price and depth at each level.
+
+00:00:23.650 --> 00:00:25.279 line:12%
+Simulate the deposit.
+
+00:00:25.279 --> 00:00:27.970 line:12%
+The realm calculates how much to swap,
+
+00:00:27.970 --> 00:00:32.150 line:12%
+mints a position for the caller, and refunds unused tokens.
+
+00:00:32.150 --> 00:00:35.448 line:12%
+This account already approved the input token.
+
+00:00:35.448 --> 00:00:37.885 line:12%
+The preview shows one zap in call.
+
+00:00:37.885 --> 00:00:39.750 line:12%
+No signature, no transfer.
+
+00:00:39.750 --> 00:00:42.470 line:12%
+These are real mainnet positions.
+
+00:00:42.470 --> 00:00:44.366 line:12%
+Follow number #1605.
+
+00:00:44.366 --> 00:00:48.900 line:12%
+A rebalance replaced it with #1606, which later closed.
+
+00:00:48.900 --> 00:00:52.439 line:12%
+For an open position, switch to the Onyx test network.
+
+00:00:52.439 --> 00:00:56.700 line:12%
+Compare the current range with a narrower one before rebalancing.
+
+00:00:56.700 --> 00:00:58.272 line:12%
+Should you reinvest now?
+
+00:00:58.272 --> 00:01:01.743 line:12%
+Here the network fee would cost more than you earned.
+
+00:01:01.743 --> 00:01:03.250 line:12%
+Waiting may be cheaper.
+
+00:01:03.250 --> 00:01:04.753 line:12%
+Try a different idea.
+
+00:01:04.753 --> 00:01:08.021 line:12%
+Drag each bar to change its share of your deposit.
+
+00:01:08.021 --> 00:01:10.047 line:12%
+Version nine quotes the market.
+
+00:01:10.047 --> 00:01:13.250 line:12%
+The studio builds the batch directly for GnoSwap.
+
+00:01:13.250 --> 00:01:15.951 line:12%
+What if the price rises twelve percent?
+
+00:01:15.951 --> 00:01:19.275 line:12%
+Compare strategies with the same starting value.
+
+00:01:19.275 --> 00:01:21.700 line:12%
+These estimates exclude fee income.
+
+00:01:21.700 --> 00:01:23.616 line:12%
+Back on mainnet, open Proof.
+
+00:01:23.616 --> 00:01:28.750 line:12%
+Select Verify receipts to compare the recorded transactions with the chain.
+
+00:01:28.750 --> 00:01:30.606 line:12%
+All six transactions matched.
+
+00:01:30.606 --> 00:01:34.192 line:12%
+You can check each payout against its original estimate.
+
+00:01:34.192 --> 00:01:37.650 line:12%
+Open the realm on Gno.land to explore Funnel yourself.

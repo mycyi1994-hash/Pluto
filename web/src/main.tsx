@@ -92,12 +92,14 @@ function ReviewDialog({
   r,
   n,
   close,
+  proof,
   done,
 }: {
   r: Review
   native?: bigint
   n: Network
   close: () => void
+  proof: () => void
   done: (hash: string) => void
 }) {
   const [busy, wait] = useState(false),
@@ -262,7 +264,14 @@ function ReviewDialog({
         </p>
       )}
       {demoBuild || r.readOnly ? (
-        <p className="good">Read-only simulation · No signature or transfer</p>
+        <>
+          <p className="good">Read-only simulation · No signature or transfer</p>
+          {verified && (
+            <button className="outline simulation-receipts" onClick={proof}>
+              <ShieldCheck size={17} aria-hidden /> View 6 historical mainnet receipts
+            </button>
+          )}
+        </>
       ) : (
         <>
           <label className="confirm">
@@ -295,7 +304,7 @@ function ReviewDialog({
 function App() {
   const [initial, setInitial] = useState(() => decodeStrategy(location.hash))
   const [network, change] = useState<Network>(initial || previewV10 || previewV11 ? 'Onyx' : 'Mainnet'),
-    [page, go] = useState(location.hash === '#proof' ? 'Proof' : 'Studio'),
+    [page, setPage] = useState(location.hash === '#proof' ? 'Proof' : 'Studio'),
     [linkVersion, reloadLink] = useState(0),
     [owner, setOwner] = useState(initial || demoBuild ? deployer : ''),
     [connected, auth] = useState(false),
@@ -307,15 +316,25 @@ function App() {
     [excluded, exclude] = useState<string[]>([]),
     [exitID, open] = useState(''),
     [receipt, receiptOf] = useState<{ hash: string; r: Review }>()
+  const go = (next: string) => {
+    const proof = next === 'Proof'
+    if (proof !== (location.hash === '#proof')) {
+      history.pushState(null, '', location.pathname + location.search + (proof ? '#proof' : ''))
+    }
+    setPage(next)
+  }
   useEffect(() => {
     const load = () => {
       const strategy = decodeStrategy(location.hash)
       if (document.querySelector('dialog[open]')) return
       if (location.hash === '#proof') {
-        go('Proof')
+        setPage('Proof')
         return
       }
-      if (!strategy) return
+      if (!strategy) {
+        setPage((current) => (current === 'Proof' ? 'Studio' : current))
+        return
+      }
       reloadLink((n) => n + 1)
       setInitial(strategy)
       go('Studio')
@@ -330,7 +349,7 @@ function App() {
     return () => window.removeEventListener('hashchange', load)
   }, [])
   useEffect(() => {
-    if (!initial) return
+    if (!initial || !decodeStrategy(location.hash)) return
     history.replaceState(null, '', location.pathname + location.search)
   }, [initial])
   const key = 'funnel-positions-' + network + '-' + owner
@@ -367,8 +386,6 @@ function App() {
     bump((n) => n + 1)
   }
   useEffect(() => {
-    if (page === 'Proof' && location.hash === '#proof')
-      history.replaceState(null, '', location.pathname + location.search)
     window.scrollTo(0, 0)
   }, [page])
   useEffect(() => {
@@ -802,6 +819,10 @@ function App() {
         <ReviewDialog
           native={wallet?.native}
           r={review}
+          proof={() => {
+            setReview(undefined)
+            showProof()
+          }}
           n={network}
           close={() => {
             setReview(undefined)

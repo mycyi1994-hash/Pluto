@@ -62,13 +62,18 @@ export function Introduction({ proof, network }: { proof: () => void; network: N
             controls
             playsInline
             autoPlay
-            muted
-            aria-label="Funnel v9 walkthrough with English captions"
+            aria-label="Funnel v9 walkthrough with English narration and captions"
             src="/funnel-v9.mp4"
-          />
+          >
+            <track kind="captions" label="English" srcLang="en" src="/funnel-v9.vtt" />
+          </video>
           <div className="row wrap film-links">
-            <a href={repository + '#try-funnel'} target="_blank" rel="noreferrer">
-              Read the walkthrough <ExternalLink size={14} />
+            <a
+              href={repository.replace('/tree/', '/blob/') + '/docs/demo/funnel-judge-tour.md'}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Read transcript <ExternalLink size={14} />
             </a>
             <a href="/funnel-v9.mp4" target="_blank" rel="noreferrer">
               Open video <ArrowUpRight size={14} />

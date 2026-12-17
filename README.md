@@ -2,7 +2,7 @@
 
 **A Gno.land realm that turns one token into a GnoSwap liquidity position.**
 
-[Mainnet v9 on gnoweb](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9) · [Verify six mainnet receipts](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#proof) · [Watch the 68-second demo](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/funnel-v9.mp4) · [Open the read-only Studio](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/)
+[Mainnet v9 on gnoweb](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9) · [Verify six mainnet receipts](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#proof) · [Watch the 98-second narrated demo](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/funnel-v9.mp4) · [Open the read-only Studio](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/)
 
 Choose a range and approve the input token. In one `ZapIn` call, Funnel calculates the swap, mints an NFT to your wallet and refunds what the pool didn't use. Gno.land restricts `MsgRun` on mainnet. The realm composes these steps for ordinary accounts. Its native gnoweb forms also support adding funds, reinvesting fees, moving ranges and exiting to one token.
 
@@ -71,7 +71,7 @@ concentrated-liquidity position there is a chore:
 
 | Without Funnel | With Funnel |
 | --- | --- |
-| Approve the router, swap part of the token, work out how much to swap for the range, convert a % band into ticks on the pool's spacing, approve the pool twice, mint, collect leftovers | `ZapIn` (one signature after a one-time approval) |
+| Approve the router, swap part of the token, work out how much to swap for the range, convert a % band into ticks on the pool's spacing, approve the pool twice, mint, collect leftovers | `ZapIn` (one call with a sufficient token allowance) |
 | Decrease liquidity, collect, approve the router, swap one side back | `ZapOut` (one signature after approving the NFT) |
 | All of the above, back to back, when the price leaves your range | `Rebalance` (one signature after approving the NFT) |
 | Collect fees, swap them into the range's ratio, approve the pool twice, increase liquidity | `Compound` (one signature after approving the NFT) |
@@ -98,8 +98,8 @@ already filled with the numbers, including the tick you were quoted.
 ### Zap in
 
 1. Hold the token. For GNOT, call `gno.land/r/gnoland/wugnot.Deposit` with GNOT attached.
-2. Approve Funnel once for that token: `wugnot.Approve(<funnel address>, <amount>)` or `gns.Approve(...)`.
-3. Open the quote page and submit the prefilled form, or:
+2. Check the token allowance. If needed, use `wugnot.Approve(<funnel address>, <amount>)` or `gns.Approve(...)`. **The v9 gnoweb links prefill a large amount.** Replace it with your exact deposit in base units and confirm the recipient. For 2 wugnot use `2000000`.
+3. Open the quote page and review the prefilled form. For the Onyx CLI examples below, set `REF_TICK` to the tick in your latest quote and `POSITION_ID` to an active, unstaked NFT you own. Replace `<key>` with your local account name. Each broadcast may spend funds. Refresh the tick before each call.
 
 ```
 gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9 -func ZapIn \
@@ -108,7 +108,7 @@ gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/
   -args gno.land/r/gnoswap/gns.GNS        `# tokenOther` \
   -args 3000                              `# fee tier (pips)` \
   -args 1000                              `# range: ±10% (0 = full range)` \
-  -args 13641                             `# refTick from the quote` \
+  -args "${REF_TICK:?refresh the quote}"                             `# refTick from the quote` \
   -args 100                               `# slippage: 1%` \
   -args 0                                 `# deadline (0 = 5 minutes)` \
   -gas-fee 500000ugnot -gas-wanted 450000000 -broadcast \
@@ -119,16 +119,15 @@ gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/
 
 ### Zap out and rebalance
 
-Both act on a position NFT you own, so approve Funnel for that NFT once
-(`gno.land/r/gnoswap/gnft.Approve(<funnel address>, <id>)`; the pages link it).
+Approve each NFT with `gno.land/r/gnoswap/gnft.Approve(<funnel address>, <id>)` before the operation. Choose one action per position. Both actions empty the original NFT.
 
 ```
 gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9 -func ZapOut \
-  -args 47 -args gno.land/r/gnoswap/gns.GNS -args 13634 -args 100 -args 0 \
+  -args "${POSITION_ID:?set an active NFT ID}" -args gno.land/r/gnoswap/gns.GNS -args "${REF_TICK:?refresh the quote}" -args 100 -args 0 \
   -gas-fee 500000ugnot -gas-wanted 450000000 -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>
 
 gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9 -func Rebalance \
-  -args 48 -args 300 -args 13634 -args 100 -args 0 \
+  -args "${POSITION_ID:?set an active NFT ID}" -args 300 -args "${REF_TICK:?refresh the quote}" -args 100 -args 0 \
   -gas-fee 500000ugnot -gas-wanted 450000000 -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>
 ```
 
@@ -147,16 +146,15 @@ position** (same NFT, same range). `AddTo` does the same and also zaps one more
 token into it. Funnel takes the NFT only inside the call, collects the fees as its
 owner, swaps the mix into the range's ratio with the two-token formula, calls
 `IncreaseLiquidity`, hands the NFT back and refunds what the range could not take.
-Approve the NFT before each call (the transfer uses the approval up), or use
-`gnft.SetApprovalForAll` once.
+Approve the individual NFT before each call. A transfer consumes this approval. For AddTo, also check the allowance for the deposit token.
 
 ```
 gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9 -func Compound \
-  -args 51 -args 13618 -args 100 -args 0 \
+  -args "${POSITION_ID:?set an active NFT ID}" -args "${REF_TICK:?refresh the quote}" -args 100 -args 0 \
   -gas-fee 500000ugnot -gas-wanted 450000000 -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>
 
 gnokey maketx call -pkgpath gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9 -func AddTo \
-  -args 51 -args gno.land/r/gnoland/wugnot.wugnot -args 2000000 -args 13618 -args 100 -args 0 \
+  -args "${POSITION_ID:?set an active NFT ID}" -args gno.land/r/gnoland/wugnot.wugnot -args 2000000 -args "${REF_TICK:?refresh the quote}" -args 100 -args 0 \
   -gas-fee 500000ugnot -gas-wanted 450000000 -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>
 ```
 
@@ -189,7 +187,7 @@ pages is rendered as inline code, so a crafted link cannot inject markdown or a 
 ### Verified on mainnet
 
 Real transactions on `gnoland-1` against GnoSwap's wugnot/GNS 0.3% pool. After them Funnel's
-wugnot and GNS balances were zero and every NFT was back with its owner (or burned on exit).
+wugnot and GNS balances were zero and each NFT was returned to the owner. Exits left the NFTs empty.
 
 | Tx | Call | Result | Gas |
 | --- | --- | --- | --- |
@@ -337,8 +335,7 @@ verified with the real transactions above.
   before ZapOut or Rebalance.
 - Uncollected swap fees are paid out (ZapOut) or reinvested (Rebalance), net of GnoSwap's
   withdrawal fee; the estimates leave them out.
-- Gas: about 0.28 billion gas units for ZapIn, 0.23 billion for ZapOut, 0.25 billion for
-  Compound or AddTo and 0.32 billion for Rebalance (0.23 to 0.32 GNOT at the minimum gas price), most of it inside GnoSwap.
+- The six mainnet receipts used 247,131,243 to 367,352,220 gas per transaction. At the reference minimum rate this corresponds to about 0.247–0.367 GNOT, excluding storage deposits. Future costs depend on state and transaction settings.
 - Unaudited. Use amounts you can afford to lose.
 
 ## A note for Gno builders: GPAS review queue

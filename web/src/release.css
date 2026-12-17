@@ -235,3 +235,10 @@ footer .controls {
     display: none;
   }
 }
+dialog .simulation-receipts {
+  width: 100%;
+  white-space: normal;
+  margin-top: 8px;
+  min-height: 44px;
+  gap: 8px;
+}

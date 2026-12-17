@@ -66,6 +66,9 @@ export function Proof() {
             Mainnet receipts<span>.</span>
           </h1>
           <p>{records.length} transactions · 2 exits · gnoland-1</p>
+          <p className="proof-method">
+            Check each transaction’s SHA-256 hash, block, return values and gas against mainnet.
+          </p>
         </div>
         <button className="primary" disabled={checking} onClick={run}>
           <ShieldCheck size={19} aria-hidden />
@@ -104,12 +107,13 @@ export function Proof() {
                 {amount(paid)} <small>wugnot</small>
               </strong>
               <div className="quote-detail">
-                <span>Quote {amount(quote)}</span>
+                <span>Recorded quote {amount(quote)}</span>
                 <b>
                   {paid >= quote ? '+' : ''}
                   {amount(paid - quote)}
                 </b>
               </div>
+              <small className="quote-caption">Difference from quote · before gas</small>
             </div>
             <ol aria-label={title}>
               {records.slice(first, last + 1).map((tx, j) => {
@@ -149,8 +153,8 @@ export function Proof() {
       })}
       <div className="row wrap proof-source">
         <small>
-          Verify the transaction hash, block, output and gas on mainnet. Payout differences use
-          historical quotes.
+          Exit payouts are on-chain. The original estimates were recorded off-chain. Differences do not
+          measure profit.
         </small>
         <a href={source} target="_blank" rel="noreferrer">
           Quote source <ExternalLink size={14} aria-hidden />
