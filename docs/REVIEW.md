@@ -30,7 +30,10 @@ Exit 1 means further work is queued, 2 means invalid input, and 0 completes the 
 
 ## Repeatable evidence
 
+- [Mainnet v11](V11.md) has a three-position round trip. Run `python3 -B scripts/verify_v11.py --network mainnet` to verify the deployed files and four public receipts. Open strategy #1 and choose **Copy to planner**. The new quote should preserve the original 100,000 base units, 1,000 bps range and 1 / 4 / 1 weights. The original NFTs are empty.
+- Check the [Onyx rehearsal](evidence/onyx-v11.json) separately with `--network onyx`. Keep both v11 records separate from the earlier Studio walkthrough.
+
 - [Web and SDK tests](../web/README.md) include the read-only bundle check and offline browser workflows. CI publishes the two builds separately.
-- `python3 scripts/check_deployment.py` compares each mainnet and Onyx package file with the pinned Git revision using read-only queries.
+- `python3 scripts/check_deployment.py` compares each historical v9 and zapmath/v3 package file on mainnet and Onyx with the pinned Git revision using read-only queries.
 - [Public Studio](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/) starts on Mainnet in Single range. Check an unsigned v9 ZapIn, independently verify all six receipts in Proof, then check the closed NFTs in Positions. Switch explicitly to Onyx for management of #51. Test Blocks separately as a direct GnoSwap batch.
 - When current state prevents the example, use the [recorded Onyx simulation](images/onyx-simulation.png) and [mainnet comparison](images/mainnet-receipts.png). Label the date, network and verification method for every result.

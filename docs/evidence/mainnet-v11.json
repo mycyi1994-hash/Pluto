@@ -1,0 +1,57 @@
+{
+  "network": "gnoland-1",
+  "path": "gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11",
+  "transactions": {
+    "deploy": {
+      "height": 2349714,
+      "gas": 146423526,
+      "tx": "9e734ec5f44148b31af930a021098f572a68ce5664b8588a41a7ec84136cb5be",
+      "cap_ugnot": 15900000,
+      "fee_ugnot": 200000,
+      "locked_ugnot": 0,
+      "refunded_ugnot": 0
+    },
+    "activate": {
+      "height": 2350637,
+      "tx": "fa1d0668a1d7e8093947b4957c75b3332dc23c52fbe187910cf9fabf789c4bde",
+      "approver_fee_ugnot": 149070,
+      "approved_height": 2349714,
+      "content_hash": "6570227e0d22fd5b819834a2a7e56ea306880d441b2680210e07145308222445",
+      "storage_bytes": 158776,
+      "locked_ugnot": 15877600
+    },
+    "ZapInBlocks": {
+      "height": 2350665,
+      "gas": 490320238,
+      "tx": "a733d41e7928e408dc8063e536e389b510afe8e80f564d3842ddb5da917cb967",
+      "action": "ZapInBlocks",
+      "caller": "g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8",
+      "output": "(1 uint64)\n(\"nfts:1613,1614,1615\" string)\n(53466 int64)\n(217491 int64)\n(0 int64)\n(0 int64)",
+      "strategy": "1",
+      "ids": [
+        "1613",
+        "1614",
+        "1615"
+      ],
+      "fee_ugnot": 541000,
+      "locked_ugnot": 4564000,
+      "refunded_ugnot": 0
+    },
+    "ZapOutMany": {
+      "height": 2350677,
+      "gas": 369137915,
+      "tx": "e7dc06ab55def2e9bfe8f49484767ac68190741918b3fce082259d3510a47568",
+      "action": "ZapOutMany",
+      "caller": "g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8",
+      "output": "(undefined)\n\n(undefined)\n\n(undefined)\n\n(99517 int64)\n(0 int64)",
+      "ids": [
+        "1613",
+        "1614",
+        "1615"
+      ],
+      "fee_ugnot": 407000,
+      "locked_ugnot": 880100,
+      "refunded_ugnot": 645100
+    }
+  }
+}

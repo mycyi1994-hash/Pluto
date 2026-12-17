@@ -1,33 +1,43 @@
 # Funnel
 
-**A Gno.land realm that turns one token into a GnoSwap liquidity position.**
+**Split one token across GnoSwap price ranges. Save the allocation on Gno.land and exit the positions together.**
 
-[Mainnet v9 on gnoweb](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9) · [Verify six mainnet receipts](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#proof) · [Watch the 98-second narrated demo](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/funnel-v9.mp4) · [Open the read-only Studio](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/)
+[Mainnet v11](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11) · [Strategy #1](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11:strategy?id=1) · [On-chain source](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11$source) · [Onyx v11](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11) · [Receipts and costs](docs/V11.md) · [API](docs/API.md) · [Security](SECURITY.md)
 
-Choose a range and approve the input token. In one `ZapIn` call, Funnel calculates the swap, mints an NFT to your wallet and refunds what the pool didn't use. Gno.land restricts `MsgRun` on mainnet. The realm composes these steps for ordinary accounts. Its native gnoweb forms also support adding funds, reinvesting fees, moving ranges and exiting to one token.
+The deployment wallet supplied 0.1 wugnot to one GnoSwap pool on **gnoland-1**. Funnel made one swap, minted NFTs #1613, #1614, #1615 and recorded the weights on-chain. The same wallet later withdrew all three positions in one transaction. The owner kept the empty NFTs. The strategy can still be copied at a fresh price.
 
-[Deployed source](https://github.com/mycyi1994-hash/Pluto/tree/e15a2ec884d16e3bc03da08ed565560b665ae9d5/gno/r/funnel) · [Onyx v9](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9) · [Transaction hashes](#verified-on-mainnet) · [Studio and SDK](web/README.md) · [Mobile view](docs/images/studio-mobile.png) · [Video file](web/public/funnel-v9.mp4)
+### Verify Funnel v11 in 90 seconds
 
-![Studio showing the mainnet pool and a single-range quote for 2 wugnot](docs/images/studio.png)
+1. Open [strategy #1](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11:strategy?id=1). Compare the original tick range and three NFT IDs with the entry at block [2350665](https://rpc.gno.land/tx?hash=0xa733d41e7928e408dc8063e536e389b510afe8e80f564d3842ddb5da917cb967).
+2. Select **Copy to planner**. The [planner](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11:blocks?asset=wugnot&amount=100000&range=1000&weights=1,4,1) requotes the original 1 / 4 / 1 allocation using today's price. Viewing a quote needs no wallet. Leave the approval and transaction forms untouched.
+3. Inspect the group exit at block [2350677](https://rpc.gno.land/tx?hash=0xe7dc06ab55def2e9bfe8f49484767ac68190741918b3fce082259d3510a47568). It paid 0.099517 wugnot. The original NFT IDs now have zero liquidity. The displayed in-range percentage models the original allocation. It does not track the current balance.
 
-### Verify Funnel in 90 seconds
-
-[Watch the narrated mainnet walkthrough](docs/demo/funnel-judge-tour.mp4) · [Transcript](docs/demo/funnel-judge-tour.md) · [Decoded v9 transactions](docs/evidence/mainnet-v9-calls.json)
-
-```text
-One approved token → Funnel.ZapIn → GnoSwap router → position mint
-                           ↓                                ↓
-                     unused tokens  →  your wallet  ←  position NFT
+```sh
+python3 -B scripts/verify_v11.py --network mainnet
 ```
 
-Start with steps 1 and 2. Steps 3 and 4 explore separate testnet and experimental paths.
+Example output from the public RPC check
 
-1. **Simulate a deposit.** Studio opens on Mainnet in Single range mode. Leave 2 wugnot at ±10% and select **Simulate only**. Inspect the v9 ZapIn call, simulated NFT, gas and unused balances. The hosted build has no wallet connection, signing or broadcast code.
-2. **Read the chain.** In Positions, #1604 and #1606 exited to wugnot. Rebalancing moved #1605 into #1606. Open **Proof → Verify receipts** to compare six historical v9 transactions from the deployment account with public mainnet RPC. The exit estimates were recorded off-chain. [See a recorded verification](docs/images/mainnet-receipts.png).
-3. **Manage a testnet position.** In Positions choose **Try Onyx position #51 → Manage**. Preview a tighter range or compare the fees available to compound with the network cost. The example depends on the position remaining active. Compound succeeded on Onyx. On mainnet, a separate attempt correctly reverted because there were no fees.
-4. **Explore experimental Blocks.** Choose Blocks, drag a bar or mirror the distribution and change the price in Compare. Each funded range gets its own NFT. The v9 `MakePlan` query supplies market data. The client builds a direct GnoSwap batch outside the v9 index. [Try a three-block strategy](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#strategy=0.1000.20-80-20) on Onyx. The nine-block checks on both networks were unsigned simulations.
+```text
+gnoland-1 strategy 1 opened and closed 1613, 1614, 1615
+```
 
-**[Funnel v11 on Onyx](docs/V11.md)** executed a three-range deposit in one realm call. [Strategy #1](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11:strategy?id=1) records the 1/4/1 weights and NFTs #55–57. A second transaction exited all three. Run `python3 -B scripts/verify_v11.py --network onyx` to verify the package, activation, approvals and round trip. Mainnet remains on v9. The hosted Studio and six receipts cover v9. The [security notes](SECURITY.md) distinguish these versions. The wallet-enabled local app is available with Node 24 and `cd web && npm ci && npm run dev`. Contracts are unaudited.
+The verifier checks [12 pinned files](scripts/funnel-v11.sha256), the activation hash, signed call arguments, approvals, token transfers and GnoSwap position events. The same check accepts `--network onyx`. It trusts RPC for inclusion and execution. No key is required.
+
+### What to inspect
+
+| Question | Evidence | Scope |
+| --- | --- | --- |
+| Does the deployed code perform the work? | [Entry and exit](docs/evidence/mainnet-v11.json) · [settlement checks](scripts/verify_v11.py) | Two v11 actions verified with funds. Five other write paths are outside this run |
+| Can someone try it? | [Native planner](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11:blocks?asset=wugnot&amount=100000&range=1000&weights=1,4,1) and [strategy view](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11:strategy?id=1) | Reading and copying need no signature. Approvals and execution spend funds |
+| What is specific to Gno? | [Strategy record](gno/r/funnel/strategy.gno) · [reader realm example](gno/r/strategyreader/reader.gno) | Another realm can read the stored recipe and request a new plan. The reader example is local |
+| Can a reviewer reproduce it? | [Per-NFT amounts and network costs](docs/V11.md) · [API and commands](docs/API.md) | Same source on Onyx and mainnet. The testnet has its own IDs and receipts |
+
+Gno.land restricts mainnet `MsgRun`. Funnel puts swap sizing, minting, refunds and ownership checks into a public realm call. In this run, the entry batched one token approval and one call. The exit batched three NFT approvals and one call. A different wallet may prompt separately. The mainnet entry and exit cost 0.948000 GNOT in fees plus 4.799000 GNOT in net storage deposits. This small test demonstrates execution, with no claim of lower fees or profitable returns. The contracts are unaudited.
+
+### Historical v9 Studio and single-range examples
+
+The [public Studio](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/), [six historical receipts](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#proof) and [98-second film](docs/demo/funnel-judge-tour.mp4) cover v9. Its Blocks mode builds a direct GnoSwap batch. The **v11** transaction evidence above comes from the realm itself. For v11 calls and approval addresses use the [current API guide](docs/API.md). Older addresses and CLI examples below belong to prior releases.
 
 ### Verify the release
 
@@ -37,7 +47,7 @@ The deployed [v9 realm source](https://github.com/mycyi1994-hash/Pluto/tree/e15a
 - Run `cd web && npm ci && npm run test:mainnet` with Node 24 to verify the six historical transactions, simulate a single v9 deposit and a nine-range GnoSwap batch, reconcile token totals and sample pool depth. Neither command requires a key.
 - [Review workflow and handoffs](docs/REVIEW.md)
 
-### Native Gno app
+### Native Gno app on v9
 
 Funnel is a Gno realm that makes GnoSwap concentrated liquidity a one-call
 affair:
@@ -65,9 +75,7 @@ Built for the Gnome Tavern hackathon on Gno.land.
 
 ## Why
 
-GnoSwap is where people actually use Gno.land mainnet: its staker, router,
-GNS and wugnot realms carry most of the chain's user transactions. Managing a
-concentrated-liquidity position there is a chore:
+Providing concentrated liquidity on GnoSwap requires several coordinated operations.
 
 | Without Funnel | With Funnel |
 | --- | --- |
@@ -81,7 +89,7 @@ Mainnet restricts `MsgRun` to governance addresses. Funnel lets an ordinary acco
 Wrapping GNOT is still a separate step: `wugnot.Deposit` asserts an origin
 call, so no realm can wrap GNOT on your behalf.
 
-## Use it
+## Use the v9 examples
 
 The realm's pages do the work: each one reads the pool live and renders a form
 already filled with the numbers, including the tick you were quoted.
@@ -172,21 +180,23 @@ dependency on Funnel and can be imported on its own.
 
 | Network | Realm | Math package |
 | --- | --- | --- |
+| Mainnet (`gnoland-1`) | [v11](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11) · published [2349714](https://rpc.gno.land/tx?hash=0x9e734ec5f44148b31af930a021098f572a68ce5664b8588a41a7ec84136cb5be) · activated [2350637](https://rpc.gno.land/tx?hash=0xfa1d0668a1d7e8093947b4957c75b3332dc23c52fbe187910cf9fabf789c4bde) | [zapmath/v3](https://gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3) |
+| Onyx (`onyx-1`) | [v11](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11) · [receipts](docs/evidence/onyx-v11.json) | [zapmath/v3](https://onyx.testnets.gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3) |
 | Onyx testnet (`onyx-1`) | [`gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9`](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9) | [`gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3`](https://onyx.testnets.gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3) |
 | Mainnet (`gnoland-1`) | [`gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9`](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9): deployed (tx `jgap+HLz/7DGhFBZj7khIZZGcm9vzFleGJMB5Lf0QyU=`, height 2324394), passed GPAS review, **live** | [`gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3`](https://gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3): deployed (tx `wSxlcmMpyK1NtewLaaA+7dvvESszPJe7zgfAckz4v2o=`, height 2324393), passed GPAS |
 
-Mainnet uses the same code as Onyx v9 (git commit `e15a2ec`, deployed by `scripts/deploy_mainnet.sh`). Mainnet GPAS sent it to manual
+Mainnet v9 uses the same code as Onyx v9 (git commit `e15a2ec`, deployed by `scripts/deploy_mainnet.sh`). Mainnet GPAS sent it to manual
 review; it was approved and went live on 2026-12-16.
 
 Funnel v9's Onyx address (approve this one on Onyx): `g1qcha9v2kvszu46qpacmhtm0sxzch00rmflq9dk`.
-Studio uses v9 on Onyx and mainnet. Package paths are permanent. v9 adds
+The default Studio build uses v9 on Onyx and mainnet. Package paths are permanent. v9 adds
 `Compound` and `AddTo` to v8. v8 was v7 plus two hardening fixes from a final review: calls that carry native GNOT are rejected (GNOT
 sent with a call could otherwise be left in the realm), and error text shown on the planning
 pages is rendered as inline code, so a crafted link cannot inject markdown or a fake link.
 
 ### Verified on mainnet
 
-Real transactions on `gnoland-1` against GnoSwap's wugnot/GNS 0.3% pool. After them Funnel's
+Historical v9 transactions on `gnoland-1` against GnoSwap's wugnot/GNS 0.3% pool. After them Funnel's
 wugnot and GNS balances were zero and each NFT was returned to the owner. Exits left the NFTs empty.
 
 | Tx | Call | Result | Gas |
@@ -350,15 +360,17 @@ passed. If your package is stuck, check `Render` for that pattern.
 
 ## Layout
 
-```
-gno/p/zapmath   pure math package: ticks, ranges, one- and two-token swap shares, quotes
-gno/r/funnel    the realm
-                  funnel.gno     ZapIn, MakePlan, shared mint/refund, stats, PositionsOf
-                  zapout.gno     ZapOut, MakeExitPlan, NFT and swap helpers
-                  rebalance.gno  Rebalance, MakeRebalancePlan
-                  render.gno     home, quote, wallet, exit and rebalance pages
-docs/           screenshots and the demo video
-scripts/        deploy and verify on mainnet with gnokey; q.py / ev.py query a node (qrender, qeval)
-```
+The [v11 source manifest](scripts/funnel-v11.sha256) lists eleven Gno files and one module file. Unit tests are excluded from deployment.
 
-Funnel is an independent project. It is not run or endorsed by Gno.land or GnoSwap.
+| Path | Responsibility |
+| --- | --- |
+| `gno/p/zapmath/` | Shared integer tick and quote math |
+| `gno/r/funnel/gnomod.toml` | v11 module identity |
+| `funnel.gno`, `liquidity.gno` | Single entry, quote, approvals, accounting, liquidity and settlement checks |
+| `blocks.gno`, `strategy.gno` | Integer budget splits, aggregate swap, range funding, mint checks and strategy index |
+| `zapout.gno`, `rebalance.gno`, `compound.gno` | Single and group exits, replacement, compounding and top-ups |
+| `render.gno`, `design.gno`, `pages.gno`, `catalog.gno` | Routing, native UI helpers, forms, strategy lookup and copying |
+| `gno/r/strategyreader/` | Local integration example |
+| `web/`, `docs/`, `scripts/` | Studio, release evidence and verification tools |
+
+Funnel is independent of Gno.land and GnoSwap.

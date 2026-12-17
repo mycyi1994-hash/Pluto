@@ -41,3 +41,26 @@ class VerifyV11Tests(unittest.TestCase):
         self.assertEqual(costs([refund, {**refund, 'refund_withheld': True}])['refunded_ugnot'], 10000)
         with self.assertRaises(ValueError):
             costs([{**refund, 'fee_refund': '10000other'}])
+
+    def test_settlement_rejects_changed_refunds_and_residual_allowances(self):
+        from verify_v11 import check_transfers
+
+        def event(kind, **values):
+            return {'pkg_path': 'gno.land/p/nt/grc20/v0', 'type': kind,
+                    'attrs': [{'key': k, 'value': v} for k, v in values.items()]}
+
+        def send(sender, receiver, value):
+            return event('Transfer', **{'from': sender, 'to': receiver,
+                                        'token': X + '.0000000', 'value': value})
+
+        def approval(value):
+            return event('Approval', owner=SPENDER, spender='pool',
+                         token=X + '.0000000', value=value)
+
+        events = [send(CREATOR, SPENDER, '100'), approval('100'),
+                  send(SPENDER, 'pool', '96'), approval('0'), send(SPENDER, CREATOR, '4')]
+        check_transfers(events, {X: -96, Y: 0})
+        for changed in (events[:-1], events + [approval('1')],
+                        events[:-1] + [send(SPENDER, 'other', '4')]):
+            with self.assertRaises(ValueError):
+                check_transfers(changed, {X: -96, Y: 0})

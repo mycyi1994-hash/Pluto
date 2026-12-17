@@ -1,0 +1,21 @@
+{
+  "network": "gnoland-1",
+  "path": "gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11",
+  "source": "Off-chain pre-sign simulations. Quantities can be compared with the signed receipts. Gas estimates vary with state.",
+  "previews": {
+    "ZapInBlocks": {
+      "output": "(1 uint64)\n(\"nfts:1613,1614,1615\" string)\n(53466 int64)\n(217491 int64)\n(0 int64)\n(0 int64)",
+      "gas": 491003193,
+      "ref_tick": "14076",
+      "deadline": 1797522041,
+      "subsequent_tx": "a733d41e7928e408dc8063e536e389b510afe8e80f564d3842ddb5da917cb967"
+    },
+    "ZapOutMany": {
+      "output": "(undefined)\n\n(undefined)\n\n(undefined)\n\n(99517 int64)\n(0 int64)",
+      "gas": 369139376,
+      "ref_tick": "14076",
+      "deadline": 1797522087,
+      "subsequent_tx": "e7dc06ab55def2e9bfe8f49484767ac68190741918b3fce082259d3510a47568"
+    }
+  }
+}

@@ -94,6 +94,73 @@ def verify_calls(messages, row):
         require(calls[:-1] == [(NFT, 'Approve', [SPENDER, i]) for i in row['ids']], 'Wrong NFT approval')
 
 
+def event_rows(events, package, kind):
+    for event in events:
+        if event.get('pkg_path') == package and event.get('type') == kind:
+            attrs = {a['key']: a['value'] for a in event['attrs']}
+            require(len(attrs) == len(event['attrs']), 'Ambiguous event attribute')
+            yield attrs
+
+
+def check_transfers(events, wallet_delta):
+    # GRC20 event identifiers append an instance number to the registry key.
+    grc20 = 'gno.land/p/nt/grc20/v0'
+    assets = {key + '.0000000': key for key in (X, Y)}
+    ledger = {who: {X: 0, Y: 0} for who in (SPENDER, CREATOR)}
+    for e in event_rows(events, grc20, 'Transfer'):
+        if e['from'] not in ledger and e['to'] not in ledger:
+            continue
+        require(e['token'] in assets and e['value'].isdigit(), 'Unexpected transfer')
+        key, amount = assets[e['token']], int(e['value'])
+        for who, sign in ((e['from'], -1), (e['to'], 1)):
+            if who in ledger:
+                ledger[who][key] += sign * amount
+    require(ledger[SPENDER] == {X: 0, Y: 0}, 'Funnel token balances changed')
+    require(ledger[CREATOR] == wallet_delta, 'Wallet delta disagrees with return values')
+    latest = {(e['token'], e['spender']): e['value']
+              for e in event_rows(events, grc20, 'Approval') if e['owner'] == SPENDER}
+    require(latest and all(v == '0' for v in latest.values()), 'Temporary approval not cleared')
+
+
+def verify_settlement(events, row):
+    """Check these two recorded three-range calls against independent GnoSwap events."""
+    entry = row['action'] == 'ZapInBlocks'
+    ids = row['ids']
+    moves = list(event_rows(events, 'gno.land/r/gnoswap/position/v1',
+                            'Mint' if entry else 'DecreaseLiquidity'))
+    require([m['lpPositionId'] for m in moves] == ids, 'Position events disagree with NFT list')
+    for m in moves:
+        require(m['prevRealm'] == FUNNEL and m['poolPath'] == X + ':' + Y + ':3000'
+                and int(m['liquidityDelta']) > 0, 'Unexpected liquidity change')
+        if entry:
+            require(m['mintTo'] == CREATOR and m['positionLiquidity'] == m['liquidityDelta'],
+                    'Unexpected mint recipient or liquidity')
+        else:
+            require(m['positionLiquidity'] == '0', 'Incomplete withdrawal')
+    transfers = [e for e in event_rows(events, 'gno.land/p/nt/grc721/v0', 'Transfer')
+                 if e['token'] == NFT + '.GNFT.0000000']
+    for token in ids:
+        owners = [e['to'] for e in transfers if e['tokenId'] == token]
+        require(owners and owners[-1] == CREATOR, 'NFT did not return to owner')
+        if not entry:
+            require(owners == [SPENDER, CREATOR], 'Unexpected NFT transfer sequence')
+    swaps = list(event_rows(events, 'gno.land/r/gnoswap/router/v2', 'ExactInSwap'))
+    require(len(swaps) == 1 and swaps[0]['prevRealm'] == FUNNEL
+            and (swaps[0]['input'], swaps[0]['output']) == ((X, Y) if entry else (Y, X)),
+            'Expected one aggregate swap')
+    amounts = [int(x) for x in re.findall(r'\((\d+) int64\)', row['output'])]
+    if entry:
+        sold, received, left_x, left_y = amounts
+        require((sold, received) == (int(swaps[0]['resultInputAmount']), int(swaps[0]['resultOutputAmount'])),
+                'Swap amounts disagree')
+        require(sum(int(m['amount0']) for m in moves) + sold + left_x == 100_000
+                and sum(int(m['amount1']) for m in moves) + left_y == received, 'Unreconciled mints')
+        check_transfers(events, {X: left_x - 100_000, Y: left_y})
+    else:
+        paid, dust = amounts
+        check_transfers(events, {X: paid, Y: dust})
+
+
 def inspect(payload, txid, kind):
     raw = b64decode(payload['tx'], validate=True)
     require(digest(payload['hash']) == txid == sha256(raw).hexdigest(), 'Wrong transaction hash')
@@ -117,6 +184,7 @@ def inspect(payload, txid, kind):
         row = read_receipt(payload, txid, FUNNEL)
         require(row['action'] == kind and row['caller'] == CREATOR, 'Wrong operation')
         verify_calls(messages, row)
+        verify_settlement(base.get('Events') or [], row)
     return dict(**row, fee_ugnot=fee, **costs(base.get('Events')))
 
 
