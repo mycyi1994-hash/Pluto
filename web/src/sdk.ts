@@ -127,7 +127,9 @@ export function snapshot(network: Network, range: number) {
   return {
     ...m,
     when: data.when,
-    lower: range ? -round(-m.tick - Math.floor(Math.log1p(-range / 10000) / Math.log(1.0001))) : -887220,
+    lower: range
+      ? -round(-m.tick - Math.floor(Math.log1p(-range / 10000) / Math.log(1.0001)))
+      : -887220,
     upper: range ? round(m.tick + Math.ceil(Math.log1p(range / 10000) / Math.log(1.0001))) : 887220,
   }
 }
@@ -136,7 +138,9 @@ export function readError(error: unknown) {
   if (error.name === 'TimeoutError' || error.name === 'AbortError')
     return 'The network took too long to respond. Please retry.'
   if (
-    /failed to fetch|networkerror|fetch failed|load failed|network request failed/i.test(error.message)
+    /failed to fetch|networkerror|fetch failed|load failed|network request failed/i.test(
+      error.message,
+    )
   )
     return 'Can’t reach the network. Check your connection and retry.'
   const message = error.message
@@ -177,13 +181,16 @@ export class Gno {
     return contracts[this.version]
   }
   async query(data: string, path = 'vm/qeval') {
-    const hex = Array.from(new TextEncoder().encode(data), (n) => n.toString(16).padStart(2, '0')).join(
-      '',
-    )
+    const hex = Array.from(new TextEncoder().encode(data), (n) =>
+      n.toString(16).padStart(2, '0'),
+    ).join('')
     const timeout = AbortSignal.timeout(11000)
     const res = await fetch(
       networks[this.network].rpc + '/abci_query?path=%22' + path + '%22&data=0x' + hex,
-      { cache: 'no-store', signal: this.signal ? AbortSignal.any([this.signal, timeout]) : timeout },
+      {
+        cache: 'no-store',
+        signal: this.signal ? AbortSignal.any([this.signal, timeout]) : timeout,
+      },
     )
     verify(res.ok, 'RPC unavailable. Retry shortly.')
     const b = (await res.json()).result?.response?.ResponseBase
@@ -304,15 +311,21 @@ export class Gno {
     }
   }
   async depth(
-    m: Market,
+    m: Pick<Market, 'tick' | 'lower' | 'upper' | 'spacing'>,
     onSnapshot?: (
       sample: (lower: number, upper: number) => { tick: number; liquidity: bigint }[],
     ) => void,
+    path = pool,
   ) {
-    const read = (fn: string, ...args: number[]) => expr(gn + 'pool', fn, pool, ...args)
+    const read = (fn: string, ...args: number[]) => expr(gn + 'pool', fn, path, ...args)
     const lo = Math.max(m.lower, m.tick - 2500),
       hi = Math.min(m.upper, m.tick + 2500)
-    verify(m.spacing === 60 && lo <= m.tick && m.tick < hi)
+    verify(
+      (path === pool ? m.spacing === 60 : [1, 10, 60, 200].includes(m.spacing)) &&
+        lo <= m.tick &&
+        m.tick < hi &&
+        hi - lo <= m.spacing * 84,
+    )
     const [current, ticks] = await this.poolReads([
       read('GetLiquidity'),
       read('GetInitializedTicksInRange', lo, hi),
@@ -327,7 +340,9 @@ export class Gno {
     // The 5,000-tick cap and spacing bound this to at most three independent batches.
     const batches = []
     for (let i = 0; i < ticks.length; i += 32)
-      batches.push(this.poolReads(ticks.slice(i, i + 32).map((t) => read('GetTickLiquidityNet', +t))))
+      batches.push(
+        this.poolReads(ticks.slice(i, i + 32).map((t) => read('GetTickLiquidityNet', +t))),
+      )
     const changes = (await Promise.all(batches)).flat().map((v, i) => {
       verify(v.length === 1 && /^-?\d+$/.test(v[0]))
       return { tick: +ticks[i], delta: BigInt(v[0]) }
@@ -389,7 +404,7 @@ export class Gno {
     // Removed ticks can make the fee query fail first on a closed NFT.
     const v = await this.values(expr(this.contract.realm, 'MakeCompoundPlan', BigInt(id)))
     verify(
-      v.length === 14 && v[3] === pool && v[0] === id,
+      v.length === 14 && v[3] === pool && v[0] === id && ['true', 'false'].includes(v[2]),
       'Only active wugnot / GNS 0.30% positions are supported here.',
     )
     const [fees, amounts] = await Promise.all([
@@ -447,7 +462,13 @@ export class Gno {
 }
 export type Holding = Awaited<ReturnType<Gno['position']>>
 export type Account = Awaited<ReturnType<Gno['wallet']>>
-export type Settings = { amount: bigint; input: number; range: number; slip: number; weights: number[] }
+export type Settings = {
+  amount: bigint
+  input: number
+  range: number
+  slip: number
+  weights: number[]
+}
 // Reconcile every range against our independent integer split. Never trust
 // RPC-supplied tick edges, deposit amounts, asset keys or a stale price.
 export function checkedBlocks(v: string[], m: Market, s: Settings) {
@@ -505,7 +526,10 @@ export async function estimate(api: Gno, s: Settings) {
   s = { ...s, weights: [...s.weights] }
   const at = Date.now(),
     { amount, input, range, slip, weights } = s
-  verify(Number.isInteger(slip) && slip >= 1 && slip <= 500, 'Slippage must be between 0.01% and 5%.')
+  verify(
+    Number.isInteger(slip) && slip >= 1 && slip <= 500,
+    'Slippage must be between 0.01% and 5%.',
+  )
   const m = await api.market(input, amount, range)
   const native = weights.length > 1 && api.version === 'v11'
   const direct = weights.length > 1 && !native
@@ -631,7 +655,9 @@ function prepare(wallet: Account, input: number, amount: bigint, direct: boolean
     list.push(call(wallet.owner, tok(0), 'Deposit', [], need + 'ugnot'))
   }
   if (!direct && wallet.allow[input] < amount)
-    list.push(call(wallet.owner, tok(input), 'Approve', [contracts[wallet.version].address, amount]))
+    list.push(
+      call(wallet.owner, tok(input), 'Approve', [contracts[wallet.version].address, amount]),
+    )
   return list
 }
 // Addresses derived by Gno's DerivePkgCryptoAddr for the canonical pool and router.
@@ -672,7 +698,16 @@ export function depositCalls(q: Quote, w: Account) {
   if (!q.direct)
     return [
       ...list,
-      call(who, contracts[w.version].realm, 'ZapIn', [a, amount, b, 3000, range, q.m.tick, slip, end]),
+      call(who, contracts[w.version].realm, 'ZapIn', [
+        a,
+        amount,
+        b,
+        3000,
+        range,
+        q.m.tick,
+        slip,
+        end,
+      ]),
     ]
   const approve = (i: number, to: string, n: bigint) => call(who, tok(i), 'Approve', [to, n])
   const x = q.rows.reduce((s, r) => s + r.x, 0n),
@@ -770,7 +805,10 @@ export function exitManyCalls(
     'Select 2 to 9 distinct positions at the same price.',
   )
   const approvals = positions.flatMap((p) =>
-    manageCalls(p, w, 'ZapOut', { input, slip, range: 0, amount: 0n, weights: [100] }, at).slice(0, -1),
+    manageCalls(p, w, 'ZapOut', { input, slip, range: 0, amount: 0n, weights: [100] }, at).slice(
+      0,
+      -1,
+    ),
   )
   return [
     ...approvals,
@@ -818,7 +856,7 @@ export async function identity(a: Adena, n: Network) {
   verify(who && validAddress(who) && acc.status === 'success', 'Unlock Adena and reconnect.')
   return who
 }
-export async function sign(a: Adena, n: Network, calls: Call[], at: number) {
+export async function sign(a: Adena, n: Network, calls: Call[], at: number, signal?: AbortSignal) {
   verify(!onyxWallet || n === 'Onyx', 'Testnet build cannot sign mainnet transactions.')
   verify(
     calls.every(
@@ -829,6 +867,7 @@ export async function sign(a: Adena, n: Network, calls: Call[], at: number) {
     'Unexpected deployment.',
   )
   const who = await identity(a, n)
+  signal?.throwIfAborted()
   deadline(at)
   verify(
     calls.length && calls.every((m) => m.value.caller === who),

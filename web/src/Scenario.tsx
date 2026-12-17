@@ -1,3 +1,4 @@
+import { Coin } from './Assets'
 import { motionOK } from './Motion'
 import { useId, useMemo, useRef } from 'react'
 import { scenario, type Band } from './math'
@@ -5,7 +6,9 @@ import { scenario, type Band } from './math'
 export const valueText = (value: number) =>
   value.toLocaleString('en-US', {
     notation:
-      Math.abs(value) >= 1e9 || (value !== 0 && Math.abs(value) < 0.000001) ? 'scientific' : 'standard',
+      Math.abs(value) >= 1e9 || (value !== 0 && Math.abs(value) < 0.000001)
+        ? 'scientific'
+        : 'standard',
     maximumFractionDigits: Math.abs(value) < 1 ? 6 : 4,
   })
 export const percent = (x: number, digits = 1) => Number(x.toFixed(digits)) + '%'
@@ -104,7 +107,10 @@ export function Simulator({ rows, p, move, setMove }: MoveProps & { rows: Band[]
       )
       const to = next + 50
       const at = Math.max(0, Math.min(100, from))
-      const steps = Array.from({ length: Math.abs(to - at) + 1 }, (_, i) => at + Math.sign(to - at) * i)
+      const steps = Array.from(
+        { length: Math.abs(to - at) + 1 },
+        (_, i) => at + Math.sign(to - at) * i,
+      )
       cancel()
       const options = { duration: 280, easing: 'cubic-bezier(.25,.64,.3,1)' }
       el.animate(
@@ -142,7 +148,13 @@ export function Simulator({ rows, p, move, setMove }: MoveProps & { rows: Band[]
             </div>
           </div>
           <div className="scenario-plot">
-            <svg aria-hidden width="100%" height="100%" viewBox="0 0 600 200" preserveAspectRatio="none">
+            <svg
+              aria-hidden
+              width="100%"
+              height="100%"
+              viewBox="0 0 600 200"
+              preserveAspectRatio="none"
+            >
               <defs>
                 <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
                   <stop stopColor="#caff1a" stopOpacity=".2" />
@@ -214,10 +226,46 @@ export function Simulator({ rows, p, move, setMove }: MoveProps & { rows: Band[]
           <small>{valueText(sim.active)} GNS of starting capital</small>
         </div>
       </div>
+      <Composition sim={sim} rows={rows} />
       <p className="analysis-note">
-        Drag the chart to test a price move. Each block starts at the pool ratio. Fees, gas and rewards
-        are excluded.
+        Drag the chart to test a price move. Each block starts at the pool ratio. Fees, gas and
+        rewards are excluded.
       </p>
+    </div>
+  )
+}
+
+export function Composition({ sim, rows }: { sim: ReturnType<typeof scenario>; rows: Band[] }) {
+  const share = sim.value ? Math.min(100, (100 * sim.token0 * sim.next) / sim.value) : 0
+  return (
+    <div className="model-assets">
+      <div className="asset-split">
+        <span>
+          <Coin i={0} />
+          {valueText(sim.token0)} wugnot
+        </span>
+        <span>
+          <Coin i={1} />
+          {valueText(sim.token1)} GNS
+        </span>
+      </div>
+      <div
+        className="asset-meter"
+        role="img"
+        aria-label={'Value mix ' + percent(share) + ' wugnot, ' + percent(100 - share) + ' GNS'}
+      >
+        <i style={{ width: share + '%' }} />
+      </div>
+      <div className="range-lights">
+        <div aria-hidden>
+          {rows.map((r) => (
+            <i key={r.index} data-lit={sim.activeIndices.includes(r.index)} />
+          ))}
+        </div>
+        <b>
+          {sim.activeIndices.length} / {rows.length} in range
+        </b>
+      </div>
     </div>
   )
 }

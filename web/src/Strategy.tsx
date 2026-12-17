@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Bookmark, Link2, Trash2, X } from 'lucide-react'
-import { fmt } from './math'
-import { labels } from './sdk'
+import { decodeMint } from './tracking'
+import { num } from './Assets'
+import { price, fmt } from './math'
+import { Gno, estimate, poolPrice, readError, validID, networks, type Network, labels } from './sdk'
 import {
   decodeStrategy,
   encodeStrategy,
@@ -27,7 +29,10 @@ function Preview({ data }: { data: StrategyData }) {
         style={weights.length === 16 ? { gap: '2%' } : undefined}
       >
         {weights.map((weight, i) => (
-          <span key={i} style={{ height: (100 * weight) / maximum + '%', opacity: weight ? 1 : 0.25 }} />
+          <span
+            key={i}
+            style={{ height: (100 * weight) / maximum + '%', opacity: weight ? 1 : 0.25 }}
+          />
         ))}
       </span>
       <span>
@@ -41,7 +46,13 @@ function Preview({ data }: { data: StrategyData }) {
   )
 }
 
-export function Strategy({ data, onApply }: { data: StrategyData; onApply: (s: StrategyData) => void }) {
+export function Strategy({
+  data,
+  onApply,
+}: {
+  data: StrategyData
+  onApply: (s: StrategyData) => void
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const manualLink = useRef<HTMLInputElement>(null)
   const [visible, setVisible] = useState(false)
@@ -87,8 +98,8 @@ export function Strategy({ data, onApply }: { data: StrategyData; onApply: (s: S
       show('Could not update browser storage. Check your privacy settings.')
     }
   }
-  async function copy() {
-    const link = strategyLink(window.location.href, data)
+  async function copy(plan: StrategyData = data) {
+    const link = strategyLink(window.location.href, plan)
     if (!link) return show('Open Studio over HTTP or HTTPS to share a link.')
     try {
       await navigator.clipboard.writeText(link)
@@ -149,7 +160,7 @@ export function Strategy({ data, onApply }: { data: StrategyData; onApply: (s: S
             </div>
             <p>
               {hash
-                ? 'Links include the amount, token, network, range and weights. Your wallet address and approvals stay private.'
+                ? 'Shared links contain the plan only. Wallet details stay private.'
                 : !data.amount
                   ? 'Enter a positive amount with up to six decimal places to save or share.'
                   : 'Draw at least one block to save or share this strategy.'}
@@ -163,11 +174,22 @@ export function Strategy({ data, onApply }: { data: StrategyData; onApply: (s: S
                 <Bookmark size={16} />
                 {saved ? 'Saved' : 'Save'}
               </button>
-              <button type="button" disabled={!hash} onClick={copy}>
+              <button type="button" disabled={!hash} onClick={() => copy()}>
                 <Link2 size={16} />
                 Copy link
               </button>
             </div>
+            {networks[data.network].version === 'v11' && (
+              <ChainImport
+                key={data.network}
+                network={data.network}
+                copy={copy}
+                apply={(plan) => {
+                  dialog.current?.close()
+                  onApply(plan)
+                }}
+              />
+            )}
             <small role="status">{message}</small>
             {manual && (
               <input
@@ -215,5 +237,124 @@ export function Strategy({ data, onApply }: { data: StrategyData; onApply: (s: S
           document.body,
         )}
     </>
+  )
+}
+
+function ChainImport({
+  network,
+  apply,
+  copy,
+}: {
+  network: Network
+  apply: (s: StrategyData) => void
+  copy: (s: StrategyData) => void
+}) {
+  const [id, change] = useState('1')
+  const [status, setStatus] = useState('')
+  const [result, show] = useState<{
+    plan: StrategyData
+    spot: number
+    original: number
+    x: bigint
+    y: bigint
+  }>()
+  const job = useRef<AbortController | null>(null)
+  useEffect(() => () => job.current?.abort(), [])
+  function clear() {
+    job.current?.abort()
+    show(undefined)
+    setStatus('')
+  }
+  async function load() {
+    if (!validID(id)) return
+    clear()
+    const active = new AbortController()
+    job.current = active
+    const api = new Gno(network, active.signal)
+    setStatus('Reading strategy…')
+    try {
+      const mint = decodeMint(id, await api.values(api.contract.realm + '.GetStrategy(' + id + ')'))
+      const scale = Math.max(1, Math.floor(80 / Math.max(...mint.weights)))
+      const plan = {
+        network,
+        amount: mint.amount,
+        range: mint.band,
+        input: mint.input,
+        weights: mint.weights.map((w) => w * scale),
+      }
+      if (!encodeStrategy(plan))
+        throw Error('This strategy uses a custom price width outside the Studio presets.')
+      const q = await estimate(api, { ...plan, slip: 100 })
+      if (active.signal.aborted) return
+      show({
+        plan,
+        spot: poolPrice(q.m),
+        original: price(mint.tick),
+        x: q.rows.reduce((v, r) => v + r.x, 0n),
+        y: q.rows.reduce((v, r) => v + r.y, 0n),
+      })
+      setStatus('')
+    } catch (e) {
+      if (!active.signal.aborted) setStatus(readError(e))
+    }
+  }
+  return (
+    <details
+      className="chain-import"
+      onToggle={(e) => {
+        if (!e.currentTarget.open) clear()
+      }}
+    >
+      <summary>
+        Import on-chain strategy <span>{network} · v11</span>
+      </summary>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          load()
+        }}
+      >
+        <label>
+          Strategy #
+          <input
+            aria-label="On-chain strategy ID"
+            inputMode="numeric"
+            value={id}
+            onChange={(e) => {
+              clear()
+              change(e.target.value)
+            }}
+            maxLength={20}
+          />
+        </label>
+        <button className="outline" disabled={!validID(id) || status === 'Reading strategy…'}>
+          Load preview
+        </button>
+      </form>
+      {status && <p aria-live="polite">{status}</p>}
+      {result && (
+        <div className="chain-result">
+          <Preview data={result.plan} />
+          <div className="row wrap">
+            <span>Entry tick price</span>
+            <b>≈ {num(result.original, 5)} GNS</b>
+          </div>
+          <div className="row wrap">
+            <span>New quote</span>
+            <b>{num(result.spot, 5)} GNS</b>
+          </div>
+          <div>
+            {fmt(result.x)} wugnot + {fmt(result.y)} GNS
+          </div>
+          <div className="strategy-actions">
+            <button onClick={() => apply(result.plan)}>Edit in Studio</button>
+            <button onClick={() => copy(result.plan)}>
+              <Link2 size={16} />
+              Copy strategy link
+            </button>
+          </div>
+        </div>
+      )}
+    </details>
   )
 }

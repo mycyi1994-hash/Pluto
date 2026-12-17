@@ -23,6 +23,7 @@ import { short, num } from './Assets'
 import { demoBuild } from './build'
 import { PositionList } from './PositionCard'
 import { StrategyCard } from './StrategyCard'
+import {Lab} from './Lab'
 import { DemoPortfolio } from './DemoPortfolio'
 import { PositionGuide } from './Release'
 import { type StrategyData } from './strategyData'
@@ -114,6 +115,7 @@ export function Portfolio(view: View) {
           </div>
           <DemoPortfolio />
           <div className="sample-links">
+            <Lab network={network} apply={view.copy} />
             <button className="link" onClick={proof}>
               Mainnet receipts <ArrowUpRight size={15} />
             </button>
@@ -408,6 +410,7 @@ function Singles({ owner, props, ids, exitID, remove }: View) {
               ),
             )
       props.review({
+        batch: positions,
         title: action === 'ZapOut' ? 'Exit to wugnot' : 'Reinvest fees',
         at,
         gas: 0.28 * group.length,

@@ -55,7 +55,7 @@ export function encode(calls: Call[], n: Network) {
     ...field(4, 'Funnel • ' + n),
   ])
 }
-function unpack(bytes: Uint8Array) {
+function unpack(bytes: Uint8Array, events?: Uint8Array[]) {
   const result = new Map<number, Uint8Array>()
   let i = 0
   function read() {
@@ -67,27 +67,53 @@ function unpack(bytes: Uint8Array) {
     }
     throw Error('Invalid simulation data')
   }
-  let gas = 0
+  let gas = 0,
+    withheld = false
   while (i < bytes.length) {
     const k = read(),
       index = Math.floor(k / 8)
     if (k % 8 === 0) {
       const v = read()
       if (index === 3) gas = v / 2
+      if (index === 4) withheld = v !== 0
     } else if (k % 8 === 2) {
       const len = read()
       if (i + len > bytes.length) throw Error('Incomplete simulation')
-      result.set(index, bytes.slice(i, i + len))
+      const part = bytes.slice(i, i + len)
+      if (index === 3) events?.push(part)
+      result.set(index, part)
       i += len
     } else throw Error('Unsupported simulation data')
   }
-  return { result, gas }
+  return { result, gas, withheld }
+}
+// ABCI ResponseBase.Events repeats field 3. Each event is an Any with a type URL
+// and a payload. Gross locks are needed before a refund can be relied on.
+export function storageEvents(events: Uint8Array[]) {
+  let locked = 0n,
+    released = 0n,
+    known = false
+  const decode = new TextDecoder()
+  for (const event of events) {
+    const envelope = unpack(event).result
+    const type = decode.decode(envelope.get(1))
+    if (type !== '/tm.StorageDepositEvent' && type !== '/tm.StorageUnlockEvent') continue
+    const { result, withheld } = unpack(envelope.get(2) ?? new Uint8Array())
+    const amount = /^(\d{1,19})ugnot$/.exec(decode.decode(result.get(2)))
+    if (!amount || BigInt(amount[1]) > MAX) throw Error('Invalid storage amount.')
+    known = true
+    if (type === '/tm.StorageDepositEvent') locked += BigInt(amount[1])
+    else if (!withheld) released += BigInt(amount[1])
+  }
+  return known ? { locked, released } : undefined
 }
 export async function simulate(network: Network, calls: Call[], signal?: AbortSignal) {
   const hex = Array.from(encode(calls, network), (n) => n.toString(16).padStart(2, '0')).join('')
   const url = networks[network].rpc + '/abci_query?path=%22.app/simulate%22&data=0x' + hex
   const r = await fetch(url, {
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(20000)])
+      : AbortSignal.timeout(20000),
     cache: 'no-store',
   })
   if (!r.ok) throw Error('Simulation unavailable (' + r.status + '). Try fewer blocks.')
@@ -95,14 +121,15 @@ export async function simulate(network: Network, calls: Call[], signal?: AbortSi
   if (!b?.Value || b.ResponseBase?.Error)
     throw Error(b?.ResponseBase?.Log?.slice(0, 180) || 'No simulation result.')
   const { result, gas } = unpack(Uint8Array.from(atob(b.Value), (s) => s.charCodeAt(0)))
-  const tx = unpack(result.get(1) ?? new Uint8Array()).result
+  const events: Uint8Array[] = []
+  const tx = unpack(result.get(1) ?? new Uint8Array(), events).result
   const decode = (id: number) => new TextDecoder().decode(tx.get(id))
   if (tx.has(1) || !Number.isSafeInteger(gas) || gas <= 0 || !result.has(1))
     throw Error(
       decode(4).split('success:false').at(-1)?.slice(0, 320) || 'Transaction simulation failed.',
     )
   const output = decode(2)
-  return { gas, output, ...execution(calls, output) }
+  return { gas, output, storage: storageEvents(events), ...execution(calls, output) }
 }
 
 // A successful ABCI envelope alone cannot tell the review how much was
@@ -111,7 +138,8 @@ export function execution(calls: Call[], output: string) {
   const mints = calls.filter((c) => c.value.func === 'Mint')
   let direct: { sold: bigint; received: bigint; usedX: bigint; usedY: bigint } | undefined
   let single:
-    { refundX: bigint; refundY: bigint; strategy?: string; sold?: bigint; received?: bigint } | undefined
+    | { refundX: bigint; refundY: bigint; strategy?: string; sold?: bigint; received?: bigint }
+    | undefined
   const strategyCall = calls.find((c) => c.value.func === 'ZapInBlocks')
   if (strategyCall) {
     const groups = [
@@ -162,11 +190,17 @@ export function execution(calls: Call[], output: string) {
       usedX = 0n,
       usedY = 0n
     if (swap) {
-      const route = output.slice(0, actual[0].index).match(/\("(\d+)" string\)\s+\("(\d+)" string\)/)
+      const route = output
+        .slice(0, actual[0].index)
+        .match(/\("(\d+)" string\)\s+\("(\d+)" string\)/)
       if (!route) throw Error('Missing simulated swap amounts.')
       sold = BigInt(route[1])
       received = BigInt(route[2])
-      if (sold !== BigInt(swap.value.args[2]) || received < BigInt(swap.value.args[5]) || received > MAX)
+      if (
+        sold !== BigInt(swap.value.args[2]) ||
+        received < BigInt(swap.value.args[5]) ||
+        received > MAX
+      )
         throw Error('Simulated swap outside the reviewed limits.')
     }
     for (const [i, m] of actual.entries()) {
@@ -233,7 +267,9 @@ export async function receipt(n: Network, hash: string, signal: AbortSignal) {
     if (!tx.tx) throw Error('Missing raw transaction.')
     const bytes = Uint8Array.from(atob(tx.tx), (ch) => ch.charCodeAt(0))
     const digest = await crypto.subtle.digest('SHA-256', bytes)
-    const actual = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+    const actual = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join(
+      '',
+    )
     if (actual !== hex.toLowerCase()) throw Error('Transaction content hash mismatch.')
     const base = tx.tx_result.ResponseBase
     if (base.Error) throw Error('Transaction reverted. Check the explorer for details.')

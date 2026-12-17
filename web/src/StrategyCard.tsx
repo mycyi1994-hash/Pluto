@@ -132,6 +132,8 @@ async function prepareWithdrawal(
         )
   return {
     title: 'Withdraw strategy',
+    group: fresh,
+    account,
     strategyId: mint.id,
     detail: 'Strategy #' + mint.id + ' · All remaining liquidity to ' + labels[input],
     calls,
@@ -262,7 +264,7 @@ function Allocation({ data }: { data: Strategy }) {
           return (
             <g key={i}>
               <rect
-                style={{animationDelay:i*28+'ms'}}
+                style={{ animationDelay: i * 28 + 'ms' }}
                 x={x}
                 y={61 - height}
                 width={unit - 4}
@@ -400,6 +402,11 @@ export function StrategyCard({ id, props, proof, copy, onInspect, exitID }: Card
   const spot = rows.find(({ p }) => p)?.p?.price
   const fees = totals && spot ? (Number(totals.f0) * spot + Number(totals.f1)) / 1e6 : 0
   const value = totals && spot ? (Number(totals.x) * spot + Number(totals.y)) / 1e6 + fees : 0
+  const activeRanges = rows.filter(({ p }) => p && containsSpot(p, p.tick))
+  const activeValue = activeRanges.reduce(
+    (n, { p }) => (p ? n + (Number(p.x + p.f0) * p.price + Number(p.y + p.f1)) / 1e6 : n),
+    0,
+  )
   const deposit = (
     <>
       {fmt(mint.amount)} <small>{labels[mint.input]}</small>
@@ -482,6 +489,23 @@ export function StrategyCard({ id, props, proof, copy, onInspect, exitID }: Card
         </div>
         <Allocation data={data} />
       </div>
+      {totals && !closed && !transferred && (
+        <div className="ownership-strip">
+          <span>
+            {!props.watch && props.wallet?.owner === mint.owner ? 'Your wallet' : 'Held by'}{' '}
+            <b>{short(mint.owner)}</b>
+          </span>
+          <span>
+            <b>
+              {activeRanges.length} / {open}
+            </b>{' '}
+            in range {value > 0 ? '· ' + num((100 * activeValue) / value, 1) + '% of value' : ''}
+          </span>
+          <span>
+            {fmt(totals.x + totals.f0)} wugnot · {fmt(totals.y + totals.f1)} GNS
+          </span>
+        </div>
+      )}
       {!totals && (
         <p className="sc-notice" role="status">
           {unknown ? 'Some ranges could not be verified.' : 'Pool price changed during this check.'}

@@ -87,7 +87,7 @@ class Fixture:
             def edge(j):
                 return 13020 + 60 * round(34 * j / len(self.ids))
             return [nft, owner, str(nft in self.approved).lower(), POOL, 0, 0, 0,
-                    edge(i), edge(i + 1), 0, TICK, '160155466601189517730967562219', liquidity, 0]
+                    edge(i), edge(i + 1), 0, TICK + int(self.change=='price'), '160155466601189517730967562219', liquidity, 0]
         if '.GetUnclaimedFee(' in q:
             return [20, 10]
         if '.GetPositionTokenBalances(' in q:
@@ -113,7 +113,7 @@ class Fixture:
                 'ResponseBase': {'Error': 'rejected', 'Log': 'Mock simulation rejected.'}}
         else:
             if path == 'bank/balances/' + OWNER:
-                raw = '49080800ugnot'
+                raw = '400ugnot' if self.change=='balance' else '49080800ugnot'
             else:
                 fields = self.query(data.decode())
                 if fields is None:
@@ -198,8 +198,21 @@ def check_review(page, fixture):
     assert page.evaluate('window.submissions') == []
     consent.check()
     expect(submit).to_be_enabled()
+    late = fixture.change.startswith('after-')
+    if late:
+        fixture.change = fixture.change[6:]
+        if fixture.change == 'approval':
+            fixture.approved = [fixture.ids[0]]
     submit.click()
+    if late:
+        expect(dialog.get_by_role('alert')).to_contain_text(
+            'Mock simulation rejected' if fixture.change=='simulation' else 'changed')
+        expect(submit).to_be_disabled()
+        assert not page.evaluate('window.submissions')
+        return
+    assert len(fixture.simulations) <= 2
     expect(dialog.get_by_role('alert')).to_contain_text('Mock wallet stopped before signing.')
+    assert len(fixture.simulations) == 2 and fixture.simulations[0] == fixture.simulations[1]
     tx, = page.evaluate('window.submissions')
     assert tx['memo'] == 'Funnel • Mainnet'
     expected = [(GNFT, 'Approve', [SPENDER, nft]) for nft in pending] + [(FUNNEL, 'ZapOutMany', args)]
@@ -248,7 +261,9 @@ if __name__ == '__main__':
         browser = app.chromium.launch(executable_path=None if os.getenv('GITHUB_ACTIONS') else shutil.which('chromium'))
         try:
             for count, change in ((3, ''), (9, ''), (3, 'owner'), (3, 'membership'),
-                                  (3, 'liquidity'), (3, 'simulation')):
+                                  (3, 'liquidity'), (3, 'simulation'), (3, 'after-owner'),
+                                  (3, 'after-approval'), (3, 'after-price'), (3, 'after-balance'),
+                                  (3, 'after-liquidity'), (3, 'after-membership'), (3, 'after-simulation')):
                 exercise(browser, count, change)
         finally:
             browser.close()

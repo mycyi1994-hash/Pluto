@@ -7,7 +7,7 @@ import { fmt } from './math'
 import { resultIDs, type simulate } from './simulate'
 import type { Review } from './main'
 import type { preflight } from './preflight'
-import type { reconcile } from './review'
+import { requiredNative, type reconcile } from './review'
 import './review-plan.css'
 
 type Simulation = Awaited<ReturnType<typeof simulate>>
@@ -149,14 +149,16 @@ export function ReviewPlan({
   const message =
     simulation && !verified
       ? 'Mint count or token totals do not match this plan. Close and refresh.'
-      : simulation && !enough
-        ? required === null || native === undefined
-          ? 'Native balance or fee unavailable. Refresh before signing.'
-          : fmt(required) +
-            ' GNOT needed for the wrap and reference fee. Balance ' +
-            fmt(native) +
-            ' GNOT.'
-        : simulationError
+      : simulation && simulation.gas > costs.gas
+        ? 'Gas exceeds this plan’s limit. Review fewer ranges.'
+        : simulation && !enough
+          ? required === null || native === undefined
+            ? 'Native balance or fee unavailable. Refresh before signing.'
+            : fmt(required) +
+              ' GNOT needed including network costs. Balance ' +
+              fmt(native) +
+              ' GNOT.'
+          : simulationError
   const shortfall =
     costs.feeShort && native !== undefined && costs.budget !== null ? costs.budget - native : 0n
   return (
@@ -220,9 +222,59 @@ export function ReviewPlan({
           <dd>{fmt(costs.fee)} GNOT</dd>
         </div>
       </dl>
-      {!r.readOnly && (
-        <p className="review-fee-risk">Wallet fees may vary. Storage can lock additional GNOT.</p>
+      {simulation?.storage && (
+        <div className="cost-breakout">
+          {costs.budget && costs.budget > costs.fee ? (
+            <div>
+              <span>Wrap</span>
+              <strong>{fmt(costs.budget - costs.fee)} GNOT</strong>
+            </div>
+          ) : null}
+          <div>
+            <span>Storage lock</span>
+            <strong>
+              {simulation?.storage ? fmt(simulation.storage.locked) + ' GNOT' : 'Variable'}
+            </strong>
+          </div>
+          <div>
+            <span>Released</span>
+            <strong>
+              {simulation?.storage ? fmt(simulation.storage.released) + ' GNOT' : '—'}
+            </strong>
+          </div>
+          {simulation && (
+            <div>
+              <span>Gas at reference rate</span>
+              <strong>≈ {fmt(requiredNative([], simulation.gas)!)} GNOT</strong>
+            </div>
+          )}
+          <div>
+            <span>Available</span>
+            <strong>{native === undefined ? '—' : fmt(native) + ' GNOT'}</strong>
+          </div>
+          {simulation?.storage && required !== null && native !== undefined && (
+            <div className="cost-total">
+              <span>{required > native ? 'Short before releases' : 'Est. balance after'}</span>
+              <strong>
+                {fmt(
+                  required > native
+                    ? required - native
+                    : native - required + simulation.storage.released,
+                )}{' '}
+                GNOT
+              </strong>
+            </div>
+          )}
+        </div>
       )}
+      <p className="review-fee-risk">
+        {simulation?.storage
+          ? 'Storage is a deposit. Wallet fees may vary.'
+          : 'Storage varies by chain state. ' +
+            (costs.reference
+              ? 'Strategy #1 locked ' + fmt(costs.reference) + ' GNOT on entry.'
+              : '')}
+      </p>
       {message ? (
         <div role="alert" className="review-state blocked">
           <AlertCircle size={18} aria-hidden />
@@ -243,7 +295,7 @@ export function ReviewPlan({
           {verified ? 'Simulation passed' : 'Simulating on ' + n + '…'}
         </div>
       )}
-      {costs.storageRisk && !message && (
+      {costs.storageRisk && !simulation?.storage && !message && simulation && (
         <p className="bad">
           Storage may exceed this balance. Strategy #1 locked {fmt(costs.reference!)} GNOT.
         </p>

@@ -11,7 +11,10 @@ import { clearDepth } from './depthData'
 import { Pools } from './Pools'
 import { Proof } from './Proof'
 import { ReviewPlan } from './ReviewPlan'
-import { reconcile, requiredNative } from './review'
+import { recheck, reserve } from './recheck'
+import type { readStrategy } from './tracking'
+import type { Account } from './sdk'
+import { reconcile } from './review'
 import { simulate, receipt as fetchReceipt, execution } from './simulate'
 import { Activity, useState, useEffect, useRef, useEffectEvent } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -21,6 +24,7 @@ import './style.css'
 import './portfolio.css'
 import './motion.css'
 import './studio.css'
+import './upgrade.css'
 import { MotionNav } from './Motion'
 import {
   Call,
@@ -42,6 +46,9 @@ import { num } from './Assets'
 import { Metric, Studio, useRead } from './Studio'
 import { fmt } from './math'
 export type Review = {
+  account?: Account
+  group?: Awaited<ReturnType<typeof readStrategy>>
+  batch?: Holding[]
   strategyId?: string
   title: string
   at: number
@@ -72,8 +79,11 @@ function ReviewDialog({
 }) {
   const [busy, wait] = useState(false),
     [err, set] = useState(''),
+    [readyToSign, checked] = useState(false),
     [now, tick] = useState(Date.now()),
     [accepted, accept] = useState(false)
+  const handoff = useRef<AbortController | null>(null)
+  useEffect(() => () => handoff.current?.abort(), [r, n])
   const costs = preflight(n, r.calls, native)
   const { data: simulation, error: rpcError } = useRead(
     (signal) => simulate(n, r.calls, signal),
@@ -95,13 +105,14 @@ function ReviewDialog({
   const wrap = r.calls.find((c) => c.value.func === 'Deposit')?.value.send
   const refund = simulation && q ? reconcile(q, simulation) : undefined
   const verified = !!simulation && (!q || !!refund)
-  const required = simulation
-    ? requiredNative(
-        r.calls.map((c) => c.value.send),
-        simulation.gas,
-      )
-    : null
-  const enough = required !== null && native !== undefined && native >= required && !costs.feeShort
+  const required = simulation ? reserve(r.calls, simulation) : null
+  const enough =
+    !!simulation &&
+    simulation.gas <= costs.gas &&
+    required !== null &&
+    native !== undefined &&
+    native >= required &&
+    !costs.feeShort
   const submit = async () => {
     if (
       (onyxWallet && n === 'Mainnet') ||
@@ -114,13 +125,20 @@ function ReviewDialog({
       busy
     )
       return
-    if (!window.adena) {
+    if (!window.adena || !simulation) {
       set('Reconnect your wallet.')
       return
     }
     wait(true)
     try {
-      done(await sign(window.adena, n, r.calls, r.at))
+      const provider = window.adena
+      const controller = new AbortController()
+      handoff.current = controller
+      await recheck(new Gno(n, controller.signal), r, simulation)
+      controller.signal.throwIfAborted()
+      if (provider !== window.adena) throw Error('Wallet changed. Reconnect and review again.')
+      checked(true)
+      done(await sign(provider, n, r.calls, r.at, controller.signal))
     } catch (e) {
       set(readError(e))
       wait(false)
@@ -144,7 +162,7 @@ function ReviewDialog({
             remaining,
           }}
         />
-        {wrap && (
+        {wrap && !simulation?.storage && (
           <p className="bad">
             Includes a wrap of{' '}
             {costs.budget === null ? wrap : fmt(costs.budget - costs.fee) + ' GNOT'} from the native
@@ -184,6 +202,7 @@ function ReviewDialog({
             <label className="confirm">
               <input
                 type="checkbox"
+                disabled={busy}
                 checked={accepted}
                 onChange={(e) => accept(e.target.checked)}
               />
@@ -201,7 +220,9 @@ function ReviewDialog({
               onClick={submit}
             >
               {busy
-                ? 'Waiting for Adena…'
+                ? readyToSign
+                  ? 'Waiting for Adena…'
+                  : 'Rechecking transaction…'
                 : remaining <= 0
                   ? 'Expired · close to refresh'
                   : 'Review in Adena'}{' '}
@@ -359,7 +380,8 @@ function App() {
         return
       setReview({
         ...r,
-        readOnly: demoBuild || !connected || (onyxWallet && network === 'Mainnet'),
+        account: r.account ?? wallet,
+        readOnly: !!r.readOnly || demoBuild || !connected || (onyxWallet && network === 'Mainnet'),
       })
     },
   }
@@ -617,7 +639,7 @@ function App() {
                 network: 'Onyx',
               })
           }}
-          native={wallet?.native}
+          native={review.account?.native ?? wallet?.native}
           r={review}
           proof={() => {
             setReview(undefined)

@@ -358,6 +358,7 @@ function PositionCard({
       review({
         title: actions[action] + ' #' + id,
         previous: fresh,
+        account: w,
         at,
         gas,
         detail: summary + ' · ' + slip / 100 + '% slippage',

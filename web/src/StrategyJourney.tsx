@@ -215,6 +215,24 @@ export function StrategyJourney({ checks, copy }: { checks: Status[]; copy: () =
           </div>
         ))}
       </div>
+      <div className="record-costs">
+        <div>
+          <span>Fees paid</span>
+          <b>{(entry.fee_ugnot + exit.fee_ugnot) / 1e6} GNOT</b>
+        </div>
+        <div>
+          <span>Storage locked</span>
+          <b>{(entry.locked_ugnot + exit.locked_ugnot) / 1e6} GNOT</b>
+        </div>
+        <div>
+          <span>Released</span>
+          <b>{exit.refunded_ugnot / 1e6} GNOT</b>
+        </div>
+        <div>
+          <span>Net storage deposit</span>
+          <b>{(entry.locked_ugnot + exit.locked_ugnot - exit.refunded_ugnot) / 1e6} GNOT</b>
+        </div>
+      </div>
       <QuoteComparison mismatch={checks.includes('Mismatch')} />
       <div className="row wrap route-notes">
         <span>Team wallet · All three positions closed</span>

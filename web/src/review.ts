@@ -7,7 +7,7 @@ type Budget = Pick<Quote, 'rows' | 'direct' | 'swap' | 'minimum'> & {
 }
 
 // Include router proceeds above the minimum. The latter alone funds the mints.
-export function reconcile(q: Budget, tx: Simulation) {
+export function reconcile(q: Budget, tx: Omit<Simulation, 'storage'>) {
   const ids = resultIDs(tx.output)
   if (ids.length !== q.rows.length || new Set(ids).size !== ids.length) return null
   const d = tx.direct
@@ -20,7 +20,11 @@ export function reconcile(q: Budget, tx: Simulation) {
       const keep = q.s.amount - q.swap
       const inLeft = q.s.input ? single.refundY : single.refundX
       const outLeft = q.s.input ? single.refundX : single.refundY
-      if (inLeft > keep || outLeft > single.received || (inLeft === keep && outLeft === single.received))
+      if (
+        inLeft > keep ||
+        outLeft > single.received ||
+        (inLeft === keep && outLeft === single.received)
+      )
         return null
     }
     return single

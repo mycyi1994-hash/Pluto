@@ -169,9 +169,21 @@ export function fund(rows: ReturnType<typeof allocate>, reverse: boolean, receiv
     : rows.map(() => 0n)
   return rows.map((r, i) => ({ ...r, x: reverse ? outs[i] : r.x, y: reverse ? r.y : outs[i] }))
 }
+// Display only. Never use a spot estimate to build or authorize a transaction.
+export function modelBands(m: Market, weights: number[], amount: bigint, input: number): Band[] {
+  if (!amount || !weights.some(Boolean)) return []
+  return allocate(m, weights, amount, !!input).map((r) => ({
+    ...r,
+    x: input ? r.out : r.x,
+    y: input ? r.y : r.out,
+  }))
+}
 export function scenario(bands: Band[], p: number, move: number) {
   const next = p * (1 + move / 100)
-  let hold = 0,
+  const activeIndices: number[] = []
+  let token0 = 0,
+    token1 = 0,
+    hold = 0,
     value = 0,
     active = 0
   for (const r of bands) {
@@ -187,7 +199,21 @@ export function scenario(bands: Band[], p: number, move: number) {
       L = capital / (x * p + y)
     hold += L * (x * next + y)
     value += L * (x1 * next + y1)
-    if (next >= a * a && next < b * b) active += capital
+    token0 += L * x1
+    token1 += L * y1
+    if (capital > 0 && next >= price(r.lo) && next < price(r.hi)) {
+      active += capital
+      activeIndices.push(r.index)
+    }
   }
-  return { value, hold, active, il: hold ? (value / hold - 1) * 100 : 0 }
+  return {
+    value,
+    hold,
+    active,
+    next,
+    activeIndices,
+    token0,
+    token1,
+    il: hold ? (value / hold - 1) * 100 : 0,
+  }
 }

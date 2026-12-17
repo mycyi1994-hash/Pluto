@@ -91,7 +91,9 @@ for (const weights of [[1, 4, 1], [0, 0, 100], preset('Curve', 5), preset('Bid-A
       const tx = { gas: 1, output, ...execution(calls, output) }
       assert.equal(reconcile(q, tx)?.strategy, '71')
       assert.equal(reconcile(q, { ...tx, single: { ...tx.single!, sold: q.swap + 1n } }), null)
-      assert.throws(() => execution(calls, output.replace('nfts:' + ids.join(','), 'nfts:100,100,100')))
+      assert.throws(() =>
+        execution(calls, output.replace('nfts:' + ids.join(','), 'nfts:100,100,100')),
+      )
       assert.throws(() => execution(calls, output.replace('nfts:', '')))
       if (!input) assert.equal(depositCalls(q, { ...w, balance: [0n, 0n] }).length, 3)
     })
@@ -136,7 +138,9 @@ test('One direct exit with exact NFT approvals and no approval-for-all', () => {
   assert.equal(calls[2].value.args[0], '51,52,53')
   assert.doesNotThrow(() => execution(calls, '(123 int64)\n(1 int64)'))
   assert.throws(() => make(positions.concat(positions[0])))
-  assert.throws(() => make([...positions, { ...positions[0], id: '99', owner: contracts.v11.address }]))
+  assert.throws(() =>
+    make([...positions, { ...positions[0], id: '99', owner: contracts.v11.address }]),
+  )
   assert.throws(() => make([{ ...positions[0], tick: 45 }, positions[1]]))
 })
 test('Group exit validates every ID, network and realm, even for pre-approved NFTs', () => {
@@ -211,4 +215,42 @@ test('Mainnet Studio quotes the v11 realm and batches the correct approval and t
     [16667n, 66667n, 16666n],
   )
   assert.throws(() => depositCalls(q, { ...wallet, version: 'v9' }), /realm changed/)
+})
+
+test('pre-signing replay refuses repricing, a new allowance, changed output, storage or an expired quote', async () => {
+  const { recheck } = await import('../src/recheck')
+  const api = fixture(base)
+  const quote = await estimate(api, base)
+  const calls = depositCalls(quote, w)
+  const plan = { at: quote.at, quote, calls, account: w }
+  const sim = {
+    gas: 490320238,
+    output: 'mock',
+    single: undefined,
+    direct: undefined,
+    storage: { locked: 123n, released: 5n },
+  }
+  api.wallet = async () => w
+  await recheck(api, plan, sim, async () => sim)
+  await assert.rejects(
+    recheck(api, { ...plan, at: 0 }, sim, async () => sim),
+    /expired/,
+  )
+  await assert.rejects(
+    recheck(api, plan, sim, async () => ({ ...sim, output: 'other' })),
+    /Simulation result changed/,
+  )
+  await assert.rejects(
+    recheck(api, plan, sim, async () => ({ ...sim, storage: { ...sim.storage, locked: 500n } })),
+    /changed/,
+  )
+  await assert.rejects(
+    recheck(api, { ...plan, quote: { ...quote, received: 1n } }, sim, async () => sim),
+    /Price or allocation changed/,
+  )
+  api.wallet = async () => ({ ...w, allow: [777n, 0n] })
+  await assert.rejects(
+    recheck(api, plan, sim, async () => sim),
+    /approval changed/,
+  )
 })

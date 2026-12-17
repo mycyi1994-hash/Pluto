@@ -1,3 +1,4 @@
+import {Directory} from './Directory'
 import { ExternalLink, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { Gno, networks, tokens as assets, poolPrice, type Network } from './sdk'
@@ -52,6 +53,7 @@ export function Pools({
           Quote 1 wugnot on gnoweb <ExternalLink size={15} />
         </a>
       </div>
+      {networks[network].version==='v11' && <Directory key={network} network={network} epoch={epoch} refresh={refresh}/>}
       <section className="card pool-overview">
         <div className="row">
           <Pair />

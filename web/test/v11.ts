@@ -12,6 +12,7 @@ import {
   type Call,
 } from '../src/sdk'
 import { simulate, resultIDs } from '../src/simulate'
+import { recheck } from '../src/recheck'
 import { reconcile } from '../src/review'
 import { preset } from '../src/math'
 
@@ -65,6 +66,9 @@ for (const n of [3, 5, 9] as const) {
       resultIDs(tx.output),
     )
     if (n === 3 && input === 0) {
+      assert.ok(tx.storage && tx.storage.locked > 0n)
+      await recheck(api, { calls, at: q.at, account: wallet, quote: q }, tx)
+      console.log('Pre-signing replay matched. Storage in ugnot', tx.storage)
       await rejectArgument(calls, 8, '1', /deadline passed/)
       await rejectArgument(calls, 5, '1,101,1', /weight outside/)
       await rejectArgument(calls, 6, String(q.m.tick + 1000), /stale price/)
@@ -150,11 +154,16 @@ assert.ok(payout > 0n)
 assert.equal(remainder, 0n)
 console.log('Two ZapIns + approvals + ZapOutMany gas', roundtrip.gas, 'payout', String(payout))
 await rejectArgument(exits.slice(-1), 0, '51,51', /duplicate position/)
-await assert.rejects(simulate(api.network, [...setup, exits[0], exits[2]]), /approve each position NFT/)
+await assert.rejects(
+  simulate(api.network, [...setup, exits[0], exits[2]]),
+  /approve each position NFT/,
+)
 
 const ids = process.argv.slice(2)
 if (ids.length) {
-  assert.ok(ids.length >= 2 && ids.length <= 9 && ids.every(validID) && new Set(ids).size === ids.length)
+  assert.ok(
+    ids.length >= 2 && ids.length <= 9 && ids.every(validID) && new Set(ids).size === ids.length,
+  )
   const positions = await Promise.all(ids.map((id) => api.position(id)))
   const calls = exitManyCalls(positions, wallet, 0, 100, Date.now())
   assert.equal(calls.at(-1)!.value.func, 'ZapOutMany')

@@ -10,6 +10,7 @@ import { Breakdown } from './Breakdown'
 import { MobileTicket } from './MobileTicket'
 import { Costs } from './Costs'
 import { demoBuild } from './build'
+import { Lab, Exposure } from './Lab'
 import { Strategy } from './Strategy'
 import { type StrategyData } from './strategyData'
 import { Simulator } from './Scenario'
@@ -34,7 +35,7 @@ import {
   PencilLine,
   ArrowRight,
 } from 'lucide-react'
-import { Market, split, draw, shapes, preset, fmt, allocate, price, units } from './math'
+import { Market, split, draw, shapes, preset, fmt, modelBands, price, units } from './math'
 import {
   labels,
   networks,
@@ -127,6 +128,7 @@ export function Shape({ name }: { name: string }) {
   )
 }
 type EditorProps = {
+  insight: ReactNode
   network: Network
   m: Market
   weights: number[]
@@ -155,6 +157,7 @@ function Editor({
   selected,
   select,
   hoveredRange,
+  insight,
 }: EditorProps) {
   const [directEdit, setDirectEdit] = useState(false)
   const [mirror, setMirror] = useState(false),
@@ -217,7 +220,10 @@ function Editor({
       </div>
       <div className="row spot">
         <span>
-          1 wugnot = <b><AmountTick value={num(poolPrice(m),5)}/> GNS</b>
+          1 wugnot ={' '}
+          <b>
+            <AmountTick value={num(poolPrice(m), 5)} /> GNS
+          </b>
         </span>
         <small className={live ? 'good' : ''}>{live ? '● Live price' : 'Reference price'}</small>
       </div>
@@ -344,7 +350,15 @@ function Editor({
                     }
                   }}
                 >
-                  <div className="bar" style={{ height: Math.max(1, w) + '%', transitionDelay: directEdit ? '0ms' : Math.abs(i - (weights.length-1)/2)*13 + 'ms' }}>
+                  <div
+                    className="bar"
+                    style={{
+                      height: Math.max(1, w) + '%',
+                      transitionDelay: directEdit
+                        ? '0ms'
+                        : Math.abs(i - (weights.length - 1) / 2) * 13 + 'ms',
+                    }}
+                  >
                     <span
                       data-compact={
                         w && (100 * w) / total < 1 ? '<1%' : Math.round((100 * w) / total) + '%'
@@ -433,6 +447,7 @@ function Editor({
         <b>Price range</b>
         <Range single={single} value={range} onChange={setRange} />
       </div>
+      {!single && insight}
     </section>
   )
 }
@@ -522,13 +537,7 @@ function Analysis({
   const [tab, setTab] = useState(0),
     [move, setMove] = useState(5)
   const rows = useMemo(
-    () =>
-      q?.rows ??
-      allocate(m, weights, amount || 1000000n, !!input).map((r) => ({
-        ...r,
-        x: input ? r.out : r.x,
-        y: input ? r.y : r.out,
-      })),
+    () => q?.rows ?? modelBands(m, weights, amount || 1000000n, input),
     [q, m, weights, amount, input],
   )
   const warmDepth = () => {
@@ -693,11 +702,16 @@ export function Studio(
     (pending && priorQuote?.request === request && now - priorQuote.quote.at < ttl
       ? priorQuote.quote
       : undefined)
-  const share = display
+  const modeled = useMemo(
+    () => modelBands(m, execution, amount, input),
+    [m, execution, amount, input],
+  )
+  const shown = display?.rows ?? modeled
+  const share = shown.length
     ? tokenShare(
-        display.rows.reduce((n, r) => n + r.x, 0n),
-        display.rows.reduce((n, r) => n + r.y, 0n),
-        poolPrice(display.m),
+        shown.reduce((n, r) => n + r.x, 0n),
+        shown.reduce((n, r) => n + r.y, 0n),
+        poolPrice(display?.m ?? m),
       )
     : 0
   const historyOnly = demoBuild && !live && !!base.error && network === 'Mainnet'
@@ -737,7 +751,15 @@ export function Studio(
   return (
     <>
       <div className="row heading">
-        <Introduction proof={props.proof} network={network} />
+        <Introduction
+          proof={props.proof}
+          network={network}
+          lab={
+            networks[network].version === 'v11' ? (
+              <Lab market={m} live={live} network={network} apply={props.loadStrategy} />
+            ) : null
+          }
+        />
         <div className="studio-tools">
           <Strategy
             data={{ network, amount, input, range, weights: drawing }}
@@ -786,6 +808,14 @@ export function Studio(
           />
         )}
         <Editor
+          insight={
+            <Exposure
+              rows={shown}
+              p={poolPrice(display?.m ?? m)}
+              weights={execution}
+              modeled={!display}
+            />
+          }
           key={network + String(props.watch)}
           {...{
             network,
@@ -886,14 +916,20 @@ export function Studio(
                 <div className="mix">
                   <div className="row">
                     <span>
-                      wugnot <b><AmountTick value={display ? num(share, 1) + '%' : '—'}/></b>
+                      wugnot{' '}
+                      <b>
+                        <AmountTick value={shown.length ? num(share, 1) + '%' : '—'} />
+                      </b>
                     </span>
                     <span>
-                      GNS <b><AmountTick value={display ? num(100 - share, 1) + '%' : '—'}/></b>
+                      GNS{' '}
+                      <b>
+                        <AmountTick value={shown.length ? num(100 - share, 1) + '%' : '—'} />
+                      </b>
                     </span>
                   </div>
-                  <div data-empty={!display}>
-                    <i style={{ width: display ? share + '%' : '0%' }} />
+                  <div data-empty={!shown.length}>
+                    <i style={{ width: shown.length ? share + '%' : '0%' }} />
                   </div>
                 </div>
                 <div className="swap-estimate">
@@ -901,8 +937,9 @@ export function Studio(
                   <b>
                     {display ? (
                       <>
-                        <AmountTick value={fmt(display.swap)}/> <span>{labels[input]}</span> <ArrowRight size={15} />{' '}
-                        <AmountTick value={fmt(display.received)}/> <span>{other}</span>
+                        <AmountTick value={fmt(display.swap)} /> <span>{labels[input]}</span>{' '}
+                        <ArrowRight size={15} /> <AmountTick value={fmt(display.received)} />{' '}
+                        <span>{other}</span>
                       </>
                     ) : (
                       '—'
@@ -933,6 +970,20 @@ export function Studio(
                     <b>{display ? num(display.gas, 2) + ' GNOT' : '—'}</b>
                   </div>
                 </div>
+                {networks[network].version === 'v11' && (
+                  <details className="storage-note">
+                    <summary>
+                      Storage deposit{' '}
+                      <b>
+                        Variable <ChevronDown size={15} />
+                      </b>
+                    </summary>
+                    <p>
+                      Separate from gas. Mainnet strategy #1 locked 4.564 GNOT for 3 ranges on
+                      entry. Actual amounts depend on chain state.
+                    </p>
+                  </details>
+                )}
               </div>
               {(!amount || error || (quote.error && (live || !base.error))) && (
                 <div role="alert" className="warning">

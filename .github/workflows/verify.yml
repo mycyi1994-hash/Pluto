@@ -32,6 +32,7 @@ jobs:
           python -m pip install playwright==1.56.0
           python -m playwright install --with-deps chromium
           python test/browser.py
+          python test/strategy_browser.py
           python test/browser.py --demo
           python test/browser.py --v10
           python test/browser.py --v11

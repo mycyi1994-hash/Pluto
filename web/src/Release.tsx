@@ -16,7 +16,15 @@ import './release.css'
 
 export const repository = 'https://github.com/mycyi1994-hash/Pluto/tree/main'
 
-export function Introduction({ proof, network }: { proof: () => void; network: Network }) {
+export function Introduction({
+  proof,
+  network,
+  lab,
+}: {
+  lab?: React.ReactNode
+  proof: () => void
+  network: Network
+}) {
   const [watch, show] = useState(false)
   return (
     <div className="studio-intro">
@@ -31,6 +39,7 @@ export function Introduction({ proof, network }: { proof: () => void; network: N
         )}
       </p>
       <div className="release-links">
+        {lab}
         {network === 'Onyx' && (
           <a
             href={networks.Onyx.home + (networks.Onyx.version === 'v11' ? ':strategies' : '')}
