@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funnel · one token in, one GnoSwap position out</title>
+<meta name="description" content="Zap a single token into a GnoSwap concentrated-liquidity position in one transaction. Exit, rebalance and compound in one transaction too. Live on Gno.land mainnet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23226c57'/%3E%3Cpath d='M7 9h18l-7 8v6l-4 2v-8z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav class="top">
+  <div class="wrap">
+    <a class="brand" href="#">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#226c57"/><circle cx="12" cy="7.2" r="2.2" fill="#fff" opacity=".55"/><circle cx="19.5" cy="6.4" r="2.2" fill="#fff"/><path d="M6.5 11h19l-7 8v5.5l-5 2.5v-8z" fill="#fff"/></svg>
+      Funnel <small>for GnoSwap</small>
+    </a>
+    <div class="navlinks">
+      <a href="#zap">Zap</a>
+      <a href="#positions">Positions</a>
+      <a href="#pools">Pools</a>
+      <a href="#how">How it works</a>
+    </div>
+    <div class="nav-right">
+      <span class="pill" id="netpill"><span class="dot off" id="netdot"></span><span id="nettext">gnoland-1</span></span>
+      <button class="btn" id="connect">Connect Adena</button>
+    </div>
+  </div>
+</nav>
+
+<header class="hero grid-bg" id="zap">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow"><span class="dot"></span> Live on Gno.land mainnet</span>
+      <h1 class="display">One token in.<br><em>One position</em> out.</h1>
+      <p class="lede">Providing liquidity on GnoSwap from a single token takes a swap, two approvals, a mint and tick math. Funnel does it in one transaction, and the position NFT lands in your wallet. Exit, rebalance and compound are one transaction too.</p>
+      <div class="hero-cta">
+        <a class="btn green" href="#zap-card">Start a zap</a>
+        <a class="btn ghost" href="#how">How it works</a>
+      </div>
+      <div class="flow">
+        <div><b id="st-actions" class="skeleton">00</b><span>transactions on mainnet</span></div>
+        <div><b id="st-pools" class="skeleton">00</b><span>GnoSwap pools live</span></div>
+        <div><b>1</b><span>signature per action</span></div>
+      </div>
+    </div>
+
+    <div class="card zap" id="zap-card">
+      <div class="zap-head">
+        <h2>Zap in</h2>
+        <div class="tabs" id="range-tabs" role="tablist">
+          <button data-tab="zap" class="on">New position</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label><span>You deposit</span><span id="bal">Balance —</span></label>
+        <div class="row">
+          <input class="amount" id="amount" inputmode="decimal" value="1" autocomplete="off">
+          <select class="select" id="token-in"></select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label><span>Into pool</span><span id="pool-price" class="mono"></span></label>
+        <select class="select wide" id="pool"></select>
+      </div>
+
+      <div class="field">
+        <label><span>Price range</span><span id="range-label">±10%</span></label>
+        <div class="chips" id="chips">
+          <button class="chip" data-bps="300">±3%</button>
+          <button class="chip on" data-bps="1000">±10%</button>
+          <button class="chip" data-bps="2500">±25%</button>
+          <button class="chip" data-bps="0">Full</button>
+        </div>
+        <div class="band" id="band"></div>
+      </div>
+
+      <dl class="breakdown" id="breakdown">
+        <div><dt>Swap first</dt><dd id="b-swap">—</dd></div>
+        <div><dt>Kept as is</dt><dd id="b-keep">—</dd></div>
+        <div><dt>Position ticks</dt><dd id="b-ticks">—</dd></div>
+        <div><dt>Fees counted</dt><dd id="b-fees">—</dd></div>
+      </dl>
+
+      <button class="btn green big" id="zap-btn">Connect Adena to zap</button>
+      <div class="steps-note">
+        <svg width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/><path d="M8 7v4M8 4.5v.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <span id="steps-text">One signature: wrap GNOT, approve Funnel for exactly this amount, and zap, in a single transaction. Leftovers are refunded.</span>
+      </div>
+      <div class="status" id="zap-status"></div>
+    </div>
+  </div>
+</header>
+
+<section class="block" id="positions">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">Your liquidity</div>
+        <h2>Positions</h2>
+        <p>Every position Funnel minted for a wallet, priced live. Exit to one token, move the range, or reinvest fees, each in one signature.</p>
+      </div>
+      <form class="viewbar" id="viewform">
+        <input id="viewaddr" placeholder="View any wallet: g1…" spellcheck="false">
+        <button class="btn ghost" type="submit">View</button>
+      </form>
+    </div>
+    <div id="positions-list"><div class="empty">Connect Adena, or paste a wallet address above.</div></div>
+  </div>
+</section>
+
+<section class="block" id="pools">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">Read live from gno.land/r/gnoswap/pool</div>
+        <h2>Pools</h2>
+        <p>Every GnoSwap pool on mainnet. Pick one to load it into the zap card.</p>
+      </div>
+    </div>
+    <table class="pools">
+      <thead><tr><th>Pool</th><th>Price</th><th class="right">Liquidity</th><th class="right">Tick</th><th></th></tr></thead>
+      <tbody id="pools-body"><tr><td colspan="5"><span class="skeleton">Loading pools…</span></td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="block" id="how">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">How it works</div>
+        <h2>Four actions, one transaction each</h2>
+        <p>Funnel is a Gno realm. It holds nothing between transactions: tokens and NFTs pass through it inside one call and are back with you when the call ends.</p>
+      </div>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v13M6 11l6 6 6-6M5 20h14"/></svg></div>
+        <h3>Zap in</h3>
+        <p>One token in. Funnel swaps exactly the share your range needs and mints the position to you.</p>
+        <code>ZapIn(token, amount, …)</code>
+      </div>
+      <div class="step">
+        <div class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V7M6 13l6-6 6 6M5 4h14"/></svg></div>
+        <h3>Zap out</h3>
+        <p>Close a position and get everything, fees included, back in the one token you choose.</p>
+        <code>ZapOut(id, tokenOut, …)</code>
+      </div>
+      <div class="step">
+        <div class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></div>
+        <h3>Rebalance</h3>
+        <p>Price left your range? Move the position to a new band around today's price, fees included.</p>
+        <code>Rebalance(id, rangeBps, …)</code>
+      </div>
+      <div class="step">
+        <div class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></div>
+        <h3>Compound</h3>
+        <p>Put earned fees back into the same position, or add one more token. Same NFT, more liquidity.</p>
+        <code>Compound(id, …) · AddTo(…)</code>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="activity">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">On-chain</div>
+        <h2>Recent activity</h2>
+        <p>Straight from the realm's state on gnoland-1.</p>
+      </div>
+      <a class="btn ghost" id="realm-link" target="_blank" rel="noopener">Open the realm on gno.land ↗</a>
+    </div>
+    <div class="feed" id="feed"><div class="feed-row"><span class="skeleton">Loading…</span></div></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Funnel · <span class="mono" id="foot-path"></span></span>
+    <span>Independent project, not affiliated with Gno.land or GnoSwap. <a href="https://github.com/mycyi1994-hash/Pluto/tree/claude/practical-lamport-gg6elw" target="_blank" rel="noopener">Source</a></span>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
