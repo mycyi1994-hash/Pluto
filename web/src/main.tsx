@@ -1,3 +1,4 @@
+import { PositionGuide, repository } from './Release'
 import { PositionCard } from './PositionCard'
 import { Dialog } from './Dialog'
 import { WalletDialog, AccountTrigger } from './AccountMenu'
@@ -27,6 +28,7 @@ import {
   Call,
   deployer,
   Gno,
+  readError,
   Holding,
   labels,
   manageCalls,
@@ -147,7 +149,9 @@ function ReviewDialog({
           <Metric name={q.direct ? 'Minimum swap output' : 'Est. minimum at quoted tick'}>
             {fmt(q.minimum)} {labels[1 - q.s.input]}
           </Metric>
-          <Metric name="Price impact">{num(q.impact, 3)}%</Metric>
+          <Metric name="Price impact">
+            {q.impact < 0.001 && q.swap > 0n ? '<0.001%' : num(q.impact, 3) + '%'}
+          </Metric>
           {refund && (
             <Metric name="Simulated unused · wugnot / GNS">
               {fmt(refund.refundX)} / {fmt(refund.refundY)}
@@ -193,7 +197,9 @@ function ReviewDialog({
             <summary>
               Simulated execution{' '}
               {resultIDs(simulation.output).length > 0
-                ? '· ' + resultIDs(simulation.output).length + ' new NFTs'
+                ? '· ' +
+                  resultIDs(simulation.output).length +
+                  (resultIDs(simulation.output).length === 1 ? ' new NFT' : ' new NFTs')
                 : ''}
             </summary>
             <pre>{simulation.output.trim().replace(/\n{2,}/g, '\n')}</pre>
@@ -206,7 +212,9 @@ function ReviewDialog({
       )}
       <Metric name="Expires in">{Math.max(0, remaining)}s</Metric>
       <details>
-        <summary>Review all {r.calls.length} calls</summary>
+        <summary>
+          {r.calls.length === 1 ? 'Review call' : 'Review all ' + r.calls.length + ' calls'}
+        </summary>
         {r.calls.map(({ value: v }, i) => (
           <div key={i} className="call">
             <b>
@@ -266,8 +274,8 @@ function ReviewDialog({
 }
 function App() {
   const [initial, setInitial] = useState(() => decodeStrategy(location.hash))
-  const [network, change] = useState<Network>(initial || demoBuild ? 'Onyx' : 'Mainnet'),
-    [page, go] = useState(location.hash === '#proof' ? 'Proof' : 'Earn'),
+  const [network, change] = useState<Network>(initial ? 'Onyx' : 'Mainnet'),
+    [page, go] = useState(location.hash === '#proof' ? 'Proof' : 'Studio'),
     [linkVersion, reloadLink] = useState(0),
     [owner, setOwner] = useState(initial || demoBuild ? deployer : ''),
     [connected, auth] = useState(false),
@@ -290,7 +298,7 @@ function App() {
       if (!strategy) return
       reloadLink((n) => n + 1)
       setInitial(strategy)
-      go('Earn')
+      go('Studio')
       change('Onyx')
       setOwner(deployer)
       auth(false)
@@ -358,7 +366,7 @@ function App() {
     (sig) => new Gno(network, sig).wallet(owner),
     [network, owner, epoch].join('/'),
     0,
-    !!owner,
+    !!owner && page !== 'Proof',
   )
   const scope = [key, epoch, page, connected, walletModal, slip, !!review].join('/')
   const current = useRef(scope)
@@ -436,23 +444,33 @@ function App() {
           '% tolerance · All calls succeed or revert together.',
       })
     } catch (e) {
-      batchFail((e as Error).message)
+      batchFail(readError(e))
     } finally {
       working(false)
     }
   }
   const home = networks[network].home
+  const showProof = () => go('Proof')
+  const switchDemo = (next: Network) => {
+    change(next)
+    setOwner(deployer)
+    setManual('')
+    auth(false)
+    receiptOf(undefined)
+    refresh()
+  }
+  const example = !connected && owner === deployer
   return (
     <>
-      {page === 'Earn' && <Waves />}
+      {page === 'Studio' && <Waves />}
       <header>
         <div className="shell row top">
-          <button className="brand" onClick={() => go('Earn')}>
+          <button className="brand" onClick={() => go('Studio')}>
             <img src="/mark.svg" width="35" alt="" />
             Funnel
           </button>
           <nav aria-label="Main">
-            {['Earn', 'Positions', 'Pools', 'Proof'].map((p) => (
+            {['Studio', 'Positions', 'Pools', 'Proof'].map((p) => (
               <button key={p} aria-pressed={p === page} onClick={() => go(p)}>
                 {p}
               </button>
@@ -534,22 +552,17 @@ function App() {
             )}
           </section>
         )}
-        <Activity mode={page === 'Earn' ? 'visible' : 'hidden'}>
+        <Activity mode={page === 'Studio' ? 'visible' : 'hidden'}>
           <Studio
             key={linkVersion}
             initial={initial}
+            proof={showProof}
             {...props}
-            demo={() => {
-              setOwner(deployer)
-              auth(false)
-              change('Onyx')
-              receiptOf(undefined)
-              refresh()
-            }}
+            demo={() => switchDemo('Onyx')}
             openID={(id) => add(id, true)}
           />
         </Activity>
-        {page === 'Earn' ? null : page === 'Proof' ? (
+        {page === 'Studio' ? null : page === 'Proof' ? (
           <Proof />
         ) : page === 'Positions' ? (
           <>
@@ -602,6 +615,7 @@ function App() {
                 </button>
               </div>
             )}
+            {example && <PositionGuide network={network} proof={showProof} select={switchDemo} />}
             {!ids.length && (
               <section className="card empty-positions">
                 <h2>{props.loadingWallet ? 'Looking for positions…' : 'Track a GnoSwap NFT'}</h2>
@@ -613,16 +627,7 @@ function App() {
                   {demoBuild ? 'View address' : owner ? 'Change wallet' : 'Connect or view a wallet'}
                 </button>
                 {!owner && (
-                  <button
-                    className="link example"
-                    onClick={() => {
-                      change('Onyx')
-                      receiptOf(undefined)
-                      setOwner(deployer)
-                      auth(false)
-                      refresh()
-                    }}
-                  >
+                  <button className="link example" onClick={() => switchDemo('Onyx')}>
                     Try Onyx position #51
                   </button>
                 )}
@@ -725,11 +730,16 @@ function App() {
           <Pools {...{ network, epoch, refresh }} />
         )}
       </main>
-      <footer className="shell row">
+      <footer className="shell row wrap">
         <span>Funnel · {page === 'Proof' ? 'Mainnet' : network} · Unaudited</span>
-        <a href={page === 'Proof' ? networks.Mainnet.home : home} target="_blank" rel="noreferrer">
-          Open gnoweb <ArrowUpRight size={14} />
-        </a>
+        <div className="controls wrap">
+          <a href={repository + '/web'} target="_blank" rel="noreferrer">
+            Studio docs <ArrowUpRight size={14} />
+          </a>
+          <a href={page === 'Proof' ? networks.Mainnet.home : home} target="_blank" rel="noreferrer">
+            Open gnoweb <ArrowUpRight size={14} />
+          </a>
+        </div>
       </footer>
       {walletModal && (
         <WalletDialog

@@ -32,5 +32,5 @@ Exit 1 means further work is queued, 2 means invalid input, and 0 completes the 
 
 - [Web and SDK tests](../web/README.md) include the read-only bundle check and offline browser workflows. CI publishes the two builds separately.
 - `python3 scripts/check_deployment.py` compares each mainnet and Onyx package file with the pinned Git revision using read-only queries.
-- [Public Studio](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/) starts in Onyx watch mode. Confirm a full nine-block run. Then verify the six settled v9 transactions in Proof. These are two separate checks.
+- [Public Studio](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/) starts on Mainnet in Single range. Check an unsigned v9 ZapIn, independently verify all six receipts in Proof, then check the closed NFTs in Positions. Switch explicitly to Onyx for management of #51. Test Blocks separately as a direct GnoSwap batch.
 - When current state prevents the example, use the [recorded Onyx simulation](images/onyx-simulation.png) and [mainnet comparison](images/mainnet-receipts.png). Label the date, network and verification method for every result.

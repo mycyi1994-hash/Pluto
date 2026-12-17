@@ -1,5 +1,9 @@
 # Funnel Liquidity Studio
 
+[Public read-only demo](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/) · [Mainnet v9 realm](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9) · [68-second video](public/funnel-v9.mp4)
+
+A fresh Studio tab starts on Mainnet with Single range. The demo watches the public deployment account with a budget of 2 wugnot. Select **Simulate only** to inspect ZapIn. The three closed demonstration positions are historical. Choose **Try Onyx position #51** in Positions to preview management on the testnet. The normal build starts without a connected wallet.
+
 Run Node 24 from this directory.
 
 ```sh
@@ -23,7 +27,7 @@ To connect a wallet, select the matching chain in Adena and in Studio. Review th
 
 The client reads MakePlan and current liquidity. It splits integer micro-units by largest remainder. For block batches it iterates the aggregate swap share using an estimate of the new square-root price at active liquidity. The router's DrySwapRoute supplies the output estimate including swap fees. Each mint spends a share of the minimum routed proceeds. Unused tokens stay with the caller. Extreme moves, tick crossings and thin markets can invalidate an estimate. The UI refuses dust, out-of-tolerance quotes and estimated impact at or above 5%.
 
-The simulator values CLMM reserves against holding the same opening assets at a hypothetical price, excluding trading fees, gas and rewards. The depth chart walks initialized ticks and net liquidity changes within 2,500 ticks of spot, clipped to the selected band. RPC failure shows a dated reference for layout and scenario exploration. Transactions require fresh queries.
+The simulator values CLMM reserves against holding the same opening assets at a hypothetical price, excluding trading fees, gas and rewards. The depth chart walks initialized ticks and net liquidity changes within 2,500 ticks of spot, clipped to the selected band. When nonzero liquidity spans a factor of 25 or more, the chart starts on a log scale. Select Linear for proportional bar heights. Hover or use arrow keys to inspect the original amounts. Only chart data is cached for 30 seconds. RPC failure shows a dated reference for layout and scenario exploration. Transactions require fresh queries.
 
 Studio sends the entire message list to the chain's read-only `.app/simulate` query with a blank signature. It uses Gno v1.9 protobuf field numbers. Gas shown before simulation is a historical estimate. The review shows simulated gas at the minimum reference rate, while the wallet sets the final fee. Storage deposits may add cost. A successful simulation is a point-in-time check. State can change before inclusion. Quotes expire after two minutes. The wallet account and chain ID are checked again before signing.
 
@@ -58,7 +62,7 @@ npm run test:live
 npm run test:mainnet
 ```
 
-The browser suite checks offline and mobile workflows. Live scripts only issue read-only queries. They use a public fixture whose balances, NFTs and fees can change. The Onyx script needs active position #51, claimable fees and the deployment wallet's original asset mix. The mainnet script checks nine simulated mints and 55 depth samples. Neither script takes a key. CI builds the static files as an artifact and runs the offline browser, TypeScript and Gno tests.
+The browser suite checks offline and mobile workflows. Live scripts only issue read-only queries. They use a public fixture whose balances, NFTs and fees can change. The Onyx script needs active position #51, claimable fees and the deployment wallet's original asset mix. The mainnet script reconciles a simulated v9 ZapIn and a nine-mint direct batch, checks 55 depth samples and verifies six historical receipts. Neither script takes a key. CI builds the static files as an artifact and runs the offline browser, TypeScript and Gno tests.
 
 For read-only hosting, serve `dist-demo/` at the root of an HTTPS origin. RPC requests go directly to the configured public Gno nodes. The app uses local storage for tracked position IDs and saved strategy allocations. No private keys, seeds or wallet files belong in this directory.
 
@@ -82,4 +86,4 @@ Open the address in the header to check balances, copy the address, switch the a
 
 ## Read-only distribution
 
-Run `npm run build:demo` and serve `dist-demo/`. This build starts in Onyx watch mode, omits the connection and signing paths and checks emitted scripts for wallet and broadcast APIs. Test the artifact using `python test/browser.py --demo` with Playwright and Chromium. The ordinary `npm run build` output in `dist/` is for local use and includes Adena. Keep these directories separate.
+Run `npm run build:demo` and serve `dist-demo/`. This build starts in Mainnet watch mode, omits the connection and signing paths and checks emitted scripts for wallet and broadcast APIs. Test the artifact using `python test/browser.py --demo` with Playwright and Chromium. The ordinary `npm run build` output in `dist/` is for local use and includes Adena. Keep these directories separate.

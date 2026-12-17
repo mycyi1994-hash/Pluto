@@ -1,3 +1,5 @@
+import { Introduction } from './Release'
+import { RangeScale } from './RangeScale'
 import { Coin, Pair, num } from './Assets'
 import { tokenShare } from './allocation'
 import { Breakdown } from './Breakdown'
@@ -35,6 +37,7 @@ import {
   Settings,
   Network,
   Gno,
+  readError,
   Account,
   Quote,
   snapshot,
@@ -60,7 +63,7 @@ export function useRead<T>(
           if (!c.signal.aborted) set({ data, key })
         })
         .catch((e) => {
-          if (!c.signal.aborted) set({ error: e.message || 'Read failed', key })
+          if (!c.signal.aborted) set({ error: readError(e), key })
         })
     }, delay)
     return () => {
@@ -340,12 +343,12 @@ function Editor({
             {live ? (
               <Depth market={m} network={network} />
             ) : (
-              <p>Pool depth requires a live connection.</p>
+              <RangeScale band={{ lo: m.lower, hi: m.upper }} tick={m.tick} spot={poolPrice(m)} />
             )}
           </div>
           <p className="note">
-            One v9 position across the full selected range. Switch to Blocks to distribute your capital
-            across several NFTs.
+            <b>Funnel v9 · ZapIn</b> swaps part of the deposit, mints one NFT to the owner and refunds
+            unused tokens.
           </p>
         </>
       )}
@@ -521,7 +524,12 @@ export interface Shared {
   setSlip: (v: number) => void
 }
 export function Studio(
-  props: Shared & { initial: StrategyData | null; openID: (id: string) => void; demo: () => void },
+  props: Shared & {
+    initial: StrategyData | null
+    openID: (id: string) => void
+    demo: () => void
+    proof: () => void
+  },
 ) {
   const { network, wallet, connect, review, epoch, refresh, slip, setSlip } = props
   const ticket = useRef<HTMLElement>(null)
@@ -530,7 +538,7 @@ export function Studio(
     [weights, setWeights] = useState(
       props.initial && props.initial.weights.length > 1 ? props.initial.weights : preset('Curve'),
     ),
-    [single, one] = useState(props.initial?.weights.length === 1),
+    [single, one] = useState(!props.initial || props.initial.weights.length === 1),
     [value, setValue] = useState(props.watch ? '2' : '100'),
     [input, setInput] = useState(props.initial?.input ?? 0),
     [settings, show] = useState(false),
@@ -548,6 +556,10 @@ export function Studio(
   const q = quote.data,
     m = q?.m ?? base.data ?? snapshot(network, range),
     live = !!(base.data || q)
+  useEffect(() => {
+    // Keep the Blocks inspector warm as soon as a live plan is available.
+    if (!single && base.data) cachedDepth(network, base.data)
+  }, [network, single, base.data])
   const [now, time] = useState(Date.now())
   useEffect(() => {
     const i = setInterval(() => time(Date.now()), 1000)
@@ -582,7 +594,7 @@ export function Studio(
           labels[input] +
           ' → ' +
           q.rows.length +
-          ' NFT(s) · ' +
+          (q.rows.length === 1 ? ' NFT · ' : ' NFTs · ') +
           (q.direct ? 'GnoSwap direct' : 'Funnel v9') +
           ' · ' +
           slip / 100 +
@@ -597,9 +609,7 @@ export function Studio(
   return (
     <>
       <div className="row heading">
-        <h1>
-          Liquidity Studio<span>.</span>
-        </h1>
+        <Introduction proof={props.proof} />
         <div className="studio-tools">
           <Strategy
             data={{ input, range, weights: s.weights }}
@@ -615,16 +625,6 @@ export function Studio(
           />
           <div className="seg modes">
             <button
-              aria-pressed={!single}
-              onClick={() => {
-                one(false)
-                if (!range || range === 200) setRange(1000)
-              }}
-            >
-              <ChartNoAxesColumn size={16} />
-              Blocks
-            </button>
-            <button
               aria-pressed={single}
               onClick={() => {
                 one(true)
@@ -634,13 +634,33 @@ export function Studio(
               <MoveHorizontal size={16} />
               Single range
             </button>
+            <button
+              aria-pressed={!single}
+              onClick={() => {
+                one(false)
+                if (!range || range === 200) setRange(1000)
+              }}
+            >
+              <ChartNoAxesColumn size={16} />
+              Blocks
+            </button>
           </div>
         </div>
       </div>
+      {!single && (
+        <div className="block-route">
+          <b>Experimental</b>
+          <span>
+            Funnel v9 quotes the pool. Blocks uses GnoSwap directly to mint one NFT per funded range.
+          </span>
+        </div>
+      )}
       {!live && base.error && (
         <div role="alert" className="warning row">
-          RPC offline · {snapshot(network, range).when.slice(0, 10)} reference only. Simulation
-          unavailable.
+          <span>
+            Can’t reach {network}. Showing reference prices from{' '}
+            {snapshot(network, range).when.slice(0, 10)}. Simulation is paused.
+          </span>
           <button onClick={refresh}>Retry</button>
         </div>
       )}
@@ -736,7 +756,7 @@ export function Studio(
                 </Metric>
                 <Metric name="Est. network fee">{q ? '≈ ' + num(q.gas, 2) + ' GNOT' : '—'}</Metric>
               </div>
-              {(!amount || error || quote.error) && (
+              {(!amount || error || (quote.error && (live || !base.error))) && (
                 <div role="alert" className="warning">
                   {!amount ? 'Enter a positive amount, up to six decimals.' : error || quote.error}
                 </div>
@@ -788,7 +808,7 @@ export function Studio(
                     setInput(0)
                     setRange(1000)
                     setWeights(preset('Curve'))
-                    one(false)
+                    one(true)
                     props.demo()
                   }}
                 >

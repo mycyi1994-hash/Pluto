@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   AlertTriangle,
 } from 'lucide-react'
-import { Gno, type Action, type Holding, labels, manageCalls } from './sdk'
+import { Gno, readError, type Action, type Holding, labels, manageCalls } from './sdk'
 import { num, Pair, Coin, short } from './Assets'
 import { Amount, Range, type Shared, Slippage, useRead } from './Studio'
 import { fmt, units } from './math'
@@ -159,6 +159,24 @@ export function PositionCard({
       activeScope.current = ''
     }
   }, [actionScope])
+  if (error === 'Closed position') {
+    const event =
+      network === 'Mainnet' && id === '1605'
+        ? 'Rebalanced into #1606'
+        : network === 'Mainnet' && (id === '1604' || id === '1606')
+          ? 'Exited to wugnot'
+          : 'No remaining liquidity'
+    return (
+      <article className="closed-nft">
+        <strong>Position #{id}</strong>
+        <span>{event}</span>
+        <b>Closed</b>
+        <button onClick={remove} className="icon" aria-label={'Hide position #' + id}>
+          <X size={16} />
+        </button>
+      </article>
+    )
+  }
   if (!p)
     return (
       <div className="row card compact">
@@ -212,7 +230,7 @@ export function PositionCard({
         calls: manageCalls(fresh, w, action, s, at),
       })
     } catch (e) {
-      if (activeScope.current === actionScope) setErr((e as Error).message)
+      if (activeScope.current === actionScope) setErr(readError(e))
     } finally {
       setBusy(false)
     }

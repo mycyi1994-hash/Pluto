@@ -1,6 +1,6 @@
 import { ExternalLink, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
-import { Gno, networks, poolPrice, type Network } from './sdk'
+import { Gno, networks, tokens as assets, poolPrice, type Network } from './sdk'
 import { num, Pair } from './Assets'
 import { useRead } from './Studio'
 import { Depth } from './Depth'
@@ -21,6 +21,13 @@ export function Pools({
     (sig) => new Gno(network, sig).market(0, 10000000n, width),
     [network, epoch, width].join('/'),
   )
+  const query = new URLSearchParams({
+    in: assets[0],
+    other: assets[1],
+    amount: '1000000',
+    fee: '3000',
+    range: String(width),
+  })
   const m = market.data
   const tokens = balances.data
   const price = m ? poolPrice(m) : 0
@@ -31,10 +38,15 @@ export function Pools({
           <h1>
             Pools<span>.</span>
           </h1>
-          <p>GnoSwap on {network} · One supported pool</p>
+          <p>GnoSwap on {network} · Pool balances and market depth</p>
         </div>
-        <a className="outline" href={networks[network].home + ':pools'} target="_blank" rel="noreferrer">
-          All GnoSwap pools <ExternalLink size={15} />
+        <a
+          className="outline"
+          href={networks[network].home + ':quote?' + query}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Quote 1 wugnot on gnoweb <ExternalLink size={15} />
         </a>
       </div>
       <section className="card pool-overview">

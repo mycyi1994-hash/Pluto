@@ -2,44 +2,37 @@
 
 Suggested title: **Funnel**
 
-Suggested tagline: **Draw a liquidity strategy, fund it with one token, and simulate every call on Gno.land.**
+Suggested tagline: **Turn one token into a GnoSwap position and manage it with a Gno.land realm.**
 
 ## Details
 
 Mainnet deployment link: https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9
-
 Mainnet realm or package path: gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9
 
-[Try Funnel without a wallet](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/) · [Verify six mainnet receipts](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#proof)
+**Funnel is a live Gno.land realm for people who hold one token and want to provide liquidity on GnoSwap.** Choose a price band. After token approval, a single ZapIn call calculates the split, swaps the required share, mints the position NFT to the owner and refunds unused tokens. When the price moves, the same realm can rebalance, reinvest fees, add funds or exit to one token.
 
-**Funnel turns a single token into a GnoSwap liquidity position and helps its owner manage the position over time.** Pick a price range, inspect the swap, and keep the NFT in your wallet. When the price leaves your range, preview a rebalance. Compare accrued fees with the cost of reinvesting them, add funds, or exit to one token.
+[Watch the 68-second walkthrough](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/funnel-v9.mp4) · [Try the read-only Studio](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/) · [Verify six mainnet receipts](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#proof)
 
-The live Gno realm handles ZapIn, ZapOut, Rebalance, Compound and AddTo. Each action combines the necessary pool, position and router calls. Tokens left after the action go back to the caller. The reusable zapmath package uses integer Q64.96 math to select ticks and calculate swap shares. The native gnoweb forms work independently of the optional web app.
+### Why a Gno realm
 
-**What makes the Studio different?** Draw a distribution across three, five or nine price ranges. Each block allocates a share of the same input budget. Move a single bar or mirror edits across the chart. The client estimates the post-swap mix and prepares one GnoSwap batch with separately owned NFTs. The hosted demo simulates the complete batch with signing and transfers disabled. Change the price in Compare to see LP value, impermanent loss and active capital for the same starting budget. Share a strategy with its weights and price range. The link requests a fresh quote on Onyx.
+Ordinary mainnet accounts cannot use MsgRun to script this sequence. Funnel composes GnoSwap’s router, pool and position calls in a single realm action. Its native gnoweb pages read live state and prefill transaction forms. The reusable [zapmath/v3 package](https://gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3) uses integer Q64.96 math for tick alignment and swap sizing. The realm checks ownership and slippage, returns leftovers and clears its temporary allowances.
 
-**Try it in 30 seconds**
+### What ran on mainnet
 
-Open [the demo](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/), select Curve and leave 2 wugnot in the input. Choose Simulate only to inspect 16 calls, nine simulated mints, gas and unused tokens. In Proof, select Verify receipts to compare the six historical v9 transactions with mainnet RPC. The original exit estimates are off-chain records.
+Six successful v9 transactions from the deployment account cover two complete journeys. Position #1604 opened and exited. Position #1605 received more liquidity, rebalanced into #1606 and exited for 3.981376 wugnot against a recorded estimate of 3.981366. All three NFTs are now empty. Select **Verify receipts** in Proof to compare transaction hashes, heights, gas and outputs with gnoland-1. Estimates are historical off-chain records. A separate mainnet Compound attempt reverted because no fees had accrued. Compound succeeded on Onyx #51.
 
-**Evidence**
+### Try it without a wallet
 
-- [Deployed v9 source](https://github.com/mycyi1994-hash/Pluto/tree/e15a2ec884d16e3bc03da08ed565560b665ae9d5/gno/r/funnel) and zapmath/v3 were compared against both networks with read-only vm/qfile queries. The [verification record](https://github.com/mycyi1994-hash/Pluto/blob/claude/practical-lamport-gg6elw/docs/evidence/deployment.txt) includes file digests. Reproduce with `python3 scripts/check_deployment.py` from a full checkout.
-- Mainnet transactions created #1604 and #1605. Adding funds to #1605 and rebalancing produced #1606. Its exit returned 3.981376 wugnot against an estimate of 3.981366. The repository lists transaction hashes and block heights.
-- Onyx #51 demonstrates fee collection and reinvestment into the same NFT. The 90-second Studio walkthrough uses the public Onyx wallet in read-only mode.
-- A nine-range Curve batch simulated successfully on Onyx and mainnet. These are unsigned simulations. The block strategy uses direct GnoSwap calls and the v9 quote. The additional v10 source in the repository has not been deployed.
+1. Open Studio on **Mainnet → Single range** with 2 wugnot. Select **Simulate only** and inspect the v9 ZapIn call, gas, unused tokens and simulated NFT. The public app cannot sign or broadcast.
+2. In **Positions**, follow the closed mainnet history or explicitly switch to **Try Onyx position #51**. Open Manage to compare ranges or see whether accrued fees cover the cost of reinvesting them.
+3. Optional **Blocks** distributes one budget across three, five or nine ranges. The v9 MakePlan query supplies the market plan. Execution uses direct GnoSwap messages. The [three-range example](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#strategy=0.1000.20-80-20) opens on Onyx. These unsigned simulations are separate from the six mainnet receipts.
 
-**Limits**
-Studio targets wugnot/GNS at 0.30%. GNOT wrapping and approvals can require additional messages. Balances, ticks, fees and gas can change after simulation. Contracts are unaudited. No custody service, staking rewards or guaranteed returns. Funnel is independent of Gno.land and GnoSwap.
+### Verify the code
 
-**Links**
-
-- Read-only demo: https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/
-- Shared 3-block example: https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#strategy=0.1000.20-80-20
-
+- [Public repository, instructions and transaction hashes](https://github.com/mycyi1994-hash/Pluto/tree/claude/practical-lamport-gg6elw)
+- [Source deployed on both networks](https://github.com/mycyi1994-hash/Pluto/tree/e15a2ec884d16e3bc03da08ed565560b665ae9d5/gno/r/funnel) · [File digests](https://github.com/mycyi1994-hash/Pluto/blob/claude/practical-lamport-gg6elw/docs/evidence/deployment.txt)
 - Onyx deployment: https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9
 - Onyx realm path: gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9
-- Math package: https://gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3
-- Source, usage and receipts: https://github.com/mycyi1994-hash/Pluto/tree/claude/practical-lamport-gg6elw
-- 90-second walkthrough: https://github.com/mycyi1994-hash/Pluto/blob/claude/practical-lamport-gg6elw/docs/demo/studio.mp4
-- Narrated v9 demo: https://github.com/mycyi1994-hash/Pluto/blob/claude/practical-lamport-gg6elw/docs/demo/funnel-demo.mp4
+- [Longer narrated gnoweb demo](https://github.com/mycyi1994-hash/Pluto/blob/claude/practical-lamport-gg6elw/docs/demo/funnel-demo.mp4)
+
+Studio supports wugnot/GNS at 0.30%. Wrapping native GNOT and granting approvals may require separate messages. Prices, balances and fees can change. Simulations exclude any guarantee of execution or yield. The contracts are unaudited. Funnel is independent of Gno.land and GnoSwap.

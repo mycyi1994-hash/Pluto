@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Gno, snapshot, networks } from '../src/sdk'
-import { cachedDepth, clearDepth, recentDepth } from '../src/depthData'
+import { cachedDepth, clearDepth, recentDepth, depthScale } from '../src/depthData'
 
 const m = snapshot('Onyx', 1000)
 const ticks = [12600, 13320, 13620, 13980, 14220]
@@ -72,4 +72,15 @@ test('depth cache shares pending reads, expires, isolates networks and ranges, a
   assert.equal(calls, 4)
   clearDepth()
   assert.equal(recentDepth('Onyx', m), undefined)
+})
+
+test('depth log scale keeps zero, covers spikes and can switch back to linear', () => {
+  const rows = [0n, 10n ** 13n, 10n ** 14n, 10n ** 16n].map((liquidity) => ({ liquidity }))
+  const scale = depthScale(rows)
+  assert.equal(scale.log, true)
+  assert.deepEqual(scale.axis, [12, 13, 14, 15, 16])
+  assert.deepEqual(scale.heights, [0, 25, 50, 100])
+  assert.deepEqual(depthScale(rows, false).heights, [0, 0.1, 1, 100])
+  assert.equal(depthScale([{ liquidity: 10n }, { liquidity: 20n }]).log, false)
+  assert.deepEqual(depthScale([{ liquidity: 0n }], true).heights, [0])
 })

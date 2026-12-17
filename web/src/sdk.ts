@@ -116,6 +116,16 @@ export function snapshot(network: Network, range: number) {
     upper: range ? round(m.tick + Math.ceil(Math.log1p(range / 10000) / Math.log(1.0001))) : 887220,
   }
 }
+export function readError(error: unknown) {
+  if (!(error instanceof Error)) return 'Could not load chain data. Please retry.'
+  if (error.name === 'TimeoutError' || error.name === 'AbortError')
+    return 'The network took too long to respond. Please retry.'
+  if (
+    /failed to fetch|networkerror|fetch failed|load failed|network request failed/i.test(error.message)
+  )
+    return 'Can’t reach the network. Check your connection and retry.'
+  return error.message || 'Could not load chain data. Please retry.'
+}
 export class Gno {
   constructor(
     public network: Network,

@@ -23,7 +23,8 @@ def check_readability(p, stage):
           '.action-picker button, .value-pair span, .summary-line span, .action-review button, .fee-signal b, '+
           '.safe-action, .action-result p, .range-cap b, .range-endpoints b, .bar-options b, .row-index, '+
           '.band-price, .block-inspector p, .token-allocation dd, .address-string, .account-actions button, '+
-          '.address-form label, .account-safety, .balance-list dd, .top .wallet small'
+          '.address-form label, .account-safety, .balance-list dd, .top .wallet small, .studio-intro p, '+
+          '.release-links button, .release-links a, .position-guide h2, .position-guide p, .closed-nft span'
         )
         const errors=[]
         for (const el of checks) {
@@ -48,14 +49,14 @@ def check_readability(p, stage):
 def check_view(p, stage, demo):
     p.evaluate('document.fonts.ready.then(() => true)')
     width = p.viewport_size['width']
-    if stage in ('header', 'account', 'allocation', 'single', 'switch', 'manage', 'Compound', 'Add funds', 'Zap out'):
+    if stage in ('history', 'header', 'account', 'allocation', 'single', 'switch', 'manage', 'Compound', 'Add funds', 'Zap out'):
         check_readability(p, stage)
     if os.getenv('FUNNEL_CAPTURES'):
         graphs = ('simulator', 'compare', 'allocation', 'single', 'table', 'three')
         pos = ('portfolio','manage','Compound','Add funds','Zap out')
         target = ('.analysis' if stage in graphs else '.position' if stage in pos else
                   'dialog[open]' if stage in ('wallet','account','switch') else
-                  'header' if stage == 'header' else 'main' if stage in ('proof', 'pool graph') else None)
+                  'header' if stage == 'header' else 'main' if stage in ('studio','history','proof', 'pool graph') else None)
         if target:
             p.locator(target).screenshot(path=str(Path(os.environ['FUNNEL_CAPTURES']) / f'{stage}-{width}.png'))
     if stage == 'header':
@@ -73,8 +74,8 @@ def check_view(p, stage, demo):
         expect(p.get_by_role('button', name=blocked)).to_have_count(0)
 
 
-def watch_only(p, demo):
-    expect(p.get_by_label('Network', exact=True)).to_have_value('Onyx')
+def watch_only(p, network='Mainnet'):
+    expect(p.get_by_label('Network', exact=True)).to_have_value(network)
     expect(p.locator('.wallet')).to_contain_text('Read only')
     expect(p.locator('.wallet')).to_contain_text('g1rpcq…8wx8')
 
@@ -119,9 +120,10 @@ def shared_links(p, url, link, drawn, demo):
     for target, valid in [(link, True), (url + '#strategy=1.1000.101-1-1&network=Mainnet', False)]:
         p.goto('about:blank')
         p.goto(target)
-        p.locator('.column').first.wait_for()
+        p.locator('.studio-intro').wait_for()
         if valid:
-            watch_only(p, demo)
+            p.locator('.column').first.wait_for()
+            watch_only(p, 'Onyx')
             assert weights(p) == drawn
             expect(p.get_by_label('Deposit asset')).to_have_value('1')
             expect(p.locator('#amount')).to_have_value('2')
@@ -131,10 +133,10 @@ def shared_links(p, url, link, drawn, demo):
             p.get_by_label('Network', exact=True).select_option('Onyx')
             assert weights(p) == drawn
         else:
-            assert len(weights(p)) == 9
+            assert not weights(p)
             expect(p.get_by_label('Deposit asset')).to_have_value('0')
             if demo:
-                watch_only(p, demo)
+                watch_only(p)
             else:
                 expect(p.get_by_label('Network', exact=True)).to_have_value('Mainnet')
                 expect(p.locator('.wallet')).to_have_text('Connect wallet')
@@ -163,9 +165,24 @@ def exercise(p, url, demo):
     p.goto(url + '?private=discard')
     p.locator('main > .warning').first.wait_for()
     if demo:
-        watch_only(p, demo)
+        watch_only(p)
         expect(p.locator('.wallet')).to_have_attribute('aria-haspopup', 'dialog')
+    expect(p.get_by_label('Network', exact=True)).to_have_value('Mainnet')
+    expect(p.get_by_role('button', name='Single range')).to_have_attribute('aria-pressed','true')
+    expect(p.locator('.studio-intro')).to_contain_text('Gno.land realm')
+    expect(p.locator('.release-links a').first).to_have_attribute('href', re.compile(r'^https://gno.land/r/.+/funnel/v9$'))
+    expect(p.locator('.release-links a').last).to_have_attribute('href', re.compile(r'^https://github.com/mycyi1994-hash/Pluto/'))
+    p.get_by_text('Watch demo', exact=True).click()
+    expect(p.locator('video')).to_have_attribute('src','/funnel-v9.mp4')
+    assert Path('funnel-v9.mp4').stat().st_size > 0
+    check_view(p,'video',demo)
+    p.keyboard.press('Escape')
+    p.get_by_text('6 receipts', exact=True).click()
+    expect(p.locator('.proofHistory [data-check="Recorded"]')).to_have_count(6)
+    p.get_by_role('navigation',name='Main').get_by_text('Studio',exact=True).click()
     check_view(p, 'studio', demo)
+    p.get_by_text('Blocks', exact=True).click()
+    expect(p.locator('.block-route')).to_contain_text('Experimental')
     check_view(p, 'header', demo)
     check_view(p, 'allocation', demo)
     expect(p.locator('.bar-options button')).to_have_count(9)
@@ -252,11 +269,12 @@ def exercise(p, url, demo):
     p.get_by_text('Track a position', exact=True).wait_for()
     check_view(p, 'positions', demo)
     p.get_by_text('Pools', exact=True).click()
-    assert ':pools' in p.locator('main a').get_attribute('href')
+    pool_link = p.locator('.pools-page a').get_attribute('href')
+    assert '/funnel/v9:quote?' in pool_link and 'range=1000' in pool_link and 'amount=1000000' in pool_link
     check_view(p, 'pools', demo)
     expect(p.get_by_text('Pool data unavailable', exact=True)).to_be_visible()
     proof(p, demo)
-    p.get_by_role('navigation',name='Main').get_by_text('Earn',exact=True).click()
+    p.get_by_role('navigation',name='Main').get_by_text('Studio',exact=True).click()
     expect(p.locator('#amount')).to_have_count(0)
     p.get_by_text('Zap In', exact=True).click()
     expect(p.locator('#amount')).to_have_value('3.25')
@@ -290,7 +308,7 @@ def exercise(p, url, demo):
         p.locator('.wallet').press('Enter')
         p.get_by_role('button',name='View demo account').press('Enter')
         expect(p.get_by_role('heading', name='Positions.', exact=True)).to_be_visible()
-        watch_only(p, demo)
+        watch_only(p)
     shared_links(p, url, link, drawn, demo)
 
 
@@ -313,12 +331,14 @@ def portfolio(p, demo):
                 }))
             }
             const query = decodeURIComponent(new URL(url).searchParams.get('data').slice(2).replace(/../g,'%$&'))
+            if (/MakeCompoundPlan\\(160[456]\\)/.test(query))
+                return Response.json({result:{response:{ResponseBase:{Error:'closed',Log:'no liquidity'}}}})
             if (query.includes('MakePlan'))return Response.json(encode(plan))
             if (url.includes('bank/balances'))return Response.json(encode('49080800ugnot'))
             const gns = 'gno.land/r/gnoswap/gns.GNS'
             const wugnot = 'gno.land/r/gnoland/wugnot.wugnot'
             const fields = query.includes('GetLiquidity')?['21541642891']:
-              query.includes('PositionsOf')?[51]:
+              query.includes('PositionsOf')?(url.includes('rpc.gno.land')?[1604,1605,1606]:[51]):
               query.includes('.Address(')?['g1qcha9v2kvszu46qpacmhtm0sxzch00rmflq9dk']:
               query.includes('BalanceOf')?[query.includes('wugnot')?10439013:33460944]:
               query.includes('Allowance')?[0]:
@@ -338,14 +358,34 @@ def portfolio(p, demo):
     p.get_by_text('Pools', exact=True).click()
     expect(p.locator('.pool-overview .depth-plot i')).to_have_count(55)
     expect(p.locator('.pool-stats')).to_contain_text('1,680.853828')
+    log = p.get_by_role('group', name='Liquidity scale').get_by_text('Log',exact=True)
+    log.click()
+    expect(log).to_have_attribute('aria-pressed','true')
+    expect(p.locator('.pool-overview .depth-ticks')).to_be_visible()
+    p.get_by_role('group', name='Liquidity scale').get_by_text('Linear',exact=True).click()
+    expect(log).to_have_attribute('aria-pressed','false')
     check_view(p, 'pool graph', demo)
     p.get_by_text('Positions', exact=True).click()
     if demo:
         p.get_by_label('Refresh positions').click()
+        expect(p.locator('.closed-nft')).to_have_count(3)
+        expect(p.locator('.closed-nft').nth(1)).to_contain_text('Rebalanced into #1606')
+        expect(p.locator('.manage-grid')).to_have_count(0)
+        check_view(p,'history',demo)
+        p.get_by_text('Try Onyx position #51',exact=True).click()
+        watch_only(p,'Onyx')
+        expect(p.locator('.closed-nft')).to_have_count(0)
+        expect(p.locator('.position-funds')).to_be_visible()
+        p.get_by_text('Back to Mainnet',exact=True).click()
+        watch_only(p)
+        expect(p.locator('.closed-nft')).to_have_count(3)
+        p.get_by_text('Try Onyx position #51',exact=True).click()
         p.locator('.wallet').click()
         expect(p.locator('.balance-list')).to_contain_text('10.439013')
         check_view(p, 'account', demo)
         p.get_by_role('button', name='View positions', exact=True).click()
+    else:
+        p.get_by_label('Network',exact=True).select_option('Onyx')
     p.get_by_label('Position ID', exact=True).fill('51')
     p.get_by_role('button', name='Track', exact=True).click()
     manage = p.get_by_role('button', name='Manage', exact=True)
@@ -384,7 +424,7 @@ def portfolio(p, demo):
     expect(p.locator('.manage-grid')).to_have_count(0)
     p.get_by_text('Pools', exact=True).click()
     expect(p.locator('.pool-overview .depth-plot i')).to_have_count(55)
-    assert p.evaluate('window.batches') == (4 if demo else 2)
+    assert p.evaluate('window.batches') == 4
 
 
 parser = ArgumentParser(description=__doc__)
