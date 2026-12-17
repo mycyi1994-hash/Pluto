@@ -1,0 +1,64 @@
+.strategy-accuracy {
+  border-top: 1px solid var(--edge);
+  padding-block: 16px 20px;
+}
+.strategy-accuracy h3 {
+  font-size: 1.0625rem;
+}
+.strategy-accuracy p {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  color: #babfb6;
+}
+.strategy-accuracy table {
+  margin: 10px 0 0;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.strategy-accuracy :is(th, td) {
+  padding: 9px 0 9px 12px;
+  text-align: right;
+}
+.strategy-accuracy th {
+  font-size: 0.875rem;
+  white-space: normal;
+}
+.strategy-accuracy th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.strategy-accuracy th:last-child {
+  width: 25%;
+}
+.strategy-accuracy tbody th {
+  color: var(--ink);
+}
+.strategy-accuracy th span {
+  color: var(--muted);
+  font-weight: 590;
+}
+.strategy-accuracy tr:last-child td,
+.strategy-accuracy tbody tr:last-child th {
+  border-bottom: 0;
+}
+.strategy-accuracy td:last-child {
+  color: var(--lime);
+}
+@media (max-width: 540px) {
+  .strategy-accuracy :is(th, td) {
+    padding: 8px 0 8px 6px;
+    font-size: 0.8125rem;
+  }
+  .strategy-accuracy th span {
+    display: block;
+  }
+  .strategy-accuracy th:last-child {
+    width: 22%;
+  }
+}
+@media (max-width: 350px) {
+  .strategy-accuracy :is(th, td) {
+    padding-left: 4px;
+    font-size: 0.75rem;
+  }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Bookmark, Link2, Trash2, X } from 'lucide-react'
+import { fmt } from './math'
 import { labels } from './sdk'
 import {
   decodeStrategy,
@@ -15,7 +16,7 @@ import './strategy.css'
 const storageKey = 'funnel.strategies.v1'
 
 function Preview({ data }: { data: StrategyData }) {
-  const { weights, range, input } = data
+  const { network, amount, weights, range, input } = data
   const maximum = Math.max(1, ...weights)
   return (
     <span className="strategy-preview">
@@ -25,8 +26,11 @@ function Preview({ data }: { data: StrategyData }) {
         ))}
       </span>
       <span>
-        {labels[input]} · {range ? '±' + range / 100 + '%' : 'Full'}
-        <small>{weights.length === 1 ? 'Single range' : weights.length + ' blocks'}</small>
+        {amount ? fmt(amount) : '—'} {labels[input]}
+        <small>
+          {network} · {range ? '±' + range / 100 + '%' : 'Full'} ·{' '}
+          {weights.length === 1 ? 'Single range' : weights.length + ' blocks'}
+        </small>
       </span>
     </span>
   )
@@ -137,8 +141,10 @@ export function Strategy({ data, onApply }: { data: StrategyData; onApply: (s: S
             </div>
             <p>
               {hash
-                ? 'Only the deposit token, price range and weights are saved or shared.'
-                : 'Draw at least one block to save or share this strategy.'}
+                ? 'Links include your amount, token, network, range and weights. Saved and shared strategies open in read-only mode without sharing your wallet address.'
+                : !data.amount
+                  ? 'Enter a positive amount with up to six decimal places to save or share.'
+                  : 'Draw at least one block to save or share this strategy.'}
             </p>
             <div className="strategy-actions">
               <button

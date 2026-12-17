@@ -14,7 +14,15 @@ import { Dialog } from './Dialog'
 import { demoBuild } from './build'
 import { Coin, short } from './Assets'
 import { fmt } from './math'
-import { onyxWallet, identity, validAddress, deployer, type Account, type Network } from './sdk'
+import {
+  readError,
+  onyxWallet,
+  identity,
+  validAddress,
+  deployer,
+  type Account,
+  type Network,
+} from './sdk'
 import './account.css'
 
 function Avatar({ owner }: { owner: string }) {
@@ -114,7 +122,7 @@ export function WalletDialog({
         throw Error(r.message || 'Connection declined.')
       choose(await identity(a, network), true)
     } catch (e) {
-      set((e as Error).message)
+      set(readError(e))
     } finally {
       wait(false)
     }

@@ -1,14 +1,16 @@
+import { TrackedStrategy } from './TrackedStrategy'
+import { preflight } from './preflight'
 import { PositionGuide, repository } from './Release'
 import { PositionCard } from './PositionCard'
 import { Dialog } from './Dialog'
 import { WalletDialog, AccountTrigger } from './AccountMenu'
 import { demoBuild } from './build'
-import { decodeStrategy } from './strategyData'
+import { decodeStrategy, exampleStrategy, type StrategyData } from './strategyData'
 import { clearDepth } from './depthData'
 import { Pools } from './Pools'
 import { Proof } from './Proof'
 import { reconcile, requiredNative } from './review'
-import { simulate, receipt as fetchReceipt, resultIDs } from './simulate'
+import { simulate, receipt as fetchReceipt, resultIDs, execution } from './simulate'
 import { Activity, useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -24,6 +26,8 @@ import {
 import '@fontsource-variable/manrope'
 import './style.css'
 import './portfolio.css'
+import './motion.css'
+import { MotionNav, motionOK } from './Motion'
 import {
   Call,
   deployer,
@@ -93,6 +97,7 @@ function ReviewDialog({
   n,
   close,
   proof,
+  tryOnyx,
   done,
 }: {
   r: Review
@@ -100,16 +105,25 @@ function ReviewDialog({
   n: Network
   close: () => void
   proof: () => void
+  tryOnyx: () => void
   done: (hash: string) => void
 }) {
   const [busy, wait] = useState(false),
     [err, set] = useState(''),
     [now, tick] = useState(Date.now()),
     [accepted, accept] = useState(false)
-  const { data: simulation, error: simulationError } = useRead(
+  const costs = preflight(n, r.calls, native)
+  const { data: simulation, error: rpcError } = useRead(
     (signal) => simulate(n, r.calls, signal),
     n + r.at,
+    0,
+    !costs.feeShort && costs.known,
   )
+  const simulationError = !costs.known
+    ? 'Refresh to check this address’s network balance.'
+    : costs.feeShort
+      ? 'This address cannot cover the wrap and simulation fee. No funds moved.'
+      : rpcError
   const remaining = Math.floor((ttl - now + r.at) / 1000)
   useEffect(() => {
     const t = setInterval(() => tick(Date.now()), 500)
@@ -124,7 +138,7 @@ function ReviewDialog({
         simulation.gas,
       )
     : null
-  const enough = required !== null && native !== undefined && native >= required
+  const enough = required !== null && native !== undefined && native >= required && !costs.feeShort
   const submit = async () => {
     if (
       (onyxWallet && n === 'Mainnet') ||
@@ -145,7 +159,7 @@ function ReviewDialog({
     try {
       done(await sign(window.adena, n, r.calls, r.at))
     } catch (e) {
-      set((e as Error).message)
+      set(readError(e))
       wait(false)
     }
   }
@@ -157,7 +171,14 @@ function ReviewDialog({
         <Metric name="Funnel v11">{r.calls.length} messages · 1 transaction</Metric>
       )}
       {simulation?.single?.strategy && (
-        <Metric name="Simulated strategy">#{simulation.single.strategy}</Metric>
+        <>
+          <Metric name="Simulated strategy">#{simulation.single.strategy}</Metric>
+          <Metric name="Projected NFT IDs">
+            {resultIDs(simulation.output)
+              .map((id) => '#' + id)
+              .join(' · ')}
+          </Metric>
+        </>
       )}
       <Metric name="From">{short(r.calls[0].value.caller)}</Metric>
       {q && (
@@ -189,11 +210,18 @@ function ReviewDialog({
           </details>
         </>
       )}
-      <Metric name="Gas cost at minimum rate">
-        ≈ {num(simulation ? simulation.gas / 1e9 : r.gas, 4)} GNOT
-      </Metric>
+      <Metric name="GNOT balance">{native === undefined ? 'Unavailable' : fmt(native) + ' GNOT'}</Metric>
+      <Metric name="Simulation fee budget">{fmt(costs.fee)} GNOT</Metric>
+      {simulation && (
+        <Metric name="Gas used at reference rate">≈ {num(simulation.gas / 1e9, 4)} GNOT</Metric>
+      )}
       <small>
-        {demoBuild ? 'Reference fee only.' : 'Adena sets the final fee.'} Storage deposits may be extra.
+        The simulation reserves a fee based on its gas limit. No fee is charged.
+        {costs.reference !== undefined
+          ? ' Strategy #1 also locked ' +
+            fmt(costs.reference) +
+            ' GNOT for storage. Actual deposits vary.'
+          : ' Storage deposits depend on chain state.'}
       </small>
       {simulation && !enough && (
         <p role="alert" className="warning">
@@ -265,10 +293,15 @@ function ReviewDialog({
       )}
       {demoBuild || r.readOnly ? (
         <>
-          <p className="good">Read-only simulation · No signature or transfer</p>
-          {verified && (
+          <p>Read only · No signature or transfer</p>
+          {q && n === 'Mainnet' && (
+            <button className="primary" onClick={tryOnyx}>
+              Preview on Onyx
+            </button>
+          )}
+          {(verified || !!simulationError) && (
             <button className="outline simulation-receipts" onClick={proof}>
-              <ShieldCheck size={17} aria-hidden /> View 6 historical mainnet receipts
+              <ShieldCheck size={17} aria-hidden /> View mainnet receipts
             </button>
           )}
         </>
@@ -302,8 +335,12 @@ function ReviewDialog({
   )
 }
 function App() {
+  const main = useRef<HTMLElement>(null)
+  const [still, setStill] = useState(false)
   const [initial, setInitial] = useState(() => decodeStrategy(location.hash))
-  const [network, change] = useState<Network>(initial || previewV10 || previewV11 ? 'Onyx' : 'Mainnet'),
+  const [network, change] = useState<Network>(
+      initial?.network ?? (previewV10 || previewV11 ? 'Onyx' : 'Mainnet'),
+    ),
     [page, setPage] = useState(location.hash === '#proof' ? 'Proof' : 'Studio'),
     [linkVersion, reloadLink] = useState(0),
     [owner, setOwner] = useState(initial || demoBuild ? deployer : ''),
@@ -335,15 +372,7 @@ function App() {
         setPage((current) => (current === 'Proof' ? 'Studio' : current))
         return
       }
-      reloadLink((n) => n + 1)
-      setInitial(strategy)
-      go('Studio')
-      change('Onyx')
-      setOwner(deployer)
-      auth(false)
-      receiptOf(undefined)
-      setSlip(100)
-      bump((n) => n + 1)
+      loadStrategy(strategy)
     }
     window.addEventListener('hashchange', load)
     return () => window.removeEventListener('hashchange', load)
@@ -354,7 +383,15 @@ function App() {
   }, [initial])
   const key = 'funnel-positions-' + network + '-' + owner
   const { data: confirmed, error: receiptError } = useRead(
-    (sig) => fetchReceipt(network, receipt!.hash, sig),
+    async (sig) => {
+      const tx = await fetchReceipt(network, receipt!.hash, sig)
+      // It is a valid receipt even when an unfamiliar result cannot be decoded.
+      try {
+        return { ...tx, single: execution(receipt!.r.calls, tx.output).single }
+      } catch {
+        return { ...tx, single: undefined }
+      }
+    },
     network + (receipt?.hash || ''),
     0,
     !!receipt,
@@ -386,7 +423,9 @@ function App() {
     bump((n) => n + 1)
   }
   useEffect(() => {
-    window.scrollTo(0, 0)
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    if (motionOK())
+      main.current?.animate([{ opacity: 0.62 }, { opacity: 1 }], { duration: 190, easing: 'ease-out' })
   }, [page])
   useEffect(() => {
     if (!confirmed || !receipt) return
@@ -505,6 +544,14 @@ function App() {
     receiptOf(undefined)
     refresh()
   }
+  function loadStrategy(strategy: StrategyData) {
+    setReview(undefined)
+    setInitial(strategy)
+    reloadLink((n) => n + 1)
+    switchDemo(strategy.network)
+    setSlip(100)
+    go('Studio')
+  }
   const example = !connected && owner === deployer
   return (
     <>
@@ -515,13 +562,13 @@ function App() {
             <img src="/mark.svg" width="35" alt="" />
             Funnel
           </button>
-          <nav aria-label="Main">
+          <MotionNav label="Main">
             {['Studio', 'Positions', 'Pools', 'Proof'].map((p) => (
               <button key={p} aria-pressed={p === page} onClick={() => go(p)}>
                 {p}
               </button>
             ))}
-          </nav>
+          </MotionNav>
           {page === 'Proof' ? (
             <span className="proof-network">
               <ShieldCheck size={16} />
@@ -552,7 +599,7 @@ function App() {
           )}
         </div>
       </header>
-      <main className="shell">
+      <main className="shell" ref={main}>
         {receipt && page !== 'Proof' && (
           <section className="card compact">
             <div className="row">
@@ -585,6 +632,11 @@ function App() {
                     : ''}
                   {num(confirmed.gas)} gas used
                 </p>
+                {receipt.r.quote && confirmed.single && (
+                  <Metric name="Returned to wallet">
+                    {fmt(confirmed.single.refundX)} wugnot · {fmt(confirmed.single.refundY)} GNS
+                  </Metric>
+                )}
                 <details>
                   <summary>Chain result</summary>
                   <pre>{confirmed.output.trim().replace(/\n{2,}/g, '\n')}</pre>
@@ -602,6 +654,7 @@ function App() {
           <Studio
             key={linkVersion}
             initial={initial}
+            loadStrategy={loadStrategy}
             proof={showProof}
             {...props}
             demo={() => switchDemo('Onyx')}
@@ -609,7 +662,7 @@ function App() {
           />
         </Activity>
         {page === 'Studio' ? null : page === 'Proof' ? (
-          <Proof />
+          <Proof copy={() => loadStrategy(exampleStrategy)} />
         ) : page === 'Positions' ? (
           <>
             <div className="row heading positions-heading">
@@ -661,6 +714,7 @@ function App() {
                 </button>
               </div>
             )}
+            <TrackedStrategy key={key} network={network} owner={owner} epoch={epoch} add={add} />
             {example && <PositionGuide network={network} proof={showProof} select={switchDemo} />}
             {!ids.length && (
               <section className="card empty-positions">
@@ -762,6 +816,7 @@ function App() {
             <div className="positionGrid">
               {ids.map((id) => (
                 <PositionCard
+                  viewer={owner}
                   key={network + id + exitID}
                   id={id}
                   start={exitID === id}
@@ -772,7 +827,9 @@ function App() {
                     exclude([...excluded, id])
                     const rest = tracked.filter((x) => x !== id)
                     track(rest)
-                    localStorage.setItem(key, JSON.stringify(rest))
+                    try {
+                      localStorage.setItem(key, JSON.stringify(rest))
+                    } catch {}
                   }}
                 />
               ))}
@@ -788,6 +845,21 @@ function App() {
           {previewV10 && page !== 'Proof' && network === 'Onyx' && ' · Early v10 preview'} · Unaudited
         </span>
         <div className="controls wrap">
+          <button
+            className="motion-toggle"
+            aria-pressed={still}
+            onClick={() => {
+              document.documentElement.toggleAttribute('data-still', !still)
+              if (!still) {
+                for (const animation of document.getAnimations()) {
+                  if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.finish()
+                }
+              }
+              setStill(!still)
+            }}
+          >
+            {still ? 'Resume motion' : 'Pause motion'}
+          </button>
           <a href={repository + '/web'} target="_blank" rel="noreferrer">
             Studio docs <ArrowUpRight size={14} />
           </a>
@@ -817,6 +889,9 @@ function App() {
       )}
       {review && (
         <ReviewDialog
+          tryOnyx={() => {
+            if (review.quote) loadStrategy({ ...review.quote.s, network: 'Onyx' })
+          }}
           native={wallet?.native}
           r={review}
           proof={() => {
@@ -833,6 +908,11 @@ function App() {
             setReview(undefined)
             refresh()
             window.scrollTo(0, 0)
+            if (motionOK())
+              main.current?.animate([{ opacity: 0.62 }, { opacity: 1 }], {
+                duration: 190,
+                easing: 'ease-out',
+              })
           }}
         />
       )}

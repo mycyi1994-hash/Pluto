@@ -1,0 +1,210 @@
+.tracked-strategy.card {
+  margin: 0 0 18px;
+  padding: 16px clamp(16px, 2.2vw, 28px);
+  overflow-wrap: anywhere;
+  background: #121412;
+}
+.tracking-heading h2,
+.strategy-search,
+.nft-tokens {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tracking-heading h2 {
+  font-size: 1.125rem;
+}
+.tracking-heading svg,
+.strategy-search .link,
+.strategy-result h3 a,
+.visit-changes .entered,
+.strategy-nft .entered {
+  color: var(--lime);
+}
+.strategy-search {
+  min-width: 0;
+}
+.strategy-search button {
+  min-height: 42px;
+  flex-shrink: 0;
+}
+.strategy-search .link {
+  margin-right: 8px;
+}
+.strategy-search .text {
+  width: 138px;
+  min-height: 42px;
+}
+.strategy-search .text::placeholder {
+  color: #a5a9a2;
+}
+.tracking-tools,
+.strategy-result p,
+.strategy-nft,
+.nft-tokens,
+.tracking-totals,
+.visit-changes,
+.visit-note {
+  color: var(--secondary);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.tracking-tools {
+  margin-top: 10px;
+}
+.tracking-tools span {
+  flex: 1 0 60%;
+}
+.tracking-tools .controls {
+  gap: 8px;
+}
+.strategy-result {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.strategy-result h3 a {
+  justify-content: flex-start;
+}
+.strategy-result p {
+  margin: 6px 0;
+}
+.strategy-result b,
+.visit-changes b {
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+.strategy-result .tracking-issue,
+.strategy-nft .unknown,
+.strategy-nft .left,
+.visit-changes .left {
+  color: #ffc48d;
+}
+.strategy-nfts {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.strategy-nfts li {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.strategy-nfts li:last-child {
+  padding-bottom: 0;
+}
+.strategy-nft {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1.6fr 1.7fr auto auto;
+  align-items: center;
+  gap: 14px;
+}
+.strategy-nft .nft-status {
+  grid-column: -2;
+}
+.strategy-nft .outline {
+  min-height: 40px;
+}
+.nft-tokens {
+  flex-wrap: wrap;
+  margin-top: 6px;
+  gap: 4px 24px;
+}
+.tracking-totals,
+.visit-changes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #1c201a;
+  gap: 12px;
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin-top: 14px;
+}
+.tracking-totals b,
+.visit-changes b,
+.visit-changes time {
+  display: block;
+}
+.tracking-totals b {
+  font-size: 1.0625rem;
+}
+.visit-changes {
+  grid-template-columns: 1fr 1.2fr 1.2fr auto;
+  background: #1a1d19;
+  overflow-wrap: anywhere;
+}
+.visit-note {
+  margin-top: 6px;
+}
+.position > .visit-changes,
+.position > .visit-note {
+  margin: 0 var(--gutter) 18px;
+}
+@media (max-width: 960px) {
+  .strategy-nft {
+    display: flex;
+    gap: 4px 18px;
+    flex-wrap: wrap;
+  }
+  .nft-status {
+    margin-left: auto;
+  }
+  .visit-changes {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 660px) {
+  .tracked-strategy .tracking-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .strategy-search {
+    gap: 6px;
+  }
+  .strategy-search .text {
+    flex: 1;
+    width: auto;
+    padding-inline: 8px;
+  }
+  .strategy-search .link {
+    margin-right: 0;
+  }
+  .strategy-search .outline {
+    padding-inline: 8px;
+  }
+  .tracking-totals,
+  .visit-changes {
+    grid-template-columns: 1fr;
+    padding: 12px;
+    gap: 8px;
+  }
+  .strategy-nft {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 8px;
+  }
+  .strategy-nft > span {
+    grid-column: 1/-1;
+  }
+  .strategy-nft > b:last-of-type {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+  .strategy-nft .outline {
+    grid-column: 1/-1;
+  }
+  .nft-tokens b {
+    display: block;
+  }
+}
+@media (max-width: 360px) {
+  .strategy-search {
+    flex-wrap: wrap;
+  }
+  .strategy-search .link {
+    order: 1;
+  }
+  .strategy-search .text {
+    min-width: 100px;
+  }
+}

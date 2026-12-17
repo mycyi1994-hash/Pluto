@@ -19,15 +19,18 @@
 }
 .strategy-preview {
   text-align: left;
+  min-width: 0;
 }
 .strategy-preview small {
   display: block;
   font-weight: 600;
+  text-wrap: balance;
 }
 .strategy-bars {
   align-items: flex-end;
   height: 32px;
   width: 60px;
+  min-width: 36px;
   gap: 2px;
 }
 .strategy-bars span {
@@ -97,4 +100,20 @@
 .strategy-modal .icon {
   width: 36px;
   height: 36px;
+}
+@media (max-width: 360px) {
+  .strategy-current {
+    font-size: 14px;
+  }
+  .strategy-entry button:first-child,
+  .strategy-preview {
+    gap: 6px;
+  }
+  .strategy-entry .strategy-preview {
+    font-size: 12px;
+  }
+  .strategy-entry .strategy-bars {
+    min-width: 26px;
+    gap: 1px;
+  }
 }

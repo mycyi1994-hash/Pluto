@@ -1,4 +1,7 @@
-import { useEffect, useState, useRef } from 'react'
+import { motionOK } from './Motion'
+import { VisitChanges } from './TrackedStrategy'
+import { positionVisits } from './tracking'
+import { useEffect, useState, useRef, useLayoutEffect } from 'react'
 import {
   ChevronDown,
   X,
@@ -10,7 +13,7 @@ import {
   ShieldCheck,
   AlertTriangle,
 } from 'lucide-react'
-import { Gno, readError, type Action, type Holding, labels, manageCalls } from './sdk'
+import { Gno, readError, type Action, type Holding, labels, manageCalls, networks } from './sdk'
 import { num, Pair, Coin, short } from './Assets'
 import { Amount, Range, type Shared, Slippage, useRead } from './Studio'
 import { fmt, units } from './math'
@@ -114,12 +117,14 @@ function FeeCheck({ fees, gas }: { fees: number; gas: number }) {
 
 export function PositionCard({
   id,
+  viewer,
   props,
   start,
   report,
   remove,
 }: {
   id: string
+  viewer: string
   props: Shared
   start: boolean
   report: (p: Holding) => void
@@ -132,17 +137,53 @@ export function PositionCard({
     [input, setInput] = useState(0),
     [value, setValue] = useState('1'),
     [err, setErr] = useState('')
-  const key = [id, network, epoch].join('/')
+  const key = [id, network, viewer, epoch].join('/')
+  const hide = () => {
+    positionVisits.forget(viewer, { network, version: networks[network].version, id })
+    remove()
+  }
   const { data: p, error } = useRead((sig) => new Gno(network, sig).position(id), key)
   useEffect(() => {
     if (p) report(p)
   }, [p, report])
   const [busy, setBusy] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
+  const [closing, setClosing] = useState(false)
   const toggle = () => {
+    setClosing(expanded && motionOK())
     expand(!expanded)
-    if (!expanded) requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'nearest' }))
   }
+  useLayoutEffect(() => {
+    const el = panel.current
+    if (!el || (!expanded && !closing)) return
+    const reveal = () => el.scrollIntoView({ block: 'nearest' })
+    if (!motionOK()) {
+      if (expanded) reveal()
+      if (closing) setClosing(false)
+      return
+    }
+    const collapsed = { height: '0px', paddingBlock: '0px', opacity: 0.1 }
+    const open = { height: el.scrollHeight + 1 + 'px', opacity: 1 }
+    const anim = el.animate(expanded ? [collapsed, open] : [open, collapsed], {
+      duration: expanded ? 230 : 165,
+      easing: 'cubic-bezier(.23,.72,.24,1)',
+    })
+    anim.onfinish = () => {
+      if (expanded) reveal()
+      setClosing(false)
+    }
+    return () => anim.cancel()
+  }, [expanded, closing, !!p])
+  const last = useRef<{ owner: string; price: number } | undefined>(undefined)
+  const [change, showChange] = useState<number>()
+  useEffect(() => {
+    if (!p) return
+    const old = last.current
+    showChange(
+      old && old.owner === p.owner && old.price > 0 ? (p.price / old.price - 1) * 100 : undefined,
+    )
+    last.current = { owner: p.owner, price: p.price }
+  }, [p])
   const param = action === 'ZapOut' ? input : range
   const t = useRead(
     (sig) => new Gno(network, sig).transition(id, action as 'ZapOut' | 'Rebalance', param),
@@ -161,17 +202,19 @@ export function PositionCard({
   }, [actionScope])
   if (error === 'Closed position') {
     const event =
-      network === 'Mainnet' && id === '1605'
-        ? 'Rebalanced into #1606'
-        : network === 'Mainnet' && (id === '1604' || id === '1606')
-          ? 'Exited to wugnot'
-          : 'No remaining liquidity'
+      network === 'Mainnet' && ['1613', '1614', '1615'].includes(id)
+        ? 'Strategy #1 · Group exit'
+        : network === 'Mainnet' && id === '1605'
+          ? 'Rebalanced into #1606'
+          : network === 'Mainnet' && (id === '1604' || id === '1606')
+            ? 'Exited to wugnot'
+            : 'No remaining liquidity'
     return (
       <article className="closed-nft">
         <strong>Position #{id}</strong>
         <span>{event}</span>
         <b>Closed</b>
-        <button onClick={remove} className="icon" aria-label={'Hide position #' + id}>
+        <button onClick={hide} className="icon" aria-label={'Hide position #' + id}>
           <X size={16} />
         </button>
       </article>
@@ -181,7 +224,7 @@ export function PositionCard({
     return (
       <div className="row card compact">
         #{id} · {error || 'Checking position…'}
-        <button onClick={remove} className="icon" aria-label={'Hide position #' + id}>
+        <button onClick={hide} className="icon" aria-label={'Hide position #' + id}>
           <X size={16} />
         </button>
       </div>
@@ -266,15 +309,31 @@ export function PositionCard({
             className="icon"
             title="Hide from this device"
             aria-label={'Hide position #' + id}
-            onClick={remove}
+            onClick={hide}
           >
             <X size={16} />
           </button>
         </div>
       </div>
       <Holdings p={p} />
-      <div ref={panel} id={'manage-' + id} hidden={!expanded} className="manage-panel">
-        {expanded && (
+      <VisitChanges p={p} viewer={viewer} />
+      {change !== undefined && Math.abs(change) >= 0.001 && (
+        <div className="spot-change" role="status">
+          Spot price since last refresh{' '}
+          <b>
+            {change > 0 ? '+' : ''}
+            {num(change, 3)}%
+          </b>
+        </div>
+      )}
+      <div
+        ref={panel}
+        id={'manage-' + id}
+        hidden={!expanded && !closing}
+        inert={!expanded}
+        className="manage-panel"
+      >
+        {(expanded || closing) && (
           <>
             <div className="action-picker" role="group" aria-label="Position action">
               {(Object.keys(actions) as Action[]).map((a) => {
@@ -295,7 +354,7 @@ export function PositionCard({
               })}
             </div>
             <div className="manage-grid">
-              <div className="action-result">
+              <div className="action-result" key={action}>
                 {action === 'Rebalance' && (
                   <>
                     <div className="row wrap">

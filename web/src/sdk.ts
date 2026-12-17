@@ -21,14 +21,14 @@ export const contracts = {
   v10: { realm: basePath + 'v10', address: 'g1yjglx9c6xvpw4gj5fe2am5452dq4cth265xp7c' },
 } as const
 export type Version = keyof typeof contracts
-export const { realm, address } = contracts.v9
+export const { realm, address } = contracts.v11
 const gn = 'gno.land/r/gnoswap/'
 // Onyx v10 is an earlier release. Keep the preview read-only and never
 // infer mainnet readiness from a version string on the testnet.
 export const previewV10 = import.meta.env?.MODE === 'demo-v10'
 export const onyxWallet = import.meta.env?.MODE === 'onyx-wallet'
 export const previewV11 = import.meta.env?.MODE === 'demo-v11' || onyxWallet
-const onyxVersion: Version = previewV11 ? 'v11' : previewV10 ? 'v10' : 'v9'
+const onyxVersion: Version = previewV10 ? 'v10' : 'v11'
 export const tokens = ['gno.land/r/gnoland/wugnot.wugnot', gn + 'gns.GNS']
 export const pool = tokens.join(':') + ':3000',
   labels = ['wugnot', 'GNS']
@@ -36,7 +36,7 @@ export const networks = {
   Mainnet: {
     rpc: 'https://rpc.gno.land',
     chain: 'gnoland-1',
-    version: 'v9' as const,
+    version: 'v11' as const,
     home: 'https://' + realm,
     explorer: 'https://gnoscan.io',
   },
@@ -139,7 +139,28 @@ export function readError(error: unknown) {
     /failed to fetch|networkerror|fetch failed|load failed|network request failed/i.test(error.message)
   )
     return 'Can’t reach the network. Check your connection and retry.'
-  return error.message || 'Could not load chain data. Please retry.'
+  const message = error.message
+  if (/lockStorageDeposit|storage deposit processing|storage deposit limit/i.test(message))
+    return 'This address cannot cover the network storage deposit. The quote is still available.'
+  if (/insufficient funds to pay for fees|insufficient.*gas/i.test(message))
+    return 'This address lacks GNOT for the simulation fee. No funds moved.'
+  if (/insufficient.*(coin|balance|fund)|InsufficientCoinsError/i.test(message))
+    return 'This address has too little balance for the amount and network costs.'
+  if (/deadline|expired/i.test(message)) return 'The quote expired. Refresh and try again.'
+  if (/slippage|tick moved|price moved|minimum output/i.test(message))
+    return 'The pool price moved beyond the limit. Request a fresh quote.'
+  if (/out of gas/i.test(message))
+    return 'This plan exceeded the simulation gas limit. Try fewer ranges.'
+  if (/not (the )?owner|not approved/i.test(message))
+    return 'Check NFT ownership and approval for this address.'
+  if (
+    /Data:|Stack Trace|github\.com|\.go:\d|std\.|abci|panic|raw transaction|log:|[{}]|\n/i.test(
+      message,
+    ) ||
+    message.length > 175
+  )
+    return 'The network could not validate this request. Check the inputs and refresh.'
+  return message || 'Could not load chain data. Please retry.'
 }
 export class Gno {
   constructor(
@@ -282,10 +303,16 @@ export class Gno {
       return result
     }
   }
-  async depth(m: Market) {
+  async depth(
+    m: Market,
+    onSnapshot?: (
+      sample: (lower: number, upper: number) => { tick: number; liquidity: bigint }[],
+    ) => void,
+  ) {
     const read = (fn: string, ...args: number[]) => expr(gn + 'pool', fn, pool, ...args)
     const lo = Math.max(m.lower, m.tick - 2500),
       hi = Math.min(m.upper, m.tick + 2500)
+    verify(m.spacing === 60 && lo <= m.tick && m.tick < hi)
     const [current, ticks] = await this.poolReads([
       read('GetLiquidity'),
       read('GetInitializedTicksInRange', lo, hi),
@@ -293,36 +320,43 @@ export class Gno {
     verify(current.length === 1 && /^\d+$/.test(current[0]))
     verify(
       ticks.length <= Math.floor((hi - lo) / m.spacing) + 1 &&
-        new Set(ticks).size === ticks.length &&
-        ticks.every((t) => Number.isInteger(+t) && +t >= lo && +t <= hi && +t % m.spacing === 0),
+        new Set(ticks.map(Number)).size === ticks.length &&
+        ticks.every((t) => /^-?\d+$/.test(t) && +t >= lo && +t <= hi && +t % m.spacing === 0),
     )
     const active = BigInt(current[0])
-    const changes: { tick: number; delta: bigint }[] = []
-    for (let i = 0; i < ticks.length; i += 32) {
-      const group = ticks.slice(i, i + 32)
-      const values = await this.poolReads(group.map((t) => read('GetTickLiquidityNet', +t)))
-      group.forEach((t, j) => {
-        verify(values[j].length === 1 && /^-?\d+$/.test(values[j][0]))
-        changes.push({ tick: +t, delta: BigInt(values[j][0]) })
+    // The 5,000-tick cap and spacing bound this to at most three independent batches.
+    const batches = []
+    for (let i = 0; i < ticks.length; i += 32)
+      batches.push(this.poolReads(ticks.slice(i, i + 32).map((t) => read('GetTickLiquidityNet', +t))))
+    const changes = (await Promise.all(batches)).flat().map((v, i) => {
+      verify(v.length === 1 && /^-?\d+$/.test(v[0]))
+      return { tick: +ticks[i], delta: BigInt(v[0]) }
+    })
+    // Validate every level, including ticks between bars on the widest chart.
+    changes.sort((a, b) => a.tick - b.tick)
+    let liquidity = active
+    for (const c of changes) if (c.tick > lo && c.tick <= m.tick) liquidity -= c.delta
+    const levels = [{ tick: lo, liquidity }]
+    for (const c of changes) {
+      if (c.tick === lo) continue
+      liquidity += c.delta
+      levels.push({ tick: c.tick, liquidity })
+    }
+    verify(levels.every((level) => level.liquidity >= 0n))
+    // Recompute narrower charts from exact tick changes, never interpolated bars.
+    const sample = (lower: number, upper: number) => {
+      verify(lo <= lower && lower <= m.tick && m.tick < upper && upper <= hi)
+      const spot = Math.max(1, Math.min(53, Math.round((54 * (m.tick - lower)) / (upper - lower))))
+      let level = 0
+      return Array.from({ length: 55 }, (_, i) => {
+        const tick = i === spot ? m.tick : lower + Math.floor(((upper - lower) * i) / 54)
+        while (level + 1 < levels.length && levels[level + 1].tick <= tick) level++
+        return { tick, liquidity: levels[level].liquidity }
       })
     }
-    // Include the actual spot tick so the active liquidity label is exact.
-    const spot = Math.max(1, Math.min(53, Math.round((54 * (m.tick - lo)) / (hi - lo))))
-    return Array.from({ length: 55 }, (_, i) => {
-      const tick = i === spot ? m.tick : lo + Math.floor(((hi - lo) * i) / 54)
-      const liquidity = changes.reduce(
-        (n, c) =>
-          n +
-          (c.tick > m.tick && c.tick <= tick
-            ? c.delta
-            : c.tick <= m.tick && c.tick > tick
-              ? -c.delta
-              : 0n),
-        active,
-      )
-      verify(liquidity >= 0n)
-      return { tick, liquidity }
-    })
+    const data = sample(lo, hi)
+    onSnapshot?.(sample)
+    return data
   }
   async wallet(owner: string) {
     verify(validAddress(owner), 'Invalid Gno address.')
@@ -352,15 +386,16 @@ export class Gno {
   }
   async position(id: string) {
     verify(validID(id), 'Enter a positive position ID.')
-    const [v, fees, amounts] = await Promise.all([
-      this.values(expr(this.contract.realm, 'MakeCompoundPlan', BigInt(id))),
-      this.values(expr(gn + 'position', 'GetUnclaimedFee', BigInt(id))),
-      this.values(expr(gn + 'position', 'GetPositionTokenBalances', BigInt(id))),
-    ])
+    // Removed ticks can make the fee query fail first on a closed NFT.
+    const v = await this.values(expr(this.contract.realm, 'MakeCompoundPlan', BigInt(id)))
     verify(
       v.length === 14 && v[3] === pool && v[0] === id,
       'Only active wugnot / GNS 0.30% positions are supported here.',
     )
+    const [fees, amounts] = await Promise.all([
+      this.values(expr(gn + 'position', 'GetUnclaimedFee', BigInt(id))),
+      this.values(expr(gn + 'position', 'GetPositionTokenBalances', BigInt(id))),
+    ])
     return {
       network: this.network,
       version: this.version,
@@ -464,6 +499,7 @@ export function checkedBlocks(v: string[], m: Market, s: Settings) {
   return { rows, swap, received: output }
 }
 
+export const minRangeBudget = 100n
 export async function estimate(api: Gno, s: Settings) {
   // Do not let UI edits during asynchronous reads change a reviewed quote.
   s = { ...s, weights: [...s.weights] }
@@ -476,7 +512,7 @@ export async function estimate(api: Gno, s: Settings) {
   const plan = native ? await api.blockQuote(s, m) : undefined
   let rows = plan?.rows ?? allocate(m, weights, amount, !!input)
   verify(
-    rows.every((r) => r.amount >= 100n),
+    rows.every((r) => r.amount >= minRangeBudget),
     'Increase the deposit or remove tiny blocks.',
   )
   let swap = plan?.swap ?? (direct ? rows.reduce((n, r) => n + r.swap, 0n) : m.swap)

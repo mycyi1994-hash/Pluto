@@ -40,7 +40,7 @@ dialog:has(.release-film) {
 .release-film {
   display: block;
   background: #050605;
-  aspect-ratio: 3/2;
+  aspect-ratio: 16/9;
   width: 100%;
   max-height: 65dvh;
   margin: 15px auto;
@@ -241,4 +241,27 @@ dialog .simulation-receipts {
   margin-top: 8px;
   min-height: 44px;
   gap: 8px;
+}
+
+.plan-access {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin: 14px 0;
+}
+.plan-access p {
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 2px solid #ceb071;
+  background: #221e16;
+  color: #edd8ae;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.plan-access button {
+  min-height: 40px;
+  font-size: 14px;
 }

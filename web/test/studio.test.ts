@@ -25,10 +25,8 @@ import {
   manageCalls,
   deadline,
   sign,
-  realm,
   fields,
   parsePlan,
-  address,
   validAddress,
   validID,
   type Account,
@@ -37,6 +35,7 @@ import {
 } from '../src/sdk'
 import { resultIDs, hashHex, encode, execution, simulate } from '../src/simulate'
 import reference from '../src/reference.json'
+const { realm, address } = contracts.v9
 const input = { input: 0, amount: 2000000n, range: 1000, slip: 100, weights: preset('Curve') }
 const wallet: Account = {
   network: 'Onyx',
@@ -75,7 +74,7 @@ class Mock extends Gno {
     return quoteAt(m.sqrt, v, !!i, m.fee)
   }
 }
-const api = new Mock('Onyx')
+const api = new Mock('Onyx', undefined, 'v9')
 test('six decimals and signed int64 limits', () => {
   for (const v of [0n, 1n, 10n, 2000001n, MAX]) assert.equal(units(fmt(v)), v)
   for (const bad of ['1e-1', '-1', '1.0000001', '2.3.4', fmt(MAX + 1n), 'Infinity'])
@@ -185,7 +184,7 @@ test('single path wraps only deficit, approves exact amount, and invokes v9', as
 test('reject invalid slippage, dust, empty pools and price impact', async () => {
   await assert.rejects(estimate(api, { ...input, slip: 800 }))
   await assert.rejects(estimate(api, { ...input, amount: 8n }))
-  const a = new Mock('Onyx')
+  const a = new Mock('Onyx', undefined, 'v9')
   a.liquidity = async () => 0n
   await assert.rejects(estimate(a, input))
   a.liquidity = api.liquidity
@@ -203,7 +202,13 @@ test('position ownership, allowances, expired requests and empty fees', () => {
   assert.throws(() => deadline(0, 120000))
 })
 test('Adena guard rejects wrong chain, account switch and failed delivery', async () => {
-  const calls = manageCalls(pos, wallet, 'Compound', input, Date.now())
+  const calls = manageCalls(
+    { ...pos, version: 'v11' },
+    { ...wallet, version: 'v11' },
+    'Compound',
+    input,
+    Date.now(),
+  )
   let requested = 0
   const a: Adena = {
     GetAccount: async () => ({ status: 'success', data: { address: deployer } }),

@@ -1,4 +1,5 @@
-import { useId, useMemo } from 'react'
+import { motionOK } from './Motion'
+import { useId, useMemo, useRef } from 'react'
 import { scenario, type Band } from './math'
 
 export const valueText = (value: number) =>
@@ -14,7 +15,8 @@ export function PriceMove({
   move,
   setMove,
   compare = false,
-}: MoveProps & { p: number; compare?: boolean }) {
+  onPreset = setMove,
+}: MoveProps & { p: number; compare?: boolean; onPreset?: (v: number) => void }) {
   return (
     <div className="price-move">
       <div className="move-caption">
@@ -27,7 +29,7 @@ export function PriceMove({
       </div>
       <div className="move-presets" role="group" aria-label="Price change presets">
         {[-20, -10, 0, 10, 20].map((x) => (
-          <button key={x} aria-pressed={move === x} onClick={() => setMove(x)}>
+          <button key={x} aria-pressed={move === x} onClick={() => onPreset(x)}>
             {x === 0 ? 'Spot' : (x > 0 ? '+' : '') + x + '%'}
           </button>
         ))}
@@ -90,11 +92,39 @@ export function Simulator({ rows, p, move, setMove }: MoveProps & { rows: Band[]
     high = Math.max(...values)
   const y = (v: number) => (high === low ? 100 : 184 - (168 * (v - low)) / (high - low))
   const points = (key: 'value' | 'hold') => samples.map((s, i) => i * 6 + ',' + y(s[key])).join(' ')
+  const guide = useRef<HTMLDivElement>(null)
+  const cancel = () => {
+    guide.current?.getAnimations({ subtree: true }).forEach((a) => a.cancel())
+  }
+  const follow = (next: number) => {
+    const el = guide.current
+    if (el && motionOK() && next !== move) {
+      const from = Math.round(
+        (parseFloat(getComputedStyle(el).left) * 100) / el.parentElement!.clientWidth,
+      )
+      const to = next + 50
+      const at = Math.max(0, Math.min(100, from))
+      const steps = Array.from({ length: Math.abs(to - at) + 1 }, (_, i) => at + Math.sign(to - at) * i)
+      cancel()
+      const options = { duration: 280, easing: 'cubic-bezier(.25,.64,.3,1)' }
+      el.animate(
+        steps.map((i) => ({ left: i + '%' })),
+        options,
+      )
+      ;(['hold', 'value'] as const).forEach((name, j) => {
+        el.children[j].animate(
+          steps.map((i) => ({ top: y(samples[i][name]) / 2 + '%' })),
+          options,
+        )
+      })
+    }
+    setMove(next)
+  }
   const gap = sim.value - sim.hold
   const active = samples[50].value ? Math.min(100, (100 * sim.active) / samples[50].value) : 0
   return (
     <div className="sim">
-      <PriceMove {...{ p, move, setMove }} />
+      <PriceMove {...{ p, move, setMove }} onPreset={follow} />
       <div className="scenario-body">
         <div className="scenario-graph">
           <div className="plot-key">
@@ -140,7 +170,7 @@ export function Simulator({ rows, p, move, setMove }: MoveProps & { rows: Band[]
                 vectorEffect="non-scaling-stroke"
               />
             </svg>
-            <div className="move-guide" style={{ left: move + 50 + '%' }}>
+            <div ref={guide} className="move-guide" style={{ left: move + 50 + '%' }}>
               <i style={{ top: y(sim.hold) / 2 + '%' }} />
               <i style={{ top: y(sim.value) / 2 + '%' }} />
             </div>
@@ -149,6 +179,8 @@ export function Simulator({ rows, p, move, setMove }: MoveProps & { rows: Band[]
               min="-50"
               max="50"
               value={move}
+              onPointerDown={cancel}
+              onKeyDown={cancel}
               aria-label="Scenario price change"
               aria-valuetext={
                 move +

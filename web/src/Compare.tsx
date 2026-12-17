@@ -1,3 +1,4 @@
+import { useRankMotion } from './Motion'
 import { useState } from 'react'
 import { compareStrategies, rankStrategies, type Criterion, type Comparison } from './compareData'
 import { PriceMove, valueText, percent, type MoveProps } from './Scenario'
@@ -11,6 +12,7 @@ function difference(delta: number, key: Criterion) {
   return sign + valueText(Math.abs(delta)) + (key === 'value' ? ' GNS' : ' pp')
 }
 export function Compare({ setMove, ...settings }: Comparison & MoveProps) {
+  const { tbody, capture } = useRankMotion()
   const [key, sort] = useState<Criterion>('value')
   const { move } = settings
   const result = compareStrategies(settings)
@@ -40,7 +42,17 @@ export function Compare({ setMove, ...settings }: Comparison & MoveProps) {
           best.name
   return (
     <div className="allocation-compare">
-      <PriceMove p={poolPrice(settings.m)} {...{ move, setMove }} compare />
+      <PriceMove
+        p={poolPrice(settings.m)}
+        {...{ move, setMove }}
+        onPreset={(v) => {
+          if (v !== move) {
+            capture()
+            setMove(v)
+          }
+        }}
+        compare
+      />
       <div className="compare-heading row wrap">
         <div aria-live="polite">
           <h2>{verdict}</h2>
@@ -48,7 +60,16 @@ export function Compare({ setMove, ...settings }: Comparison & MoveProps) {
         </div>
         <div className="seg" role="group" aria-label="Rank strategies by">
           {(Object.keys(criteria) as Criterion[]).map((k) => (
-            <button key={k} aria-pressed={key === k} onClick={() => sort(k)}>
+            <button
+              key={k}
+              aria-pressed={key === k}
+              onClick={() => {
+                if (k !== key) {
+                  capture()
+                  sort(k)
+                }
+              }}
+            >
               {criteria[k]}
             </button>
           ))}
@@ -64,7 +85,7 @@ export function Compare({ setMove, ...settings }: Comparison & MoveProps) {
             <th scope="col">{criteria[key]} vs yours</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={tbody}>
           {[own, ...competitors].map(({ name, shape, value, il, activePct, rank, delta }, i) => (
             <tr key={name}>
               <th scope="row">

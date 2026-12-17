@@ -4,6 +4,7 @@ import { Gno, networks, tokens as assets, poolPrice, type Network } from './sdk'
 import { num, Pair } from './Assets'
 import { useRead } from './Studio'
 import { Depth } from './Depth'
+import { cachedDepth, warmWindow } from './depthData'
 import { fmt } from './math'
 
 export function Pools({
@@ -17,10 +18,11 @@ export function Pools({
 }) {
   const [width, zoom] = useState(1000)
   const balances = useRead((sig) => new Gno(network, sig).poolBalances(), [network, epoch].join('/'))
-  const market = useRead(
-    (sig) => new Gno(network, sig).market(0, 10000000n, width),
-    [network, epoch, width].join('/'),
-  )
+  const market = useRead(async (sig) => {
+    const m = await new Gno(network, sig).market(0, 10000000n, width)
+    if (!sig.aborted) cachedDepth(network, m)
+    return m
+  }, [network, epoch, width].join('/'))
   const query = new URLSearchParams({
     in: assets[0],
     other: assets[1],
@@ -29,6 +31,7 @@ export function Pools({
     range: String(width),
   })
   const m = market.data
+  const chart = m ?? (!market.error && warmWindow(network, width))
   const tokens = balances.data
   const price = m ? poolPrice(m) : 0
   return (
@@ -84,8 +87,8 @@ export function Pools({
             ))}
           </div>
         </div>
-        {m ? (
-          <Depth market={m} network={network} />
+        {chart ? (
+          <Depth market={chart} network={network} />
         ) : (
           <div className="depth-wait" role="status">
             {market.error ? (

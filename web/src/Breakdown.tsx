@@ -18,9 +18,14 @@ function Mix({ r, p }: { r: Band; p: number }) {
       <div
         className="asset-ring"
         aria-hidden
-        style={{
-          background: empty ? '#333530' : `conic-gradient(var(--lime) ${share}%,var(--violet) 0)`,
-        }}
+        style={
+          {
+            '--allocation-share': share + '%',
+            background: empty
+              ? '#333530'
+              : 'conic-gradient(var(--lime) var(--allocation-share),var(--violet) 0)',
+          } as React.CSSProperties
+        }
       >
         <div />
       </div>

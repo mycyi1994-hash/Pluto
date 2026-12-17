@@ -1,8 +1,12 @@
 # Funnel Liquidity Studio
 
-[Public read-only demo](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/) · [Mainnet v9 realm](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9) · [98-second narrated video](public/funnel-v9.mp4)
+[Mainnet v11 realm](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11) · [Strategy #1](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11:strategy?id=1) · [Video](public/funnel-v11.mp4) · [Transcript](public/funnel-v11.txt)
 
-A fresh Studio tab starts on Mainnet with Single range. The demo watches the public deployment account with a budget of 2 wugnot. Select **Simulate only** to inspect ZapIn. The three closed demonstration positions are historical. Choose **Try Onyx position #51** in Positions to preview management on the testnet. The normal build starts without a connected wallet.
+![Funnel v11 routes one deposit into three positions and closes them together](public/funnel-v11.png)
+
+A fresh Studio tab opens on Mainnet in Blocks mode. The starting allocation matches the 1 ∶ 4 ∶ 1 proportions and ±10% band of strategy #1. Inspect the 0.1 wugnot budget, open Proof and choose **Copy to Studio** to get a new quote for those proportions. This action copies the recipe only. The three original NFTs have no liquidity left. Changes to price and liquidity affect the new quote.
+
+The read-only demo watches the public deployment wallet. Select **Review mainnet quote** to inspect live amounts and the simulation fee budget. The observed 4.564 GNOT storage deposit is specific to the original three-range entry. An account with insufficient funds can still get a quote. **Preview on Onyx** copies the allocation to the testnet. Select **Simulate only** there for an unsigned check. Without RPC access, the chart uses dated reference prices and Proof still shows recorded transactions. Choose **Try Onyx position #51** to preview management on the testnet while it remains open. The normal build starts without a connected wallet.
 
 Run Node 24 from this directory.
 
@@ -17,25 +21,25 @@ To connect a wallet, select the matching chain in Adena and in Studio. Review th
 
 ## Onyx v11
 
-The [v11 release guide](../docs/V11.md) describes activation and receipt checks. The preview uses the [live Onyx realm](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11). `npm run build:demo:v11` creates a no-wallet preview under `dist-demo-v11`. Run `npm run test:live:v11` for unsigned Onyx checks. This check stops when the target is absent. The optional local `npm run build:onyx` build includes Adena and restricts signing to Onyx. Keep it private. Both local builds preserve v9 on mainnet.
+The [v11 release guide](../docs/V11.md) describes activation and receipt checks. The preview uses the [live Onyx realm](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11). `npm run build:demo:v11` creates a no-wallet preview under `dist-demo-v11`. Run `npm run test:live:v11` for unsigned Onyx checks. This check stops when the target is absent. The optional local `npm run build:onyx` build includes Adena and restricts signing to Onyx. Keep it private. Both target v11 on Mainnet.
 
-For an Onyx v11 strategy, Studio checks the realm quote against the tick boundaries and integer budget, simulates one ZapInBlocks call and separates the strategy ID from the returned NFT IDs. ZapOutMany accepts up to nine selected positions with individual approvals. The public build still uses the two v9 paths below.
+For a v11 strategy, Studio checks the realm quote against the tick boundaries and integer budget, simulates one ZapInBlocks call and separates the strategy ID from the returned NFT IDs. ZapOutMany accepts up to nine selected positions with individual approvals.
 
 ## Onyx v10 preview
 
-Run `npm run build:demo:v10` and `npm run preview -- --outDir dist-demo-v10`. This separate read-only build opens the **early** Onyx v10 deployment at height 1902999. The network switch still points to v9 on mainnet. The six receipts and video cover v9. Run `npm run test:live:v10` to simulate against that Onyx deployment without a signer. See the [archived v10 guide](../docs/V10.md).
+Run `npm run build:demo:v10` and `npm run preview -- --outDir dist-demo-v10`. This separate read-only build opens the **early** Onyx v10 deployment at height 1902999. The network switch points to v11 on Mainnet. Run `npm run test:live:v10` to simulate against that Onyx deployment without a signer. See the [archived v10 guide](../docs/V10.md).
 
-## Two public v9 execution paths
+## Execution paths in v11
 
-- **Single range** calls the live Funnel v9 realm. It can include a native wrap and exact token approval as separate messages before ZapIn. Full range is available here.
+- **Single range** calls the live Funnel v11 realm. It can include a native wrap and exact token approval as separate messages before ZapIn. Full range is available here.
 - **Blocks** divides a budget among 3, 5 or 9 adjacent tick-aligned CLMM positions. A block's height is a relative capital weight. Prices advance in ticks, so neighboring price intervals can have different widths. Neither fee income nor liquidity units are proportional to bar height. Drag, mirror, or focus a block and use arrow keys, Home or End. Each nonempty block produces a separate NFT.
-- A block batch uses GnoSwap directly. It contains up to one aggregate swap, limited GRC20 approvals, mint calls and allowance resets. Used router and pool approvals end at zero even if the user previously approved a different amount. Any failed message reverts the batch. A failed transaction can still cost gas. The v9 index cannot discover direct mints. Studio stores confirmed NFT IDs locally by network and account. Track by ID on a second device.
-- Positions can be compounded, increased, rebalanced or exited via v9. Selected positions can be compounded or exited to wugnot in one batch. Each rebalance creates a new centered range. It does not preserve a drawn multi-range shape. Unstake positions first. Claim GNS rewards separately.
+- **ZapInBlocks** is a single realm call with optional wrap and approval messages first. The realm makes at most one aggregate swap, mints each funded range, returns unused assets and checks settlement. Exact message counts depend on the account. In the recorded example, the wallet signed entry with token approval, then signed a separate exit with three NFT approvals. Other wallets can prompt separately. A failed transaction can still cost gas.
+- Positions can be compounded, increased, rebalanced or exited via v11. Selected positions can be compounded or exited to wugnot in one batch. Each rebalance creates a new centered range. It does not preserve a drawn multi-range shape. Unstake positions first. Claim GNS rewards separately.
 - The interactive editor currently targets the wugnot/GNS 0.30% pool, with 6 decimals each and tick spacing 60. Pools displays balances and depth. It links to a 1 wugnot quote on gnoweb with your selected price band.
 
 ## How the quote works
 
-The client reads MakePlan and current liquidity. It splits integer micro-units by largest remainder. For block batches it iterates the aggregate swap share using an estimate of the new square-root price at active liquidity. The router's DrySwapRoute supplies the output estimate including swap fees. Each mint spends a share of the minimum routed proceeds. Unused tokens stay with the caller. Extreme moves, tick crossings and thin markets can invalidate an estimate. The UI refuses dust, out-of-tolerance quotes and estimated impact at or above 5%.
+Studio reads `MakePlan` and `MakeBlockPlan`, checks the returned tick boundaries, integer budget shares and aggregate swap amounts, and estimates mint liquidity. Each funded range must have at least 100 base units in Studio. Actual mint requirements may be higher. The v11 realm enforces its own price, tick and utilization guards. Extreme moves, tick crossings and thin markets can invalidate an estimate. The UI refuses dust, out-of-tolerance quotes and estimated impact at or above 5%.
 
 The simulator values CLMM reserves against holding the same opening assets at a hypothetical price, excluding trading fees, gas and rewards. The depth chart walks initialized ticks and net liquidity changes within 2,500 ticks of spot, clipped to the selected band. When nonzero liquidity spans a factor of 25 or more, the chart starts on a log scale. Select Linear for proportional bar heights. Hover or use arrow keys to inspect the original amounts. Only chart data is cached for 30 seconds. RPC failure shows a dated reference for layout and scenario exploration. Transactions require fresh queries.
 
@@ -58,7 +62,7 @@ const q = await estimate(api, {
 console.log(await simulate(api.network, depositCalls(q, wallet)))
 ```
 
-`input` 0 selects wugnot, 1 selects GNS. Pass [100] for a v9 single range. Use `api.position(id)`, `api.transition(id, action, param)` and `manageCalls` for existing positions. `receipt` polls for a transaction hash. Only the separate `sign` adapter invokes Adena. Do not treat client-side guards as a security boundary.
+`input` 0 selects wugnot, 1 selects GNS. Pass [100] for a v11 single range. Use `api.position(id)`, `api.transition(id, action, param)` and `manageCalls` for existing positions. `receipt` polls for a transaction hash. Only the separate `sign` adapter invokes Adena. Do not treat client-side guards as a security boundary.
 
 ## Verification
 
@@ -69,20 +73,31 @@ python -m pip install playwright
 python -m playwright install chromium
 python test/browser.py
 npm run test:live
-npm run test:mainnet
+npm run test:mainnet -- --demo-policy
 ```
 
-The browser suite checks offline and mobile workflows. Live scripts only issue read-only queries. They use a public fixture whose balances, NFTs and fees can change. The Onyx script needs active position #51, claimable fees and the deployment wallet's original asset mix. The mainnet script reconciles a simulated v9 ZapIn and a nine-mint direct batch, checks 55 depth samples and verifies six historical receipts. Neither script takes a key. CI builds the static files as an artifact and runs the offline browser, TypeScript and Gno tests.
+The offline browser suite covers the editor, navigation, positions, accessibility and offline states. `npm run test:live` exercises all seven actions through unsigned Onyx simulations, including a group exit with two temporary mints. Its public fixtures require open position #51, fees and enough testnet funds. The mainnet check fetches fresh single and three-range quotes, 55 depth samples, strategy #1 and eight receipts. It reports storage rejections explicitly under `--demo-policy`. Run `npm run test:mainnet` without the flag to require both funded simulations.
+
+### Release checks
+
+Run with Node 24, the lockfile dependencies and Playwright Chromium installed. The commands make public queries and never request a key.
+
+- `npm run verify:candidate` runs the unit suite, builds the read-only demo, checks five viewport widths offline and exercises both networks with live RPC in the SDK and Chromium. Only the explicit mainnet storage rejection for the demo account is accepted as a limited result. The Onyx simulation must succeed.
+- `npm run verify:release` checks the public network fixtures, requires a clean checkout at GitHub main containing the development branch, rebuilds and compares every file by SHA-256 against the anonymous production URL. Chromium then verifies the deployed version at 390 and 1440 pixels with no wallet calls. The source is checked again at the end. A mismatch or unexpected failure exits nonzero.
+- `npm run benchmark:depth` measures cold charts and narrower views against live data. The display cache never supplies prices for orders.
+- [Cross-realm tests](../docs/REALM_TEST.md) run with Gno 1.9.0. [Deployment verification](../docs/V11.md) checks the pinned code and historical transactions independently.
 
 For read-only hosting, serve `dist-demo/` at the root of an HTTPS origin. RPC requests go directly to the configured public Gno nodes. The app uses local storage for tracked position IDs and saved strategy allocations. No private keys, seeds or wallet files belong in this directory.
 
 ## Share and reproduce
 
-Choose **Strategy** to save up to ten allocations in this browser or copy a link. The fragment contains a token index, a range in basis points and relative weights. For example, `#strategy=0.1000.20-80-20` opens a 3-block wugnot strategy in Onyx watch mode. Shared links reset the budget to 2 and fetch fresh prices. No address, amount, spender, signature or transaction data travels in the link.
+Choose **Strategy** to save up to ten allocations locally or copy a link. The fragment `#strategy=v2.Mainnet.100000.0.1000.20-80-20` preserves the network, budget in integer micro-units, input token, price band in basis points and relative weights. The amount is visible to the recipient. Legacy links such as `#strategy=0.1000.20-80-20` restore the original Onyx watch mode with a budget of 2. Links open read-only with a fresh quote and do not carry wallet information, slippage approval or signatures.
+
+Use **Positions → Track a strategy** with a v11 ID to load its original NFT list and current state. A failed read is labelled unavailable. This browser remembers the strategy ID and last observed position amounts, unclaimed fees and range status, scoped to the network, version, viewer and NFT. Deltas are changes between observations and can include deposits and withdrawals.
 
 **Breakdown** opens on the block containing the current tick when one is funded there. Select another bar to inspect its budget and token amounts. **All amounts** shows every block side by side. With **Single range**, the range and token mix appear directly. Deposit weights describe the share of the original budget. Token percentages describe the value at the pool's spot price.
 
-**Compare** prices the current allocation and supported alternatives from the same starting value. It models a change in the pool price without fees, rewards, impact or transaction costs. **Simulator** uses funded amounts when quoted. The two views answer different questions. Expand the cost comparison to see an independent control using 2 wugnot and a 1% tolerance.
+**Compare** prices the current allocation and supported alternatives from the same starting value. It models a change in the pool price without fees, rewards, impact or transaction costs. **Simulator** uses funded amounts when quoted. The two views answer different questions. Expand the cost comparison to see [recorded Onyx runs](../docs/V11.md) for both input tokens.
 
 Run `npm run benchmark` for four public Onyx simulations. The script stops if the tick changes between samples. It verifies the number of unique mint IDs and derives amounts left over from simulated swap and mint outputs, including proceeds above the minimum. The dated sample in `src/benchmark.json` is separate from the current quote. Gas depends on pool state and existing approvals.
 
@@ -90,7 +105,7 @@ Run `npm run benchmark` for four public Onyx simulations. The script stops if th
 
 **Positions** lists principal, fees, range and token composition before loading management estimates. Choose **Manage** to compare the current and proposed ranges on a shared tick scale, check fee value against estimated gas, add funds or see the estimated principal payout. Gas estimates are in GNOT. For the comparison, 1 wugnot represents 1 GNOT. The Studio exit shortcut opens the exit controls directly.
 
-**Proof** groups the two exit histories and compares all six historical v9 transactions with public mainnet RPC responses. Block height, returned values, transaction hash and gas are checked. The quote values were recorded off-chain. Unavailable responses remain unverified.
+**Proof** shows the two v11 strategy transactions and compares them and the six historical v9 transactions with public mainnet RPC responses. Block height, returned values, transaction hash and gas are checked. The quote values were recorded off-chain. Unavailable responses remain unverified.
 
 Open the address in the header to check balances, copy the address, switch the address being viewed or stop viewing it. Viewing a public address does not authorize transactions.
 

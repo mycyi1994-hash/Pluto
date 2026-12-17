@@ -12,7 +12,15 @@ import { networks } from './sdk'
 import { hashHex } from './simulate'
 import './proof.css'
 
-import { source, records, verify, type Status } from './receipts'
+import { StrategyJourney } from './StrategyJourney'
+import {
+  source,
+  allReceipts as records,
+  records as legacy,
+  strategyReceipts,
+  verify,
+  type Status,
+} from './receipts'
 export { records, verify }
 const journeys = [
   { title: 'Deposit & exit', first: 0, last: 1 },
@@ -38,7 +46,7 @@ function Trace({ cross }: { cross: boolean }) {
   )
 }
 const amount = (raw: number) => (raw / 1e6).toFixed(6)
-export function Proof() {
+export function Proof({ copy = () => {} }: { copy?: () => void } = {}) {
   const [checks, setChecks] = useState<Status[]>(() => records.map(() => 'Recorded'))
   const active = useRef<AbortController | null>(null)
   useEffect(() => () => active.current?.abort(), [])
@@ -65,10 +73,8 @@ export function Proof() {
           <h1>
             Mainnet receipts<span>.</span>
           </h1>
-          <p>{records.length} transactions · 2 exits · gnoland-1</p>
-          <p className="proof-method">
-            Check each transaction’s SHA-256 hash, block, return values and gas against mainnet.
-          </p>
+          <p>{records.length} transactions · gnoland-1 · wugnot / GNS</p>
+          <p className="proof-method">Verify the hash, block, outputs and gas using mainnet RPC.</p>
         </div>
         <button className="primary" disabled={checking} onClick={run}>
           <ShieldCheck size={19} aria-hidden />
@@ -76,7 +82,7 @@ export function Proof() {
         </button>
       </div>
       <div className="row wrap receipt-meta">
-        <span>Funnel v9 · wugnot / GNS · 0.30%</span>
+        <span>2 on v11 · 6 on v9</span>
         <span role="status" className={matched === records.length ? 'good' : ''}>
           {checks.includes('Recorded')
             ? 'Recorded values'
@@ -93,14 +99,20 @@ export function Proof() {
                     : '')}
         </span>
       </div>
-      {journeys.map(({ title, first, last }) => {
-        const exit = records[last]
+      <StrategyJourney checks={checks.slice(0, strategyReceipts.length)} copy={copy} />
+      <h2 className="legacy-title">
+        Funnel v9 <span>Historical transactions</span>
+      </h2>
+      {journeys.map(({ title, first: start, last: end }) => {
+        const first = start + strategyReceipts.length,
+          last = end + strategyReceipts.length
+        const exit = legacy[end]
         const quote = exit.quote!,
           paid = exit.paid!
         return (
           <section key={title} className="card journey">
             <div className="journey-outcome">
-              <Trace cross={first !== 0} />
+              <Trace cross={start !== 0} />
               <h2>{title}</h2>
               <div className="payout-label">Exit payout · {exit.position}</div>
               <strong>
@@ -118,7 +130,7 @@ export function Proof() {
             <ol aria-label={title}>
               {records.slice(first, last + 1).map((tx, j) => {
                 const i = first + j
-                const Icon = icons[i]
+                const Icon = icons[start + j]
                 return (
                   <li key={tx.hash}>
                     <span className="proof-icon">

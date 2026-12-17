@@ -1,0 +1,53 @@
+# Funnel on Gno.land · v11
+
+[Mainnet realm](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11) · [Strategy #1](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11:strategy?id=1) · [Source](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11$source)
+
+Local read-only Studio with dated reference prices. Proof displays the recorded transactions of the deployment wallet. The code excerpt is from the repository. English narration uses the Piper LJSpeech medium voice.
+
+## 00:00 · One token. Three ranges. One exit.
+
+To add liquidity, you usually need both tokens in the right proportions. Funnel takes one token and does the math on Gno.land.
+
+## 00:07 · A real deposit into the wugnot and GNS pool.
+
+Here is a real mainnet deposit from the team wallet. Funnel made one swap and opened three GnoSwap positions in one transaction.
+
+## 00:16 · Copy the recipe with a new quote.
+
+Copy the strategy into Studio. The middle range gets four times the weight of either neighbor. This local preview uses reference prices.
+
+## 00:24 · Adjust the weight of each price range.
+
+Switch to nine ranges. Try an even split, concentrate near the center, or draw your own shape. Each funded range gets its own NFT.
+
+## 00:33 · Inspect the token mix at each price.
+
+Return to the original three ranges. Select each bar to see which tokens fund it. Only the middle range contains the current price.
+
+## 00:40 · What if the price moves?
+
+Move the price to compare your position with holding the original tokens. This model excludes fees, gas and rewards.
+
+## 00:48 · Same starting budget. Different strategies.
+
+Rank the strategies by value, loss versus holding, or the share still in range. Your own allocation stays at the top.
+
+## 00:55 · Settlement checks run inside the realm.
+
+Version eleven runs the strategy inside a Gno.land realm. It checks who owns each NFT and verifies its token balances before saving the strategy.
+
+## 01:05 · One signed entry and a separate signed exit.
+
+Back in Proof, the first receipt includes approval and entry. The second combines all three approvals with one group exit.
+
+## 01:12 · All three positions closed in block 2350677.
+
+The wallet put in zero point one wrapped GNOT and received zero point zero nine nine five one seven back, before network costs. The closed strategy remains available to copy.
+
+## 01:23 · Check the receipts against public RPC data.
+
+Open either block to inspect the raw transaction. With a network connection, Verify receipts checks the hash, block, outputs and gas.
+
+## 01:32 · Gno.land · Mainnet v11
+
+Explore the strategy on Gno.land or try the read-only Studio. Viewing a plan needs no signature. Funnel is unaudited.

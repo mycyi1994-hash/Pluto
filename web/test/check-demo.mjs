@@ -16,5 +16,17 @@ assert.doesNotMatch(
   /\.adena\b|DoContract|AddEstablish|GetAccount|GetNetwork|broadcast_tx|signAndBroadcast|Connect Adena|Review in Adena/,
 )
 assert.equal(code.includes('Early v10 preview'), preview)
-if (candidate) assert.match(code, /ZapInBlocks/)
+if (!preview) {
+  for (const marker of [
+    'ZapInBlocks',
+    'ZapOutMany',
+    'g1wmtukq7qfc2pkcwx6n9pny9slevn7pxq0dcvgz',
+    'funnel-v11.mp4',
+  ])
+    assert.ok(code.includes(marker), marker)
+  assert.match(code, /chain:"gnoland-1",version:"v11"/)
+  const page = readFileSync(new URL('../index.html', root), 'utf8')
+  assert.match(page, /src="\/assets\/index-[a-zA-Z0-9_-]+\.js"/)
+  assert.match(page, /og:image/)
+}
 console.log('Read-only bundle contains simulation and no wallet or broadcast APIs.')

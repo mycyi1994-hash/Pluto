@@ -1,3 +1,4 @@
+import evidence from '../../docs/evidence/mainnet-v11.json'
 import { receipt } from './simulate'
 // Historical estimates are off-chain. Only receipt fields can be checked by RPC.
 export const source =
@@ -54,6 +55,11 @@ export const records = [
     paid: 3981376,
   },
 ]
+export const strategyReceipts = [
+  evidence.transactions.ZapInBlocks,
+  evidence.transactions.ZapOutMany,
+].map((tx) => ({ ...tx, position: tx.ids.map((id) => '#' + id).join(', '), hash: tx.tx }))
+export const allReceipts = [...strategyReceipts, ...records]
 export type Status = 'Recorded' | 'Checking' | 'Matched' | 'Mismatch' | 'Unavailable'
 export async function verify(tx: (typeof records)[number], signal: AbortSignal): Promise<Status> {
   try {

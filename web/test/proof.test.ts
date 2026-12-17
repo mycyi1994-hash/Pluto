@@ -27,10 +27,14 @@ test('the page starts with recorded values and a direct mainnet link for each re
   const { Proof, records } = proof
   const html = renderToStaticMarkup(createElement(Proof))
   assert.match(html, /Recorded values/)
+  assert.match(html, /ZapInBlocks/)
+  assert.match(html, /ZapOutMany/)
+  assert.match(html, /#1615/)
+  assert.match(html, /0.099517/)
   assert.doesNotMatch(html, /Matched/)
   assert.match(html, /\+0\.000006/)
   assert.match(html, /\+0\.000010/)
-  assert.equal(new Set(records.map((tx) => tx.hash)).size, 6)
+  assert.equal(new Set(records.map((tx) => tx.hash)).size, 8)
   for (const tx of records)
     assert.ok(html.includes(networks.Mainnet.rpc + '/tx?hash=0x' + hashHex(tx.hash)))
 })
@@ -39,7 +43,10 @@ test('mainnet receipt verification checks hash, block, exact payout and gas and 
   const { records, verify } = proof
   const raw = 'mock signed receipt'
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw))
-  const tx = { ...records[1], hash: btoa(String.fromCharCode(...new Uint8Array(digest))) }
+  const tx = {
+    ...records.find((r) => r.height === 2327182)!,
+    hash: btoa(String.fromCharCode(...new Uint8Array(digest))),
+  }
   const signal = AbortSignal.timeout(5000)
   const original = {
     hash: tx.hash,

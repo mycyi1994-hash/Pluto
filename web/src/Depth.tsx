@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { price, type Market } from './math'
 import { poolPrice, type Network } from './sdk'
 import { cachedDepth, recentDepth, depthKey, depthScale } from './depthData'
@@ -15,6 +15,7 @@ function DepthPlot({ market, network }: Params) {
   const [attempt, retry] = useState(0)
   const [log, setLog] = useState<boolean>()
   const [selected, select] = useState<number>()
+  const scale = useMemo(() => data && depthScale(data, log), [data, log])
   useEffect(() => {
     let active = true
     cachedDepth(network, market).promise.then(
@@ -29,7 +30,7 @@ function DepthPlot({ market, network }: Params) {
       active = false
     }
   }, [attempt])
-  if (!data)
+  if (!data || !scale)
     return (
       <div className="depth-wait" role="status">
         {error ? (
@@ -53,7 +54,6 @@ function DepthPlot({ market, network }: Params) {
         )}
       </div>
     )
-  const scale = depthScale(data, log)
   const spot = data.findIndex((x) => x.tick === market.tick)
   const current = selected ?? spot
   const focus = data[current]
@@ -112,7 +112,7 @@ function DepthPlot({ market, network }: Params) {
             <i
               key={i}
               className={i === current ? 'highlight' : i < spot ? 'lower' : ''}
-              style={{ height: scale.heights[i] + '%' }}
+              style={{ height: scale.heights[i] + '%', animationDelay: Math.abs(spot - i) * 4 + 'ms' }}
             />
           ))}
           <div className="spot-guide" style={{ left: (100 * (spot + 0.5)) / data.length + '%' }}>

@@ -96,7 +96,7 @@ def strategy(p, url, demo):
     dialog.get_by_text('Copy link', exact=True).click()
     dialog.get_by_text('Strategy link copied.', exact=True).wait_for()
     link = p.evaluate('window.copiedLink')
-    assert link == url + '#strategy=1.1000.' + '-'.join(drawn), link
+    assert link == url + '#strategy=v2.Mainnet.1012345.1.1000.' + '-'.join(drawn), link
     check_view(p, 'save and share', demo)
     p.reload()
     p.locator('#amount').fill('3.25')
@@ -106,7 +106,7 @@ def strategy(p, url, demo):
     expect(dialog).to_have_count(0)
     assert weights(p) == drawn
     expect(p.get_by_label('Deposit asset')).to_have_value('1')
-    expect(p.locator('#amount')).to_have_value('3.25')
+    expect(p.locator('#amount')).to_have_value('1.012345')
     p.locator('.strategy-open').click()
     dialog.get_by_label('Delete saved strategy 1').click()
     expect(dialog.locator('.strategy-entry')).to_have_count(0)
@@ -123,17 +123,17 @@ def shared_links(p, url, link, drawn, demo):
         p.locator('.studio-intro').wait_for()
         if valid:
             p.locator('.column').first.wait_for()
-            watch_only(p, 'Onyx')
+            watch_only(p, 'Mainnet')
             assert weights(p) == drawn
             expect(p.get_by_label('Deposit asset')).to_have_value('1')
-            expect(p.locator('#amount')).to_have_value('2')
+            expect(p.locator('#amount')).to_have_value('1.012345')
             p.get_by_label('Network', exact=True).select_option('Mainnet')
             assert weights(p) == drawn
             expect(p.get_by_label('Deposit asset')).to_have_value('1')
             p.get_by_label('Network', exact=True).select_option('Onyx')
             assert weights(p) == drawn
         else:
-            assert not weights(p)
+            assert weights(p)==['20','80','20']
             expect(p.get_by_label('Deposit asset')).to_have_value('0')
             if demo:
                 watch_only(p)
@@ -146,18 +146,22 @@ def shared_links(p, url, link, drawn, demo):
 def proof(p, demo):
     p.get_by_text('Proof', exact=True).click()
     history = p.locator('.proofHistory')
-    expect(history.locator('[data-check="Recorded"]')).to_have_count(6)
+    expect(history.locator('[data-check="Recorded"]')).to_have_count(8)
     links = history.locator('a[aria-label^="Raw mainnet receipt"]').evaluate_all('els => els.map(el => el.href)')
-    assert len(set(links)) == 6 and all(re.fullmatch(r'https://rpc\.gno\.land/tx\?hash=0x[\da-fA-F]{64}', href) for href in links)
+    assert len(set(links)) == 8 and all(re.fullmatch(r'https://rpc\.gno\.land/tx\?hash=0x[\da-fA-F]{64}', href) for href in links)
     p.get_by_text('+0.000006', exact=True).wait_for()
     p.get_by_text('+0.000010', exact=True).wait_for()
     expect(history.locator('.journey')).to_have_count(2)
     expect(history.locator('.journey').first.locator('li')).to_have_count(2)
     expect(history.locator('.journey').last.locator('li')).to_have_count(4)
     check_view(p, 'proof', demo)
-    p.get_by_text('Verify receipts', exact=True).click()
-    expect(history.locator('[data-check="Unavailable"]')).to_have_count(6)
-    expect(history.get_by_role('status')).to_contain_text('0 of 6 matched')
+    expect(history.locator('.strategy-txs a').first).to_contain_text('2350665')
+    expect(history.locator('.strategy-txs a').last).to_contain_text('2350677')
+    expect(history.locator('.route-notes a').last).to_have_attribute('href',re.compile(r'/v11\$source$'))
+    expect(history.locator('.strategy-accuracy tbody tr')).to_have_count(6)
+    p.get_by_role('button', name='Verify receipts', exact=True).click()
+    expect(history.locator('[data-check="Unavailable"]')).to_have_count(8)
+    expect(history.get_by_role('status')).to_contain_text('0 of 8 matched')
     check_view(p, 'proof offline', demo)
 
 
@@ -168,28 +172,38 @@ def exercise(p, url, demo):
         watch_only(p)
         expect(p.locator('.wallet')).to_have_attribute('aria-haspopup', 'dialog')
     expect(p.get_by_label('Network', exact=True)).to_have_value('Mainnet')
-    expect(p.get_by_role('button', name='Single range')).to_have_attribute('aria-pressed','true')
+    expect(p.get_by_role('button', name='Blocks')).to_have_attribute('aria-pressed','true')
     expect(p.locator('.studio-intro')).to_contain_text('Gno.land realm')
-    expect(p.locator('.release-links a').first).to_have_attribute('href', re.compile(r'^https://gno.land/r/.+/funnel/v9$'))
+    expect(p.locator('.release-links a').first).to_have_attribute('href', re.compile(r'^https://gno.land/r/.+/funnel/v11$'))
     expect(p.locator('.release-links a').last).to_have_attribute('href', re.compile(r'^https://github.com/mycyi1994-hash/Pluto/'))
     p.get_by_text('Watch demo', exact=True).click()
-    expect(p.locator('video')).to_have_attribute('src','/funnel-v9.mp4')
-    assert Path('funnel-v9.mp4').stat().st_size > 0
+    expect(p.locator('video')).to_have_attribute('src','/funnel-v11.mp4')
+    assert Path('funnel-v11.mp4').stat().st_size > 0
+    assert Path('funnel-v11.txt').is_file() and Path('funnel-v11.png').is_file()
+    expect(p.locator('video')).to_have_attribute('poster','/funnel-v11.png')
     assert not p.locator('video').evaluate('(el) => el.muted')
-    expect(p.locator('video track[kind="captions"]')).to_have_attribute('src','/funnel-v9.vtt')
-    assert Path('funnel-v9.vtt').read_text().startswith('WEBVTT')
-    expect(p.get_by_text('Read transcript',exact=True)).to_have_attribute('href',re.compile(r'/docs/demo/funnel-judge-tour.md$'))
+    expect(p.locator('video track[kind="captions"]')).to_have_attribute('src','/funnel-v11.vtt')
+    assert Path('funnel-v11.vtt').read_text().startswith('WEBVTT')
+    expect(p.get_by_text('Read transcript',exact=True)).to_have_attribute('href','/funnel-v11.txt')
     check_view(p,'video',demo)
     p.keyboard.press('Escape')
-    p.get_by_text('6 receipts', exact=True).click()
+    p.get_by_text('8 receipts', exact=True).click()
     expect(p).to_have_url(re.compile(r'#proof$'))
     p.reload()
-    expect(p.locator('.proofHistory [data-check="Recorded"]')).to_have_count(6)
+    expect(p.locator('.proofHistory [data-check="Recorded"]')).to_have_count(8)
     expect(p.get_by_text('Difference from quote · before gas',exact=True)).to_have_count(2)
-    p.get_by_role('navigation',name='Main').get_by_text('Studio',exact=True).click()
+    expect(p.locator('.strategy-journey')).to_contain_text('ZapInBlocks')
+    expect(p.locator('.strategy-journey')).to_contain_text('ZapOutMany')
+    p.get_by_role('button',name='Replay flow').click()
+    p.get_by_role('button',name='Copy to Studio').click()
+    expect(p.get_by_label('Network',exact=True)).to_have_value('Mainnet')
+    expect(p.locator('#amount')).to_have_value('0.1')
+    assert weights(p)==['20','80','20']
     check_view(p, 'studio', demo)
     p.get_by_text('Blocks', exact=True).click()
-    expect(p.locator('.block-route')).to_contain_text('Experimental')
+    expect(p.locator('.block-route')).to_contain_text('Funnel v11')
+    assert weights(p)==['20','80','20']
+    p.get_by_label('Block count').select_option('9')
     check_view(p, 'header', demo)
     check_view(p, 'allocation', demo)
     expect(p.locator('.bar-options button')).to_have_count(9)
@@ -277,15 +291,17 @@ def exercise(p, url, demo):
     check_view(p, 'positions', demo)
     p.get_by_text('Pools', exact=True).click()
     pool_link = p.locator('.pools-page a').get_attribute('href')
-    assert '/funnel/v9:quote?' in pool_link and 'range=1000' in pool_link and 'amount=1000000' in pool_link
+    assert '/funnel/v11:quote?' in pool_link and 'range=1000' in pool_link and 'amount=1000000' in pool_link
     check_view(p, 'pools', demo)
     expect(p.get_by_text('Pool data unavailable', exact=True)).to_be_visible()
     proof(p, demo)
     p.get_by_role('navigation',name='Main').get_by_text('Studio',exact=True).click()
     expect(p.locator('#amount')).to_have_count(0)
     p.get_by_text('Zap In', exact=True).click()
-    expect(p.locator('#amount')).to_have_value('3.25')
+    expect(p.locator('#amount')).to_have_value('1.012345')
     p.locator('.wallet').click()
+    if not demo:
+        p.get_by_role('button',name='Switch address').click()
     if demo:
         expect(p.locator('dialog')).to_contain_text('Demo account')
         expect(p.get_by_label('Public address')).to_have_count(0)
@@ -338,15 +354,15 @@ def portfolio(p, demo):
                 }))
             }
             const query = decodeURIComponent(new URL(url).searchParams.get('data').slice(2).replace(/../g,'%$&'))
-            if (/MakeCompoundPlan\\(160[456]\\)/.test(query))
+            if (/MakeCompoundPlan\\(16(?:0[456]|1[345])\\)/.test(query))
                 return Response.json({result:{response:{ResponseBase:{Error:'closed',Log:'no liquidity'}}}})
             if (query.includes('MakePlan'))return Response.json(encode(plan))
             if (url.includes('bank/balances'))return Response.json(encode('49080800ugnot'))
             const gns = 'gno.land/r/gnoswap/gns.GNS'
             const wugnot = 'gno.land/r/gnoland/wugnot.wugnot'
             const fields = query.includes('GetLiquidity')?['21541642891']:
-              query.includes('PositionsOf')?(url.includes('rpc.gno.land')?[1604,1605,1606]:[51]):
-              query.includes('.Address(')?['g1qcha9v2kvszu46qpacmhtm0sxzch00rmflq9dk']:
+              query.includes('PositionsOf')?(url.includes('rpc.gno.land')?(query.includes('/v11.')?[1613,1614,1615]:[1604,1605,1606]):[51]):
+              query.includes('.Address(')?['g1wmtukq7qfc2pkcwx6n9pny9slevn7pxq0dcvgz']:
               query.includes('BalanceOf')?[query.includes('wugnot')?10439013:33460944]:
               query.includes('Allowance')?[0]:
               query.includes('MakeRebalancePlan')?[51,owner,'false',pool,0,0,0,0,0,0,13596,0,0,0,0,13080,14100,0,423303,'true',0]:
@@ -375,8 +391,9 @@ def portfolio(p, demo):
     p.get_by_text('Positions', exact=True).click()
     if demo:
         p.get_by_label('Refresh positions').click()
-        expect(p.locator('.closed-nft')).to_have_count(3)
-        expect(p.locator('.closed-nft').nth(1)).to_contain_text('Rebalanced into #1606')
+        expect(p.locator('.closed-nft')).to_have_count(6)
+        expect(p.locator('.closed-nft').first).to_contain_text('Strategy #1 · Group exit')
+        expect(p.locator('.closed-nft').nth(4)).to_contain_text('Rebalanced into #1606')
         expect(p.locator('.manage-grid')).to_have_count(0)
         check_view(p,'history',demo)
         p.get_by_text('Try Onyx position #51',exact=True).click()
@@ -385,7 +402,7 @@ def portfolio(p, demo):
         expect(p.locator('.position-funds')).to_be_visible()
         p.get_by_text('Back to Mainnet',exact=True).click()
         watch_only(p)
-        expect(p.locator('.closed-nft')).to_have_count(3)
+        expect(p.locator('.closed-nft')).to_have_count(6)
         p.get_by_text('Try Onyx position #51',exact=True).click()
         p.locator('.wallet').click()
         expect(p.locator('.balance-list')).to_contain_text('10.439013')
@@ -434,6 +451,47 @@ def portfolio(p, demo):
     assert p.evaluate('window.batches') == 4
 
 
+def motion_checks(p, url):
+    p.goto(url)
+    p.locator('.plot').wait_for()
+    # Rapid switches must end at the new state. Drag and keyboard input never lag.
+    p.evaluate("""() => {
+      const tabs=document.querySelectorAll('.shapes button')
+      for (const i of [0,2,0,1]) tabs[i].click()
+    }""")
+    p.locator('.column').first.press('End')
+    expect(p.locator('.column').first).to_have_attribute('aria-valuenow','100')
+    assert p.locator('.bar').first.evaluate("b=>getComputedStyle(b).transitionDuration") == '0s'
+    p.get_by_text('Simulator',exact=True).click()
+    p.locator('.move-presets button').first.click()
+    p.locator('.move-presets button').last.click()
+    p.get_by_label('Scenario price change').press('ArrowLeft')
+    expect(p.locator('.scenario-plot input')).to_have_value('19')
+    assert p.locator('.move-guide').evaluate("el=>el.style.left==='69%' && !el.getAnimations({subtree:true}).length")
+    p.get_by_text('Compare',exact=True).click()
+    for metric in ('In range','Loss vs hold','LP value'):
+        p.get_by_role('button',name=metric,exact=True).click()
+    expect(p.locator('.allocation-compare tbody tr').first).to_contain_text('Your allocation')
+    p.get_by_role('button',name='Pause motion').click()
+    expect(p.locator('html')).to_have_attribute('data-still','')
+    p.get_by_text('Proof',exact=True).click()
+    p.get_by_label('Replay flow').click()
+    assert not p.evaluate('document.getAnimations().length')
+    p.get_by_role('button',name='Resume motion').click()
+    p.emulate_media(reduced_motion='reduce')
+    p.get_by_label('Replay flow').click()
+    p.get_by_role('button',name='Copy to Studio').click()
+    p.get_by_text('Simulator',exact=True).click()
+    p.locator('.move-presets button').last.click()
+    assert not p.evaluate('document.getAnimations().length')
+    p.locator('.wallet').click()
+    assert not p.evaluate('document.getAnimations().length')
+    p.keyboard.press('Escape')
+    expect(p.locator('.wallet')).to_be_focused()
+    assert p.evaluate('window.adenaReads')==0
+    check_view(p,'reduced motion',True)
+
+
 parser = ArgumentParser(description=__doc__)
 parser.add_argument('--demo', action='store_true')
 parser.add_argument('--v10', action='store_true')
@@ -470,18 +528,20 @@ with ThreadingHTTPServer(('127.0.0.1', 0), SimpleHTTPRequestHandler) as server, 
         if options.v10 or options.v11:
             p.goto(url)
             watch_only(p, 'Onyx')
-            expect(p.locator('.studio-intro')).to_contain_text('v11 candidate' if options.v11 else 'Early v10')
+            expect(p.locator('.studio-intro')).to_contain_text('Onyx v11' if options.v11 else 'Early v10')
             expect(p.locator('.release-links a').first).to_have_attribute('href', re.compile(r'^https://onyx\.testnets\.gno\.land/r/.+/funnel/' + ('v11:strategies' if options.v11 else 'v10') + '$'))
             check_view(p, 'studio', True)
             p.get_by_label('Network', exact=True).select_option('Mainnet')
             watch_only(p)
-            expect(p.locator('.release-links a').first).to_have_attribute('href', re.compile(r'^https://gno\.land/r/.+/funnel/v9$'))
-            expect(p.locator('main')).not_to_contain_text('Funnel v11' if options.v11 else 'Funnel v10')
+            expect(p.locator('.release-links a').first).to_have_attribute('href', re.compile(r'^https://gno\.land/r/.+/funnel/v11$'))
+            expect(p.locator('.studio-intro')).to_contain_text('Mainnet v11')
             proof(p, True)
             expect(p.locator('main')).to_contain_text('Funnel v9')
         else:
             exercise(p, url, demo)
             portfolio(p, demo)
+            if demo and width in (390,1440):
+                motion_checks(p,url)
         assert not errors, errors
         p.close()
         print('OK', 'preview' if options.v10 or options.v11 else 'demo' if demo else 'standard', width)

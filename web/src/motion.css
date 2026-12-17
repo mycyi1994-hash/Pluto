@@ -1,0 +1,418 @@
+@property --allocation-share {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+.motion-nav:not(.top nav) {
+  position: relative;
+}
+.motion-nav[data-ready]::after {
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  left: 0;
+  height: 2px;
+  width: var(--tab-width);
+  border-radius: 2px;
+  background: var(--lime);
+  transform: translateX(var(--tab-x));
+  pointer-events: none;
+}
+.top .motion-nav[data-ready]::after {
+  bottom: 0;
+}
+.motion-nav[data-ready] button[aria-pressed='true']:after {
+  display: none;
+}
+.allocation-flow {
+  color: var(--lime);
+  display: block;
+  margin: -3px auto 12px;
+  max-width: 320px;
+}
+.signal {
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0;
+}
+.range-min {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  margin-top: 14px;
+  color: var(--muted);
+}
+.block-route:has(.terms) {
+  font-size: 0.875rem;
+  gap: 6px 14px;
+  color: var(--muted);
+}
+.block-route:has(.terms) b {
+  background: #222b11;
+  color: var(--lime);
+}
+.block-route:has(.terms) > span {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  align-items: center;
+  min-width: min(100%, 300px);
+}
+.block-route strong {
+  color: var(--ink);
+}
+.terms {
+  margin-inline-start: auto;
+  position: relative;
+}
+.terms summary {
+  cursor: pointer;
+  color: #e3e7da;
+}
+.terms > div {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  top: calc(100% + 12px);
+  width: min(340px, 85vw);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  padding: 0 18px 19px;
+  border: 1px solid #494f44;
+  border-radius: 14px;
+  background: #181b17;
+  color: #dbe0d6;
+  box-shadow: 0 16px 45px #0009;
+}
+.block-route:has(.terms) .terms b {
+  display: block;
+  padding: 15px 0 1px;
+  background: none;
+}
+main :is(p, small, .quote-state, .warning, .guidance, .footnote, .metric, .safe-action, .note),
+dialog :is(p, small) {
+  font-size: max(0.875rem, 14px);
+}
+main .studio-intro p {
+  font-size: 1rem;
+}
+main .studio-intro {
+  max-width: 630px;
+}
+@media (max-width: 790px) {
+  .terms {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+  .terms > div {
+    position: relative;
+    top: 0;
+    margin-top: 10px;
+    width: 100%;
+  }
+  .block-route:has(.terms) > span {
+    flex-basis: 100%;
+  }
+}
+@keyframes surface-in {
+  from {
+    opacity: 0.55;
+    translate: 0 5px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(9px) scale(0.983);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes scrim {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes expand-y {
+  from {
+    transform: scaleY(0.03);
+    opacity: 0.3;
+  }
+}
+@keyframes expand-x {
+  from {
+    transform: scaleX(0.08);
+    opacity: 0.4;
+  }
+}
+@keyframes pulse-line {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 0.25;
+  }
+  15%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -1;
+  }
+}
+@keyframes flow-in {
+  from {
+    opacity: 0.82;
+    transform: translateX(-4px);
+  }
+}
+@keyframes wave {
+  from {
+    transform: translate(-1.2%, 2%) rotate(-1deg);
+  }
+  to {
+    transform: translate(1.5%, -4%) rotate(1.4deg);
+  }
+}
+@keyframes checking {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes checked {
+  0% {
+    opacity: 0.4;
+  }
+  40% {
+    box-shadow: 0 0 0 6px #caff1a20;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --settle: cubic-bezier(0.22, 0.75, 0.2, 1);
+  }
+  .motion-nav:after {
+    transition:
+      transform 0.27s var(--settle),
+      width 0.22s var(--settle);
+  }
+  #waves g {
+    transform-origin: center;
+    animation: wave 32s ease-in-out infinite alternate;
+  }
+  button {
+    transition:
+      color 0.16s,
+      background-color 0.16s,
+      border-color 0.16s,
+      scale 0.13s,
+      box-shadow 0.2s;
+  }
+  button:not(:disabled):active {
+    scale: 0.974;
+  }
+  .primary:not(:disabled):hover {
+    box-shadow: 0 0 24px #caff1a20;
+  }
+  :is(.primary, .copy-plan, .link) > svg {
+    transition: translate 0.2s var(--settle);
+  }
+  :is(.primary, .copy-plan, .link):hover:not(:disabled) > .lucide-arrow-right {
+    translate: 3px 0;
+  }
+  :is(
+    .analysis > .allocation,
+    .analysis > .sim,
+    .analysis > .allocation-compare,
+    .analysis > .depth,
+    .action-result,
+    .single,
+    .terms > div,
+    .block-route,
+    .price-change
+  ) {
+    animation: surface-in 0.21s var(--settle);
+  }
+  dialog[open] {
+    animation: sheet-in 0.2s var(--settle);
+  }
+  dialog[open]::backdrop {
+    animation: scrim 0.2s ease-out;
+  }
+  dialog[open][data-leaving]::backdrop {
+    animation: scrim 0.14s ease-in reverse forwards;
+  }
+  .plot .bar {
+    transition:
+      height 0.35s var(--settle),
+      transform 0.28s var(--settle);
+  }
+  @starting-style {
+    .plot .bar[style] {
+      height: 6px !important;
+      transform: scaleX(1.04);
+    }
+  }
+  .plot .bar span {
+    animation: scrim 0.17s 0.14s backwards;
+  }
+  .plot[data-direct='true'] .bar,
+  .plot[data-direct='true'] .bar span,
+  main:has(.plot:active) :is(.asset-ring, .band-graph i) {
+    transition: none;
+    animation: none;
+  }
+  .depth-plot > i {
+    transform-origin: bottom;
+    animation: expand-y 0.32s var(--settle) backwards;
+    transition:
+      height 0.28s var(--settle),
+      background-color 0.15s;
+  }
+  .range-track > span,
+  .range-track > i,
+  .delta-scale > i,
+  .band-graph > i {
+    transition:
+      width 0.28s var(--settle),
+      left 0.28s var(--settle),
+      height 0.28s var(--settle);
+  }
+  .range-track > span,
+  .asset-share i,
+  .mix i {
+    transform-origin: left;
+    animation: expand-x 0.34s var(--settle);
+  }
+  .asset-share i,
+  .mix i {
+    transition: width 0.3s var(--settle);
+  }
+  .asset-ring {
+    transition: --allocation-share 0.32s var(--settle);
+  }
+  .signal {
+    stroke-dasharray: 0.21 1;
+    animation: pulse-line 0.56s 0.09s ease-in-out both;
+  }
+  .fork.exit .signal {
+    animation-delay: 0.57s;
+  }
+  .flow-swap {
+    animation: checked 0.47s ease-out;
+  }
+  .flow-nfts > div,
+  .allocation-flow rect {
+    animation: flow-in 0.32s 0.39s var(--settle) backwards;
+  }
+  .route-end.finish {
+    animation: flow-in 0.26s 0.88s var(--settle) backwards;
+  }
+  .proof [data-check='Checking']:before {
+    animation: checking 0.55s infinite alternate;
+  }
+  .proof li:has([data-check='Matched']) .proof-icon,
+  .strategy-txs [data-check='Matched']:before {
+    animation: checked 0.4s var(--settle);
+  }
+  .proof li:before {
+    transition: border-color 0.25s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+html[data-still] *,
+html[data-still] *::before,
+html[data-still] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-toggle {
+    display: none;
+  }
+}
+.manage-panel {
+  overflow: clip;
+}
+.spot-change {
+  padding: 0 var(--gutter) 18px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.spot-change b {
+  color: var(--ink);
+  margin-left: 5px;
+}
+main .warning.offline-note {
+  background: #1b1912;
+  color: #f6d595;
+  border: 1px solid #393424;
+  padding: 9px 14px;
+  line-height: 1.5;
+  gap: 12px;
+}
+main .offline-note button {
+  padding-inline: 6px;
+  min-height: 28px;
+}
+main .block-route > span > span {
+  color: #c6cac1;
+}
+main .proof .heading {
+  padding-block: 28px 20px;
+}
+.proof .heading .proof-method {
+  font-size: 0.875rem;
+}
+main .route-end span,
+main .route-end small {
+  font-size: 0.875rem;
+}
+main .studio-intro p {
+  max-width: none;
+}
+main .studio-intro {
+  max-width: 660px;
+}
+@media (min-width: 880px) {
+  .heading:has(.studio-intro) {
+    padding: 24px 0 17px;
+  }
+  .analysis .bar span,
+  .editor .bar span,
+  .blocks,
+  .axis,
+  .compare-rank,
+  .price-axis,
+  .range-endpoints,
+  .editor .spot,
+  .studio-tools button,
+  .analysis table th {
+    font-size: 0.875rem;
+  }
+}

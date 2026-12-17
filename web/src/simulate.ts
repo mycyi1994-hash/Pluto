@@ -21,6 +21,21 @@ function field(index: number, v: string | number[]) {
   const data = typeof v === 'string' ? [...new TextEncoder().encode(v)] : v
   return [index * 8 + 2, ...varint(data.length), ...data]
 }
+// For read-only simulation only. Reserve headroom over observed v11 gas for
+// each range/exit and each independent call. Never use a wallet's full balance.
+export function simulationGas(calls: Call[]) {
+  let budget = 65_000_000 * calls.length
+  for (const call of calls.filter(isFunnel)) {
+    const { func, args } = call.value
+    if (func === 'ZapInBlocks') {
+      const ranges = args[5].split(',').length
+      budget += 290_000_000 + 85_000_000 * ranges
+    } else if (func === 'ZapOutMany') {
+      budget += 455_000_000 + 120_000_000 * args[0].split(',').length
+    } else budget += 400_000_000
+  }
+  return Math.min(3_000_000_000, Math.max(550_000_000, budget))
+}
 export function encode(calls: Call[], n: Network) {
   const msgs = calls.flatMap(({ type, value: v }) => {
     const msg = [
@@ -32,16 +47,7 @@ export function encode(calls: Call[], n: Network) {
     ]
     return field(1, [...field(1, type), ...field(2, msg)])
   })
-  const gas = Math.min(
-    3000000000,
-    Math.max(
-      550000000,
-      calls.some((c) => isFunnel(c) && ['ZapInBlocks', 'ZapOutMany'].includes(c.value.func))
-        ? 2800000000
-        : 0,
-      Math.ceil(calls.length * 65000000) + calls.filter(isFunnel).length * 400000000,
-    ),
-  )
+  const gas = simulationGas(calls)
   return Uint8Array.from([
     ...msgs,
     ...field(2, [8, ...varint(gas * 2), ...field(2, Math.ceil(gas / 1000) + 'ugnot')]),

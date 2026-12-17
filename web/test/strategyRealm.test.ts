@@ -103,18 +103,26 @@ test('Mismatched block quote fails before approvals', () => {
     assert.throws(() => checkedBlocks(f, market, base))
   }
 })
+function holding(id: string, approved = false): Holding {
+  return {
+    id,
+    approved,
+    network: w.network,
+    version: w.version,
+    owner: w.owner,
+    tick: market.tick,
+    lo: market.lower,
+    hi: market.upper,
+    price: 3.9,
+    liquidity: 100n,
+    x: 2n,
+    y: 3n,
+    f0: 0n,
+    f1: 0n,
+  }
+}
 test('One direct exit with exact NFT approvals and no approval-for-all', () => {
-  const positions = [51, 52, 53].map(
-    (id, i) =>
-      ({
-        id: String(id),
-        network: 'Onyx',
-        version: 'v11',
-        owner: w.owner,
-        tick: 123,
-        approved: i === 1,
-      }) as Holding,
-  )
+  const positions = [holding('51'), holding('52', true), holding('53')]
   const make = (items: Holding[]) => exitManyCalls(items, w, 0, 100, Date.now())
   const calls = make(positions)
   assert.deepEqual(
@@ -131,15 +139,76 @@ test('One direct exit with exact NFT approvals and no approval-for-all', () => {
   assert.throws(() => make([...positions, { ...positions[0], id: '99', owner: contracts.v11.address }]))
   assert.throws(() => make([{ ...positions[0], tick: 45 }, positions[1]]))
 })
+test('Group exit validates every ID, network and realm, even for pre-approved NFTs', () => {
+  const make = (items: Holding[]) => exitManyCalls(items, w, 1, 100, Date.now())
+  const ten = Array.from({ length: 10 }, (_, i) => holding(String(i + 1), true))
+  for (const count of [0, 1, 10]) assert.throws(() => make(ten.slice(0, count)), /2 to 9/)
+  for (const count of [2, 9]) {
+    const selected = ten.slice(0, count)
+    const calls = make(selected)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].value.func, 'ZapOutMany')
+    assert.equal(calls[0].value.args[0], selected.map((p) => p.id).join(','))
+  }
+  for (const id of ['0', '01', '2,3', '18446744073709551616'])
+    assert.throws(() => make([ten[0], holding(id, true)]))
+  assert.throws(() => make([ten[0], { ...ten[1], network: 'Mainnet' }]), /realm changed/)
+  assert.throws(() => make([ten[0], { ...ten[1], version: 'v9' }]), /realm changed/)
+})
+test('Group exit rejects incomplete, overflowing or mint-shaped simulation results', () => {
+  const calls = exitManyCalls([holding('51'), holding('52')], w, 0, 100, Date.now())
+  const payout = '(3973552 int64) (0 int64)'
+  assert.doesNotThrow(() => execution(calls, payout))
+  for (const output of [
+    '(3973552 int64)',
+    '(-1 int64) (0 int64)',
+    '(9223372036854775808 int64) (0 int64)',
+    '(1 int64) (9223372036854775808 int64)',
+    '(58 uint64) ' + payout,
+    '("10" string) ' + payout,
+    payout + ' ' + payout,
+  ])
+    assert.throws(() => execution(calls, output))
+})
 test('Compound dust result is valid only for v11 with an actual refund', () => {
   const calls: Call[] = [
     {
       type: '/vm.m_call',
-      value: { caller: w.owner, send: '', pkg_path: contracts.v11.realm, func: 'Compound', args: [] },
+      value: {
+        caller: w.owner,
+        send: '',
+        pkg_path: contracts.v11.realm,
+        func: 'Compound',
+        args: [],
+      },
     },
   ]
   assert.doesNotThrow(() => execution(calls, '("0" string) (1 int64) (0 int64)'))
   assert.throws(() => execution(calls, '("0" string) (0 int64) (0 int64)'))
   calls[0].value.pkg_path = contracts.v9.realm
   assert.throws(() => execution(calls, '("0" string) (1 int64) (0 int64)'))
+})
+
+test('Mainnet Studio quotes the v11 realm and batches the correct approval and three-range call', async () => {
+  const s = { ...base, amount: 100000n, weights: [20, 80, 20] }
+  const api = new Gno('Mainnet')
+  assert.equal(api.contract, contracts.v11)
+  const data = fixture(s)
+  api.values = data.values
+  api.market = data.market
+  api.liquidity = data.liquidity
+  const q = await estimate(api, s)
+  const wallet = { ...w, network: 'Mainnet' as const }
+  const batch = depositCalls(q, wallet)
+  assert.deepEqual(
+    batch.map((c) => c.value.func),
+    ['Approve', 'ZapInBlocks'],
+  )
+  assert.equal(batch[0].value.args[0], contracts.v11.address)
+  assert.equal(batch[1].value.pkg_path, contracts.v11.realm)
+  assert.deepEqual(
+    q.rows.map((r) => r.amount),
+    [16667n, 66667n, 16666n],
+  )
+  assert.throws(() => depositCalls(q, { ...wallet, version: 'v9' }), /realm changed/)
 })

@@ -35,9 +35,15 @@ The verifier checks [12 pinned files](scripts/funnel-v11.sha256), the activation
 
 Gno.land restricts mainnet `MsgRun`. Funnel puts swap sizing, minting, refunds and ownership checks into a public realm call. In this run, the entry batched one token approval and one call. The exit batched three NFT approvals and one call. A different wallet may prompt separately. The mainnet entry and exit cost 0.948000 GNOT in fees plus 4.799000 GNOT in net storage deposits. This small test demonstrates execution, with no claim of lower fees or profitable returns. The contracts are unaudited.
 
-### Historical v9 Studio and single-range examples
+### Read-only Studio
 
-The [public Studio](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/), [six historical receipts](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#proof) and [98-second film](docs/demo/funnel-judge-tour.mp4) cover v9. Its Blocks mode builds a direct GnoSwap batch. The **v11** transaction evidence above comes from the realm itself. For v11 calls and approval addresses use the [current API guide](docs/API.md). Older addresses, CLI examples and receipts are in [docs/V9.md](docs/V9.md).
+[Studio](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/) · [Proof](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#proof) · [100-second walkthrough](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/funnel-v11.mp4) · [Verification commands](web/README.md#verification)
+
+Start on Mainnet with 0.1 wugnot and three ranges. **Review mainnet quote** checks the selected plan. The public address can quote plans even when it lacks GNOT for storage. **Preview on Onyx** copies the settings to the testnet. Select **Simulate only** to run an unsigned check. There is no wallet connection or transfer in the hosted demo.
+
+Open **Proof** to compare six amounts from the original v11 simulations with the recorded executions. Verify the two v11 and six historical v9 transactions against mainnet RPC. In **Positions**, choose **Try #1** to inspect the three closed NFTs. The [cross-realm integration test](docs/REALM_TEST.md) exercises both directions in a local VM. The [v9 guide](docs/V9.md) preserves the earlier Studio workflow.
+
+![One token, three ranges, one exit](web/public/funnel-v11.png)
 
 ## Why
 
@@ -210,7 +216,7 @@ verified with the real transactions above.
   before ZapOut or Rebalance.
 - Uncollected swap fees are paid out (ZapOut) or reinvested (Rebalance), net of GnoSwap's
   withdrawal fee; the estimates leave them out.
-- The six mainnet receipts used 247,131,243 to 367,352,220 gas per transaction. At the reference minimum rate this corresponds to about 0.247–0.367 GNOT, excluding storage deposits. Future costs depend on state and transaction settings.
+- The six historical v9 mainnet receipts used 247,131,243 to 367,352,220 gas per transaction. At the reference minimum rate this corresponds to about 0.247–0.367 GNOT, excluding storage deposits. Future costs depend on state and transaction settings.
 - Unaudited. Use amounts you can afford to lose.
 
 ## A note for Gno builders: GPAS review queue

@@ -1,36 +1,38 @@
-import benchmark from './benchmark.json'
-import { fmt } from './math'
+// Measured Onyx runs are archived in docs/V11.md. No extrapolated mainnet costs.
+const samples = [
+  [3, 430928244, 432584540],
+  [5, 523985059, 526987064],
+  [9, 711310655, 717019892],
+]
 export function Costs() {
   return (
     <details className="costs">
       <summary>How much does each extra range cost?</summary>
       <p>
-        Onyx simulation · {benchmark.when.slice(0, 10)} UTC · 2 wugnot · ±10% · 1% slippage. Single uses
-        v9 with existing allowance. Blocks use Curve and one direct batch.
+        Onyx v11 simulations · 2 input tokens · Curve · ±10%. Each batch included approval and
+        ZapInBlocks.
       </p>
       <table>
         <thead>
           <tr>
-            <th>NFTs</th>
-            <th>Calls</th>
-            <th>Gas · M</th>
-            <th>GNS left</th>
+            <th>Ranges</th>
+            <th>wugnot input</th>
+            <th>GNS input</th>
           </tr>
         </thead>
         <tbody>
-          {benchmark.samples.map((x) => (
-            <tr key={x.count}>
-              <td>{x.count}</td>
-              <td>{x.calls}</td>
-              <td>{(x.gas / 1e6).toFixed(2)}</td>
-              <td>{fmt(BigInt(x.refundY))}</td>
+          {samples.map(([count, x, y]) => (
+            <tr key={count}>
+              <td>{count}</td>
+              <td>{(x / 1e6).toFixed(2)}M</td>
+              <td>{(y / 1e6).toFixed(2)}M</td>
             </tr>
           ))}
         </tbody>
       </table>
       <p>
-        All four runs used tick {benchmark.samples[0].tick} and left zero wugnot. These are recorded
-        examples. Simulate your own allocation for current gas and unused amounts.
+        Gas used, in millions. Network fees and storage costs depend on the chain and pool state.
+        Simulate your own deposit to check current costs.
       </p>
     </details>
   )

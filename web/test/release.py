@@ -1,0 +1,164 @@
+"""Release gate for a local candidate or the published, anonymous read-only Site."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from functools import partial
+from hashlib import sha256
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+from threading import Thread
+from urllib.request import Request, urlopen
+from playwright.sync_api import expect, sync_playwright
+
+WEB = Path(__file__).resolve().parents[1]
+DIST = WEB / "dist-demo"
+PUBLIC = "https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/"
+GITHUB = "https://github.com/mycyi1994-hash/Pluto.git"
+BRANCH = "claude/practical-lamport-gg6elw"
+V11 = "gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11"
+
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=WEB.parent, text=True).strip()
+
+def verify_source():
+    head = git("rev-parse", "HEAD")
+    assert not git("status", "--porcelain"), "Uncommitted files in the release checkout"
+    refs = dict(line.split()[::-1] for line in git(
+        "ls-remote", GITHUB, "refs/heads/main", "refs/heads/" + BRANCH).splitlines())
+    assert refs.get("refs/heads/main") == head, "GitHub main differs from HEAD"
+    dev = refs["refs/heads/" + BRANCH]
+    if dev != head:
+        git("merge-base", "--is-ancestor", dev, head)
+    print("GitHub main", head, "includes", dev)
+
+def compare_files(base):
+    def check(file):
+        path = file.relative_to(DIST).as_posix()
+        url = base + ("" if path == "index.html" else path)
+        with urlopen(Request(url, headers={"Cache-Control": "no-cache"}), timeout=40) as r:
+            assert r.status == 200 and r.url == url, url
+            if path.endswith(".mp4"):
+                assert r.headers.get_content_type() == "video/mp4", path
+            actual = sha256(r.read()).hexdigest()
+        assert actual == sha256(file.read_bytes()).hexdigest(), "Content mismatch " + path
+        if file.suffix == ".js":
+            print(path, actual)
+    files = sorted(f for f in DIST.rglob("*") if f.is_file())
+    assert all((DIST / name).is_file() for name in ("index.html", "funnel-v11.mp4", "funnel-v11.vtt", "funnel-v11.png"))
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(check, files))
+    print(len(files), "published files match the clean build")
+
+class QuietHTTP(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+@contextmanager
+def candidate():
+    with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHTTP, directory=DIST)) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            yield "http://127.0.0.1:%s/" % server.server_port
+        finally:
+            server.shutdown()
+
+def exercise(browser, base, width):
+    page = browser.new_page(viewport={"width": width, "height": 960})
+    page.set_default_timeout(35000)
+    expect.set_options(timeout=35000)
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    def inspect(route):
+        url = route.request.url.lower()
+        if any(pattern in url for pattern in ("broadcast_tx", "broadcasttx", "/send_transaction")):
+            errors.append("Broadcast attempted")
+            route.abort()
+        else:
+            route.continue_()
+    page.route("**/*", inspect)
+    page.add_init_script("""window.walletAccess=0;
+        Object.defineProperty(window,'adena',{get(){window.walletAccess++;throw Error('Wallet requested')}})""")
+    def button(label):
+        return page.get_by_role("button",name=label,exact=True)
+    def check(view):
+        assert not errors, errors
+        assert page.evaluate("window.walletAccess") == 0
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width,view)
+        assert not re.search(r"Stack Trace|github.com/gnolang/gno|abciError|InsufficientFundsError|lockStorageDeposit",page.locator("body").inner_text()), view
+    page.goto(base)
+    expect(page.get_by_label("Network",exact=True)).to_have_value("Mainnet")
+    expect(page.locator(".release-links a").first).to_have_attribute("href","https://"+V11)
+    expect(page.locator("#amount")).to_have_value("0.1")
+    expect(page.locator(".footnote")).to_contain_text("Funnel v11 · ZapInBlocks")
+    button("Review mainnet quote").click()
+    dialog=page.locator("dialog[open]")
+    expect(dialog).to_contain_text("Funnel v11")
+    expect(dialog).to_contain_text(re.compile("Simulation passed|cannot cover the network storage deposit"))
+    print(width,"Mainnet",dialog.locator("[role=alert],[role=status]").all_inner_texts())
+    check("mainnet review")
+    dialog.get_by_role("button",name="Preview on Onyx",exact=True).click()
+    expect(page.get_by_label("Network",exact=True)).to_have_value("Onyx")
+    expect(page.locator("#amount")).to_have_value("0.1")
+    button("Simulate only").click()
+    expect(dialog).to_contain_text("Simulation passed")
+    expect(dialog).to_contain_text("3 new NFTs")
+    check("Onyx simulation")
+    button("Close").click()
+    button("Proof").click()
+    button("Verify receipts").click()
+    expect(page.locator(".proofHistory [role=status]")).to_contain_text("8 of 8 matched")
+    expect(page.locator(".strategy-accuracy tbody tr")).to_have_count(6)
+    check("Proof")
+    button("Copy to Studio").click()
+    expect(page.get_by_label("Network",exact=True)).to_have_value("Mainnet")
+    expect(page.locator("#amount")).to_have_value("0.1")
+    button("Positions").click()
+    button("Try #1").click()
+    expect(page.locator(".strategy-result")).to_contain_text("0 open · 3 closed")
+    expect(page.locator(".strategy-nfts li")).to_have_count(3)
+    check("Strategy #1")
+    page.goto(base+"#strategy=0.1000.20-80-20")
+    expect(page.get_by_label("Network",exact=True)).to_have_value("Onyx")
+    expect(page.locator("#amount")).to_have_value("2")
+    expect(page.locator(".column")).to_have_count(3)
+    check("legacy strategy")
+    page.goto(base+"#strategy=v2.Mainnet.123456.0.1000.20-80-20")
+    expect(page.get_by_label("Network",exact=True)).to_have_value("Mainnet")
+    expect(page.locator("#amount")).to_have_value("0.123456")
+    check("shared strategy")
+    page.goto(base+"#proof")
+    expect(button("Copy to Studio")).to_be_visible()
+    check("direct proof")
+    page.close()
+    print("PASS",width,"px · live quotes, Onyx simulation, 8 receipts, tracking, shared links, zero wallet calls")
+
+def run(base):
+    compare_files(base)
+    opts={}
+    if os.getenv("HTTPS_PROXY"):
+        opts["proxy"]={"server":os.environ["HTTPS_PROXY"],"bypass":"localhost,127.0.0.1"}
+    with sync_playwright() as app:
+        browser=app.chromium.launch(executable_path=None if os.getenv("GITHUB_ACTIONS") else shutil.which("chromium"),**opts)
+        for width in (390,1440):
+            exercise(browser,base,width)
+        browser.close()
+
+if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("Assertions must be enabled")
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--published", action="store_true")
+    args=parser.parse_args()
+    if args.published:
+        verify_source()
+        subprocess.run(["npm","run","build:demo"],check=True,cwd=WEB)
+        run(PUBLIC)
+        verify_source()
+    else:
+        subprocess.run(["node","test/check-demo.mjs"],check=True,cwd=WEB)
+        with candidate() as root:
+            run(root)

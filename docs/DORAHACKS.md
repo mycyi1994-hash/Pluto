@@ -5,7 +5,7 @@ Mainnet realm or package path: gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8w
 
 Split one token across GnoSwap price ranges. Save the allocation on Gno.land and exit the positions together.
 
-[Mainnet strategy #1](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11:strategy?id=1) · [Deployed code](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11$source) · [Onyx testnet](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11) · [Repository and evidence](https://github.com/mycyi1994-hash/Pluto/tree/claude/practical-lamport-gg6elw)
+[Mainnet strategy #1](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11:strategy?id=1) · [Deployed code](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11$source) · [Onyx testnet](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11) · [Repository and evidence](https://github.com/mycyi1994-hash/Pluto/tree/main)
 
 ## One deposit, three ranges
 
@@ -23,7 +23,7 @@ Many LPs start with just one of the two tokens needed for a concentrated-liquidi
 
 The mainnet entry and exit used two signed transactions from the deployment wallet. The entry included a token approval. The exit included three individual NFT approvals. Other clients may request separate confirmations. The transactions cost 0.948000 GNOT in fees plus 4.799000 GNOT in net storage deposits. The package is unaudited. There is no guarantee of yield.
 
-Funnel v11 supports 3, 5 or 9 weights for the wugnot/GNS 0.30% pool. This run used three. The [verification guide](https://github.com/mycyi1994-hash/Pluto/blob/claude/practical-lamport-gg6elw/docs/V11.md) separates the mainnet and Onyx transactions. The public Studio film and its six earlier receipts cover v9.
+Funnel v11 supports 3, 5 or 9 weights for the wugnot/GNS 0.30% pool. This run used three. The [verification guide](https://github.com/mycyi1994-hash/Pluto/blob/main/docs/V11.md) separates the mainnet and Onyx transactions. Try the [read-only Studio](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/), [verify two v11 and six historical v9 receipts](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#proof) or [watch the v11 walkthrough](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/funnel-v11.mp4). Mainnet quotes remain available when the demo address lacks storage funds. Choose **Preview on Onyx** to simulate without signing.
 
 ## Prior work disclosure
 

@@ -8,7 +8,7 @@
     "test": "node --import tsx --test --test-isolation=none test/*.test.ts",
     "preview": "vite preview",
     "test:mainnet": "node --import tsx test/mainnet.ts",
-    "test:live": "node --import tsx test/live.ts",
+    "test:live": "npm run test:live:v11",
     "build:demo": "tsc --noEmit && vite build --mode demo --outDir dist-demo && node test/check-demo.mjs",
     "build:demo:v10": "tsc --noEmit && vite build --mode demo-v10 --outDir dist-demo-v10 && node test/check-demo.mjs --v10",
     "test:live:v10": "node --import tsx test/live.ts --v10",
@@ -16,7 +16,12 @@
     "build:demo:v11": "tsc --noEmit && vite build --mode demo-v11 --outDir dist-demo-v11 && node test/check-demo.mjs --v11",
     "build:onyx": "tsc --noEmit && vite build --mode onyx-wallet --outDir dist-onyx",
     "test:pool-replay": "node --import tsx test/poolReplay.ts",
-    "benchmark": "node --import tsx test/benchmark.ts"
+    "benchmark": "node --import tsx test/benchmark.ts",
+    "test:live:v9": "node --import tsx test/live.ts",
+    "test:demo:rpc": "npm run test:mainnet -- --demo-policy && npm run test:live:v11",
+    "benchmark:depth": "node --import tsx test/depthBenchmark.ts",
+    "verify:candidate": "npm test && npm run build:demo && python3 test/browser.py --demo && npm run test:demo:rpc && python3 -u test/release.py",
+    "verify:release": "npm run test:demo:rpc && python3 -u test/release.py --published"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.2.0",

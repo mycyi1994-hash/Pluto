@@ -1,3 +1,4 @@
+import { MotionNav, AllocationFlow } from './Motion'
 import { Introduction } from './Release'
 import { RangeScale } from './RangeScale'
 import { Coin, Pair, num } from './Assets'
@@ -7,7 +8,8 @@ import { MobileTicket } from './MobileTicket'
 import { Costs } from './Costs'
 import { demoBuild } from './build'
 import { Strategy } from './Strategy'
-import { type StrategyData } from './strategyData'
+import { preflight } from './preflight'
+import { exampleStrategy, type StrategyData } from './strategyData'
 import { Simulator } from './Scenario'
 import { Depth } from './Depth'
 import { cachedDepth } from './depthData'
@@ -34,6 +36,7 @@ import { Market, draw, shapes, preset, fmt, allocate, price, units } from './mat
 import {
   labels,
   networks,
+  minRangeBudget,
   poolPrice,
   Settings,
   Network,
@@ -143,6 +146,7 @@ function Editor({
   network,
   live,
 }: EditorProps) {
+  const [directEdit, setDirectEdit] = useState(false)
   const [mirror, setMirror] = useState(false),
     [selected, select] = useState<number | null>(null),
     [kind, setKind] = useState(
@@ -164,6 +168,7 @@ function Editor({
   const rows = single ? [] : allocate(m, weights, amount || 1000000n, !!input)
   const set = (w: number[]) => {
     if (w.some(Boolean)) {
+      setDirectEdit(true)
       setKind('Custom')
       setWeights(w)
     }
@@ -181,6 +186,7 @@ function Editor({
     last.current = i
   }
   const reset = (name: string) => {
+    setDirectEdit(false)
     setKind(name)
     if (name !== 'Custom') setWeights(preset(name, weights.length))
   }
@@ -217,6 +223,7 @@ function Editor({
                 aria-label="Block count"
                 value={weights.length}
                 onChange={(e) => {
+                  setDirectEdit(false)
                   if (kind === 'Custom') setKind('Curve')
                   setWeights(preset(kind, +e.target.value))
                 }}
@@ -253,6 +260,8 @@ function Editor({
           <div className="graph">
             <div
               className="plot"
+              key={weights.length}
+              data-direct={directEdit}
               onPointerDown={(e) => {
                 last.current = null
                 e.currentTarget.setPointerCapture(e.pointerId)
@@ -461,7 +470,7 @@ function Analysis({
   return (
     <section className="card analysis">
       <div className="row">
-        <nav aria-label="Analysis">
+        <MotionNav label="Analysis">
           {['Breakdown', 'Simulator', 'Pool depth', 'Compare'].map((s, i) => (
             <button
               key={s}
@@ -473,7 +482,7 @@ function Analysis({
               {s}
             </button>
           ))}
-        </nav>
+        </MotionNav>
         <small className="quote-state">
           {tab === 3
             ? 'Equal starting budgets'
@@ -527,6 +536,7 @@ export interface Shared {
 export function Studio(
   props: Shared & {
     initial: StrategyData | null
+    loadStrategy: (data: StrategyData) => void
     openID: (id: string) => void
     demo: () => void
     proof: () => void
@@ -534,13 +544,18 @@ export function Studio(
 ) {
   const { network, wallet, connect, review, epoch, refresh, slip, setSlip } = props
   const ticket = useRef<HTMLElement>(null)
-  const [version, remount] = useState(0)
   const [range, setRange] = useState(props.initial?.range ?? 1000),
     [weights, setWeights] = useState(
-      props.initial && props.initial.weights.length > 1 ? props.initial.weights : preset('Curve'),
+      props.initial && props.initial.weights.length > 1
+        ? props.initial.weights
+        : exampleStrategy.weights,
     ),
-    [single, one] = useState(!props.initial || props.initial.weights.length === 1),
-    [value, setValue] = useState(props.watch ? '2' : '100'),
+    [single, one] = useState(
+      props.initial ? props.initial.weights.length === 1 : networks[network].version !== 'v11',
+    ),
+    [value, setValue] = useState(
+      props.initial ? fmt(props.initial.amount) : !single ? '0.1' : props.watch ? '2' : '100',
+    ),
     [input, setInput] = useState(props.initial?.input ?? 0),
     [settings, show] = useState(false),
     [exit, setExit] = useState(false),
@@ -549,6 +564,7 @@ export function Studio(
   const amount = units(value),
     key = [network, epoch, range, input, amount, slip, single, weights].join('/')
   const s: Settings = { amount, input, range, slip, weights: single ? [100] : weights }
+  const funded = s.weights.filter(Boolean).length
   const base = useRead(
     (sig) => new Gno(network, sig).market(0, 10000000n, range),
     [network, range, epoch].join('/'),
@@ -579,7 +595,18 @@ export function Studio(
         poolPrice(m),
       )
     : 0
+  const historyOnly = demoBuild && !live && !!base.error && network === 'Mainnet'
+  const demoPlan = demoBuild && network === 'Mainnet' && props.watch && q && !expired
+  const budget = (() => {
+    if (!wallet || !q || expired) return
+    try {
+      return preflight(network, depositCalls(q, wallet), wallet.native)
+    } catch {
+      return undefined
+    }
+  })()
   const preview = () => {
+    if (historyOnly) return props.proof()
     if (!wallet && props.walletError) return refresh()
     if (!wallet) return connect()
     if (!q || expired) return refresh()
@@ -603,7 +630,7 @@ export function Studio(
         quote: q,
       })
     } catch (e) {
-      fail((e as Error).message)
+      fail(readError(e))
     }
   }
   useEffect(() => fail(''), [key, wallet])
@@ -613,16 +640,8 @@ export function Studio(
         <Introduction proof={props.proof} network={network} />
         <div className="studio-tools">
           <Strategy
-            data={{ input, range, weights: s.weights }}
-            onApply={(next) => {
-              setRange(next.range)
-              setInput(next.input)
-              one(next.weights.length === 1)
-              setWeights(next.weights.length > 1 ? next.weights : preset('Curve'))
-              remount((v) => v + 1)
-              setExit(false)
-              refresh()
-            }}
+            data={{ network, amount, input, range, weights: s.weights }}
+            onApply={props.loadStrategy}
           />
           <div className="seg modes">
             <button
@@ -653,7 +672,23 @@ export function Studio(
           <b>{networks[network].version === 'v11' ? 'Funnel v11' : 'Experimental'}</b>
           <span>
             {networks[network].version === 'v11' ? (
-              'One NFT per funded range. Each must use at least 95% of its value after the swap. You receive any remainder.'
+              <>
+                <strong>
+                  1 token in · {funded} {funded === 1 ? 'range' : 'ranges'} · 1 exit
+                </strong>
+                <span>Draw a share for each range. Each funded range gets one NFT.</span>
+                <details className="terms">
+                  <summary>How it works</summary>
+                  <div>
+                    <b>Zap in</b> swaps part of your deposit and funds the selected ranges. Each must use
+                    at least 95% of its post-swap value. You keep any remainder.
+                    <b>Position NFT</b> is your ownership record for one price range.
+                    <b>Slippage</b> limits price movement during execution. It does not protect against
+                    later losses.
+                    <b>Group exit</b> withdraws multiple positions in a separate transaction.
+                  </div>
+                </details>
+              </>
             ) : (
               <>
                 Funnel {networks[network].version} quotes the pool. Blocks uses GnoSwap directly to mint
@@ -664,10 +699,10 @@ export function Studio(
         </div>
       )}
       {!live && base.error && (
-        <div role="alert" className="warning row">
+        <div role="alert" className="warning row offline-note">
           <span>
-            Can’t reach {network}. Showing reference prices from{' '}
-            {snapshot(network, range).when.slice(0, 10)}. Simulation is paused.
+            {network} offline · Reference prices from {snapshot(network, range).when.slice(0, 10)} ·
+            Simulation paused
           </span>
           <button onClick={refresh}>Retry</button>
         </div>
@@ -681,18 +716,18 @@ export function Studio(
           />
         )}
         <Editor
-          key={network + String(props.watch) + version}
+          key={network + String(props.watch)}
           {...{ network, m, weights, setWeights, range, setRange, amount, input, single, live }}
         />
         <section ref={ticket} tabIndex={-1} aria-label="Deposit and exit" className="card ticket">
           <div className="row">
-            <nav aria-label="Liquidity action">
+            <MotionNav label="Liquidity action">
               {['Zap In', 'Zap Out'].map((s, i) => (
                 <button key={s} aria-pressed={exit === !!i} onClick={() => setExit(!!i)}>
                   {s}
                 </button>
               ))}
-            </nav>
+            </MotionNav>
             <button
               className="icon"
               title="Transaction settings"
@@ -730,6 +765,7 @@ export function Studio(
                 </span>
               </div>
               <div className="receive">
+                {!single && <AllocationFlow count={funded} />}
                 <small>You receive</small>
                 <div className="row">
                   <Pair />
@@ -750,6 +786,9 @@ export function Studio(
                   </div>
                 </div>
               )}
+              <div className="range-min">
+                Studio minimum · {fmt(minRangeBudget)} {labels[input]} per range
+              </div>
               <div className="metrics">
                 <Metric name="Est. swap">
                   {q ? fmt(q.swap) + ' → ' + fmt(q.received) + ' ' + other : '—'}
@@ -762,7 +801,7 @@ export function Studio(
                     {slip / 100}% <ChevronDown size={14} />
                   </button>
                 </Metric>
-                <Metric name="Est. network fee">{q ? '≈ ' + num(q.gas, 2) + ' GNOT' : '—'}</Metric>
+                <Metric name="Est. gas cost">{q ? '≈ ' + num(q.gas, 2) + ' GNOT' : '—'}</Metric>
               </div>
               {(!amount || error || (quote.error && (live || !base.error))) && (
                 <div role="alert" className="warning">
@@ -774,13 +813,40 @@ export function Studio(
                   High price impact. Check the swap amount.
                 </div>
               )}
+              {demoPlan && (
+                <div className="plan-access">
+                  {budget?.feeShort || budget?.storageRisk ? (
+                    <p>
+                      This address has {fmt(wallet!.native)} GNOT.{' '}
+                      {budget.feeShort
+                        ? 'This is below the wrap and simulation fee budget.'
+                        : 'Strategy #1 locked 4.564 GNOT for storage alone. This quote may exceed the available balance.'}
+                    </p>
+                  ) : null}
+                  <button className="link" onClick={props.proof}>
+                    View mainnet results <ArrowRight size={15} />
+                  </button>
+                  <button
+                    className="outline"
+                    onClick={() => props.loadStrategy({ ...s, network: 'Onyx' })}
+                  >
+                    Preview on Onyx
+                  </button>
+                </div>
+              )}
               <button
                 className="primary"
-                disabled={!amount || props.loadingWallet || (!!wallet && !q && !quote.error)}
+                disabled={
+                  !amount || (!historyOnly && (props.loadingWallet || (!!wallet && !q && !quote.error)))
+                }
                 onClick={preview}
               >
                 {!amount ? (
                   'Enter an amount'
+                ) : historyOnly ? (
+                  <>
+                    View mainnet receipts <ArrowRight size={17} />
+                  </>
                 ) : props.loadingWallet ? (
                   'Reading balances…'
                 ) : props.walletError ? (
@@ -794,7 +860,11 @@ export function Studio(
                   'Refresh quote'
                 ) : q ? (
                   props.watch ? (
-                    'Simulate only'
+                    demoPlan ? (
+                      'Review mainnet quote'
+                    ) : (
+                      'Simulate only'
+                    )
                   ) : (
                     'Review transaction'
                   )
@@ -831,16 +901,20 @@ export function Studio(
                       ? 'Funnel v11 · ZapInBlocks'
                       : 'GnoSwap direct · Multi-range'}
                 </small>
-                <button className="link" onClick={refresh}>
-                  <RefreshCw size={12} />
-                  {q
-                    ? expired
-                      ? 'Expired'
-                      : Math.max(0, Math.floor((now - q.at) / 1000)) + 's ago'
-                    : quote.error
-                      ? 'Retry'
-                      : 'Refresh'}
-                </button>
+                {historyOnly ? (
+                  <small>Reference only</small>
+                ) : (
+                  <button className="link" onClick={refresh}>
+                    <RefreshCw size={12} />
+                    {q
+                      ? expired
+                        ? 'Expired'
+                        : Math.max(0, Math.floor((now - q.at) / 1000)) + 's ago'
+                      : quote.error
+                        ? 'Retry'
+                        : 'Refresh'}
+                  </button>
+                )}
               </div>
             </>
           )}
