@@ -186,35 +186,91 @@ export class Gno {
   async liquidity() {
     return BigInt((await this.values(expr(gn + 'pool', 'GetLiquidity', pool)))[0])
   }
+  async poolBalances() {
+    const v = await this.values(expr(gn + 'pool', 'GetBalances', pool))
+    verify(v.length === 2 && v.every((n) => /^\d+$/.test(n)))
+    return v.map(BigInt)
+  }
+  // Only batch public, read-only pool queries. Match JSON-RPC ids, never response order.
+  private async poolReads(expressions: string[]) {
+    const timeout = AbortSignal.timeout(11000)
+    try {
+      const res = await fetch(networks[this.network].rpc + '/', {
+        method: 'POST',
+        signal: this.signal ? AbortSignal.any([this.signal, timeout]) : timeout,
+        // The RPC accepts a JSON body as text/plain, avoiding a CORS preflight.
+        body: JSON.stringify(
+          expressions.map((expression, id) => ({
+            jsonrpc: '2.0',
+            id: String(id + 1),
+            method: 'abci_query',
+            params: { path: 'vm/qeval', data: btoa(expression) },
+          })),
+        ),
+      })
+      verify(res.ok)
+      const batch = await res.json()
+      verify(Array.isArray(batch) && batch.length === expressions.length)
+      const byId = new Map<string, string[]>()
+      for (const item of batch) {
+        const base = item.result?.response?.ResponseBase
+        verify(!item.error && base?.Data && !base.Error)
+        byId.set(String(item.id), fields(atob(base.Data)))
+      }
+      return expressions.map((_, i) => {
+        const result = byId.get(String(i + 1))
+        verify(result)
+        return result
+      })
+    } catch (error) {
+      if (this.signal?.aborted || timeout.aborted) throw error
+      // Some gateways only expose the GET endpoint.
+      const result: string[][] = []
+      for (let i = 0; i < expressions.length; i += 4)
+        result.push(...(await Promise.all(expressions.slice(i, i + 4).map((q) => this.values(q)))))
+      return result
+    }
+  }
   async depth(m: Market) {
-    const read = (fn: string, ...args: number[]) => this.values(expr(gn + 'pool', fn, pool, ...args))
+    const read = (fn: string, ...args: number[]) => expr(gn + 'pool', fn, pool, ...args)
     const lo = Math.max(m.lower, m.tick - 2500),
       hi = Math.min(m.upper, m.tick + 2500)
-    const [current, ticks] = await Promise.all([
+    const [current, ticks] = await this.poolReads([
       read('GetLiquidity'),
       read('GetInitializedTicksInRange', lo, hi),
     ])
+    verify(current.length === 1 && /^\d+$/.test(current[0]))
+    verify(
+      ticks.length <= Math.floor((hi - lo) / m.spacing) + 1 &&
+        new Set(ticks).size === ticks.length &&
+        ticks.every((t) => Number.isInteger(+t) && +t >= lo && +t <= hi && +t % m.spacing === 0),
+    )
     const active = BigInt(current[0])
     const changes: { tick: number; delta: bigint }[] = []
-    for (let i = 0; i < ticks.length; i += 4)
-      changes.push(
-        ...(await Promise.all(
-          ticks
-            .slice(i, i + 4)
-            .map(async (t) => ({ tick: +t, delta: BigInt((await read('GetTickLiquidityNet', +t))[0]) })),
-        )),
-      )
+    for (let i = 0; i < ticks.length; i += 32) {
+      const group = ticks.slice(i, i + 32)
+      const values = await this.poolReads(group.map((t) => read('GetTickLiquidityNet', +t)))
+      group.forEach((t, j) => {
+        verify(values[j].length === 1 && /^-?\d+$/.test(values[j][0]))
+        changes.push({ tick: +t, delta: BigInt(values[j][0]) })
+      })
+    }
+    // Include the actual spot tick so the active liquidity label is exact.
+    const spot = Math.max(1, Math.min(53, Math.round((54 * (m.tick - lo)) / (hi - lo))))
     return Array.from({ length: 55 }, (_, i) => {
-      const t = lo + Math.floor(((hi - lo) * i) / 54)
-      return {
-        tick: t,
-        liquidity: changes.reduce(
-          (n, c) =>
-            n +
-            (c.tick > m.tick && c.tick <= t ? c.delta : c.tick <= m.tick && c.tick > t ? -c.delta : 0n),
-          active,
-        ),
-      }
+      const tick = i === spot ? m.tick : lo + Math.floor(((hi - lo) * i) / 54)
+      const liquidity = changes.reduce(
+        (n, c) =>
+          n +
+          (c.tick > m.tick && c.tick <= tick
+            ? c.delta
+            : c.tick <= m.tick && c.tick > tick
+              ? -c.delta
+              : 0n),
+        active,
+      )
+      verify(liquidity >= 0n)
+      return { tick, liquidity }
     })
   }
   async wallet(owner: string) {

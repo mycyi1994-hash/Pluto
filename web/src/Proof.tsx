@@ -1,12 +1,42 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, CircleCheck, ShieldCheck } from 'lucide-react'
+import {
+  ExternalLink,
+  CircleCheck,
+  ShieldCheck,
+  Plus,
+  MoveDownLeft,
+  MoveUpRight,
+  RefreshCw,
+} from 'lucide-react'
 import { networks } from './sdk'
 import { hashHex } from './simulate'
 import './proof.css'
 
 import { source, records, verify, type Status } from './receipts'
 export { records, verify }
-const maxGas = Math.max(...records.map((tx) => tx.gas))
+const journeys = [
+  { title: 'Deposit & exit', first: 0, last: 1 },
+  { title: 'Add funds & rebalance', first: 2, last: 5 },
+]
+const icons = [MoveDownLeft, MoveUpRight, MoveDownLeft, Plus, RefreshCw, MoveUpRight]
+function Trace({ cross }: { cross: boolean }) {
+  return (
+    <svg className="receipt-trace" viewBox="0 0 220 150" fill="none" aria-hidden>
+      {Array.from({ length: 23 }, (_, i) => (
+        <path
+          key={i}
+          d={
+            cross
+              ? `M${i * 4} 155 C 104 ${135 - i * 6}, 131 ${i * 6}, 228 ${10 + i * 4}`
+              : `M${i * 4} 155 C 158 139, 116 ${31 + i * 4}, 228 ${10 + i * 3}`
+          }
+          stroke="currentColor"
+          strokeWidth=".85"
+        />
+      ))}
+    </svg>
+  )
+}
 const amount = (raw: number) => (raw / 1e6).toFixed(6)
 export function Proof() {
   const [checks, setChecks] = useState<Status[]>(() => records.map(() => 'Recorded'))
@@ -29,104 +59,103 @@ export function Proof() {
     )
   }
   return (
-    <div className="proof">
+    <div className="proof proofHistory">
       <div className="heading row wrap">
         <div>
           <h1>
             Mainnet receipts<span>.</span>
           </h1>
-          <p>Funnel v9 · wugnot / GNS · 0.30% · gnoland-1</p>
+          <p>{records.length} transactions · 2 exits · gnoland-1</p>
         </div>
         <button className="primary" disabled={checking} onClick={run}>
           <ShieldCheck size={19} aria-hidden />
           {checking ? 'Verifying…' : 'Verify receipts'}
         </button>
       </div>
-      <div className="proofExits">
-        {records.map(
-          ({ position, paid, quote }, index) =>
-            paid !== undefined &&
-            quote !== undefined && (
-              <section className="card" key={position}>
-                <div className="row">
-                  <h2>Exit {position}</h2>
-                  <small data-check={checks[index]}>{checks[index]} · wugnot</small>
-                </div>
-                <dl>
-                  <div>
-                    <dt>Quote</dt>
-                    <dd>{amount(quote)}</dd>
-                  </div>
-                  <div>
-                    <dt>Payout</dt>
-                    <dd>{amount(paid)}</dd>
-                  </div>
-                  <div>
-                    <dt>Difference</dt>
-                    <dd>
-                      {paid >= quote ? '+' : ''}
-                      {amount(paid - quote)}
-                    </dd>
-                  </div>
-                </dl>
-              </section>
-            ),
-        )}
+      <div className="row wrap receipt-meta">
+        <span>Funnel v9 · wugnot / GNS · 0.30%</span>
+        <span role="status" className={matched === records.length ? 'good' : ''}>
+          {checks.includes('Recorded')
+            ? 'Recorded values'
+            : matched +
+              ' of ' +
+              records.length +
+              ' matched' +
+              (checking
+                ? ' · Checking…'
+                : checks.includes('Mismatch')
+                  ? ' · Mismatch detected'
+                  : checks.includes('Unavailable')
+                    ? ' · RPC unavailable'
+                    : '')}
+        </span>
       </div>
-      <section className="card proofHistory">
-        <div className="row wrap">
-          <h2>Transactions</h2>
-          <span role="status" data-check={matched === records.length ? 'Matched' : undefined}>
-            {checks.includes('Recorded')
-              ? 'Recorded values'
-              : matched +
-                ' of ' +
-                records.length +
-                ' matched' +
-                (checking
-                  ? ' · Checking…'
-                  : checks.includes('Mismatch')
-                    ? ' · Mismatch detected'
-                    : checks.includes('Unavailable')
-                      ? ' · Retry unavailable receipts'
-                      : '')}
-          </span>
-        </div>
-        <ol>
-          {records.map((tx, i) => (
-            <li key={tx.hash}>
-              <strong>{tx.action}</strong>
-              <span>{tx.position}</span>
-              <div className="proofGas">
-                <div aria-hidden>
-                  <i style={{ width: (tx.gas / maxGas) * 100 + '%' }} />
-                </div>
-                {tx.gas.toLocaleString('en-US')} gas
+      {journeys.map(({ title, first, last }) => {
+        const exit = records[last]
+        const quote = exit.quote!,
+          paid = exit.paid!
+        return (
+          <section key={title} className="card journey">
+            <div className="journey-outcome">
+              <Trace cross={first !== 0} />
+              <h2>{title}</h2>
+              <div className="payout-label">Exit payout · {exit.position}</div>
+              <strong>
+                {amount(paid)} <small>wugnot</small>
+              </strong>
+              <div className="quote-detail">
+                <span>Quote {amount(quote)}</span>
+                <b>
+                  {paid >= quote ? '+' : ''}
+                  {amount(paid - quote)}
+                </b>
               </div>
-              <span data-check={checks[i]}>
-                {checks[i] === 'Matched' && <CircleCheck size={15} aria-hidden />}
-                {checks[i]}
-              </span>
-              <a
-                href={networks.Mainnet.rpc + '/tx?hash=0x' + hashHex(tx.hash)}
-                target="_blank"
-                rel="noreferrer"
-                title={tx.hash}
-                aria-label={'Raw mainnet receipt at block ' + tx.height}
-              >
-                #{tx.height}
-                <ArrowUpRight size={15} aria-hidden />
-              </a>
-            </li>
-          ))}
-        </ol>
-        <div className="row wrap">
-          <small>RPC checks the hash, block, output and gas. Quotes are historical estimates.</small>
-          <a href={source} target="_blank" rel="noreferrer">
-            Quote source <ArrowUpRight size={14} aria-hidden />
-          </a>
-        </div>
-      </section>
+            </div>
+            <ol aria-label={title}>
+              {records.slice(first, last + 1).map((tx, j) => {
+                const i = first + j
+                const Icon = icons[i]
+                return (
+                  <li key={tx.hash}>
+                    <span className="proof-icon">
+                      <Icon size={16} />
+                    </span>
+                    <div>
+                      <strong>
+                        {tx.action === 'Add to' ? 'Add funds' : tx.action} <span>{tx.position}</span>
+                      </strong>
+                      <small>{tx.gas.toLocaleString('en-US')} gas</small>
+                    </div>
+                    <span data-check={checks[i]}>
+                      {checks[i] === 'Matched' && <CircleCheck size={15} aria-hidden />}
+                      {checks[i]}
+                    </span>
+                    <a
+                      href={networks.Mainnet.rpc + '/tx?hash=0x' + hashHex(tx.hash)}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={tx.hash}
+                      aria-label={'Raw mainnet receipt at block ' + tx.height}
+                    >
+                      #{tx.height}
+                      <ExternalLink size={14} aria-hidden />
+                    </a>
+                  </li>
+                )
+              })}
+            </ol>
+          </section>
+        )
+      })}
+      <div className="row wrap proof-source">
+        <small>
+          Verify the transaction hash, block, output and gas on mainnet. Payout differences use
+          historical quotes.
+        </small>
+        <a href={source} target="_blank" rel="noreferrer">
+          Quote source <ExternalLink size={14} aria-hidden />
+        </a>
+      </div>
     </div>
   )
 }

@@ -1,5 +1,7 @@
 import { demoBuild } from './build'
 import { decodeStrategy } from './strategyData'
+import { clearDepth } from './depthData'
+import { Pools } from './Pools'
 import { Proof } from './Proof'
 import { reconcile, requiredNative } from './review'
 import { simulate, receipt as fetchReceipt, resultIDs } from './simulate'
@@ -10,8 +12,7 @@ import {
   ArrowUpRight,
   Check,
   ChevronDown,
-  ChevronRight,
-  ExternalLink,
+  ShieldCheck,
   RefreshCw,
   Wallet,
   X,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react'
 import '@fontsource-variable/manrope'
 import './style.css'
+import './portfolio.css'
 import {
   Account,
   Action,
@@ -403,6 +405,7 @@ function PositionCard({
   remove: () => void
 }) {
   const { network, epoch, wallet, connect, review, slip, setSlip } = props
+  const [expanded, expand] = useState(start)
   const [action, setAction] = useState<Action>(start ? 'ZapOut' : 'Rebalance'),
     [range, setRange] = useState(500),
     [input, setInput] = useState(0),
@@ -418,9 +421,9 @@ function PositionCard({
     (sig) => new Gno(network, sig).transition(id, action as 'ZapOut' | 'Rebalance', param),
     [key, action, param].join('/'),
     200,
-    !!p && (action === 'ZapOut' || action === 'Rebalance'),
+    expanded && !!p && (action === 'ZapOut' || action === 'Rebalance'),
   )
-  const actionScope = [key, action, range, input, value, slip].join('/')
+  const actionScope = [key, action, range, input, value, slip, expanded].join('/')
   const activeScope = useRef(actionScope)
   activeScope.current = actionScope
   useEffect(() => {
@@ -484,12 +487,13 @@ function PositionCard({
     }
   }
   const renderBand = (lo: number, hi: number) => {
-    const from = Math.min(p.lo, p.tick - 100, lo, t.data?.lo ?? p.lo),
-      to = Math.max(p.hi, p.tick + 100, hi, t.data?.hi ?? p.hi)
+    const from = Math.min(p.lo, p.tick - 100, lo),
+      to = Math.max(p.hi, p.tick + 100, hi)
     return (
       <div className="health">
         <div className="row">
           <small>{num(price(lo))}</small>
+          <small>Spot {num(p.price)}</small>
           <small>{num(price(hi))}</small>
         </div>
         <div>
@@ -504,116 +508,172 @@ function PositionCard({
       </div>
     )
   }
+  const principal = (Number(p.x) * p.price + Number(p.y)) / 1e6
+  const tokenShare = principal ? (100 * Number(p.x) * p.price) / 1e6 / principal : 0
   return (
     <section className="card position">
-      <div className="row">
+      <div className="position-title">
         <Pair />
-        <button className="icon" aria-label={'Hide position #' + id} onClick={remove}>
-          <X size={16} />
-        </button>
-      </div>
-      <div className="row">
         <h3>Position #{id}</h3>
-        <span className={active ? 'good' : 'bad'}>{active ? 'In range' : 'Out of range'}</span>
-      </div>
-      <Metric name="Principal">
-        {fmt(p.x)} wugnot + {fmt(p.y)} GNS
-      </Metric>
-      <Metric name="Unclaimed fees">
-        {fmt(p.f0)} wugnot + {fmt(p.f1)} GNS
-      </Metric>
-      <Metric name="Lower / upper vs spot">
-        {num((price(p.lo) / p.price - 1) * 100, 2)}% / {num((price(p.hi) / p.price - 1) * 100, 2)}%
-      </Metric>
-      {renderBand(p.lo, p.hi)}
-      <div className="seg actions">
-        {(Object.keys(actions) as Action[]).map((a) => (
+        <span className={active ? 'range-status' : 'range-status outside'}>
+          {active ? 'In range' : 'Out of range'}
+        </span>
+        <div className="position-controls">
           <button
-            key={a}
-            aria-pressed={action === a}
-            onClick={() => {
-              setErr('')
-              setAction(a)
-            }}
+            className="outline"
+            aria-expanded={expanded}
+            aria-controls={'manage-' + id}
+            onClick={() => expand(!expanded)}
           >
-            {actions[a]}
+            Manage <ChevronDown size={16} />
           </button>
-        ))}
+          <button className="icon" aria-label={'Hide position #' + id} onClick={remove}>
+            <X size={16} />
+          </button>
+        </div>
       </div>
-      {action === 'Rebalance' && (
-        <>
-          <div className="row wrap">
-            <b>New range</b>
-            <Range value={range} onChange={setRange} />
+      <div className="position-overview">
+        <div className="position-funds">
+          <div>
+            <span>Principal</span>
+            <strong>
+              ≈ {num(principal, 5)} <small>GNS</small>
+            </strong>
+            <small>
+              {fmt(p.x)} wugnot + {fmt(p.y)} GNS
+            </small>
           </div>
-          {t.data && renderBand(t.data.lo, t.data.hi)}
-          <p>Move to a new NFT and reinvest fees. The old NFT will be empty.</p>
-        </>
-      )}
-      {action === 'ZapOut' && (
-        <div className="row">
-          <b>Receive</b>
-          <div className="seg">
-            {labels.map((l, i) => (
-              <button key={l} aria-pressed={input === i} onClick={() => setInput(i)}>
-                {l}
-              </button>
-            ))}
+          <div>
+            <span>Unclaimed fees</span>
+            <strong>
+              ≈ {num(fees * p.price, 6)} <small>GNS</small>
+            </strong>
+            <small>
+              {fmt(p.f0)} wugnot + {fmt(p.f1)} GNS
+            </small>
           </div>
         </div>
-      )}
-      {action === 'AddTo' && (
-        <Amount
-          inputId={'amount-' + id}
-          {...{ wallet, input, setInput, amount: value, setAmount: setValue }}
-        />
-      )}
-      {action === 'Compound' && (
-        <>
-          <Metric name="Fee value">≈ {num(fees, 6)} GNOT</Metric>
-          <p className={fees < gas ? 'warning' : 'good'}>
-            {fees < gas
-              ? 'Estimated gas exceeds accrued fees. Waiting may cost less.'
-              : 'Accrued fees exceed estimated gas.'}
-          </p>
-        </>
-      )}
-      {t.data && (
-        <>
-          <Metric name="Simulated swap">
-            {fmt(t.data.sold)} {labels[t.data.input]} → {fmt(t.data.received)} {labels[1 - t.data.input]}
-          </Metric>
-          {action === 'ZapOut' && (
-            <Metric name="Estimated principal payout">
-              {fmt(t.data.total)} {labels[input]}
-            </Metric>
-          )}
-          <small>Excludes fee collection and withdrawal costs.</small>
-        </>
-      )}
-      {t.error && <p className="warning">{t.error}</p>}
-      <Slippage {...{ slip, setSlip }} />
-      <Metric name="Est. network fee">≈ {gas} GNOT</Metric>
-      <p>
-        Owner {short(p.owner)} · {p.approved ? 'NFT approved' : 'NFT approval required'}
-      </p>
-      {err && <p className="warning">{err}</p>}
-      <button
-        className="primary"
-        disabled={(!!wallet && wallet.owner !== p.owner) || (action === 'Compound' && !fees)}
-        onClick={ready}
-      >
-        {!wallet
-          ? demoBuild
-            ? 'View address'
-            : 'Connect wallet'
-          : wallet.owner !== p.owner
-            ? 'Owner only'
-            : props.watch
-              ? 'Simulate ' + actions[action].toLowerCase()
-              : 'Review ' + actions[action].toLowerCase()}{' '}
-        <ArrowRight size={18} />
-      </button>
+        <div className="position-range">
+          <div className="row wrap">
+            <span>Price range</span>
+            <small>GNS per wugnot</small>
+          </div>
+          {renderBand(p.lo, p.hi)}
+          <div className="row">
+            <small>{num((price(p.lo) / p.price - 1) * 100, 2)}%</small>
+            <small>vs spot</small>
+            <small>{num((price(p.hi) / p.price - 1) * 100, 2)}%</small>
+          </div>
+        </div>
+      </div>
+      <div className="row wrap position-foot">
+        <small>Owner {short(p.owner)}</small>
+        <div className="asset-share">
+          <small>{num(tokenShare, 1)}% wugnot</small>
+          <span aria-hidden>
+            <i style={{ width: tokenShare + '%' }} />
+          </span>
+          <small>{num(100 - tokenShare, 1)}% GNS</small>
+        </div>
+      </div>
+      <div className="manage-panel" id={'manage-' + id} hidden={!expanded}>
+        {expanded && (
+          <>
+            <div className="seg actions">
+              {(Object.keys(actions) as Action[]).map((a) => (
+                <button
+                  key={a}
+                  aria-pressed={action === a}
+                  onClick={() => {
+                    setErr('')
+                    setAction(a)
+                  }}
+                >
+                  {actions[a]}
+                </button>
+              ))}
+            </div>
+            <div className="manage-grid">
+              <div>
+                {action === 'Rebalance' && (
+                  <>
+                    <div className="row wrap">
+                      <b>New range</b>
+                      <Range value={range} onChange={setRange} />
+                    </div>
+                    {t.data && renderBand(t.data.lo, t.data.hi)}
+                    <p>Move to a new NFT and reinvest fees. The old NFT will be empty.</p>
+                  </>
+                )}
+                {action === 'ZapOut' && (
+                  <div className="row">
+                    <b>Receive</b>
+                    <div className="seg">
+                      {labels.map((l, i) => (
+                        <button key={l} aria-pressed={input === i} onClick={() => setInput(i)}>
+                          {l}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {action === 'AddTo' && (
+                  <Amount
+                    inputId={'amount-' + id}
+                    {...{ wallet, input, setInput, amount: value, setAmount: setValue }}
+                  />
+                )}
+                {action === 'Compound' && (
+                  <>
+                    <Metric name="Fee value">≈ {num(fees, 6)} GNOT</Metric>
+                    <p className={fees < gas ? 'warning' : 'good'}>
+                      {fees < gas
+                        ? 'Estimated gas exceeds accrued fees. Waiting may cost less.'
+                        : 'Accrued fees exceed estimated gas.'}
+                    </p>
+                  </>
+                )}
+                {t.data && (
+                  <>
+                    <Metric name="Simulated swap">
+                      {fmt(t.data.sold)} {labels[t.data.input]} → {fmt(t.data.received)}{' '}
+                      {labels[1 - t.data.input]}
+                    </Metric>
+                    {action === 'ZapOut' && (
+                      <Metric name="Estimated principal payout">
+                        {fmt(t.data.total)} {labels[input]}
+                      </Metric>
+                    )}
+                    <small>Excludes fee collection and withdrawal costs.</small>
+                  </>
+                )}
+                {t.error && <p className="warning">{t.error}</p>}
+              </div>
+              <div>
+                <Slippage {...{ slip, setSlip }} />
+                <Metric name="Est. network fee">≈ {gas} GNOT</Metric>
+                <p>{p.approved ? 'NFT approved' : 'NFT approval required'}</p>
+                {err && <p className="warning">{err}</p>}
+                <button
+                  className="primary"
+                  disabled={(!!wallet && wallet.owner !== p.owner) || (action === 'Compound' && !fees)}
+                  onClick={ready}
+                >
+                  {!wallet
+                    ? demoBuild
+                      ? 'View address'
+                      : 'Connect wallet'
+                    : wallet.owner !== p.owner
+                      ? 'Owner only'
+                      : props.watch
+                        ? 'Simulate ' + actions[action].toLowerCase()
+                        : 'Review ' + actions[action].toLowerCase()}{' '}
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
     </section>
   )
 }
@@ -687,7 +747,10 @@ function App() {
       localStorage.setItem(key, JSON.stringify(ids))
     } catch {}
   }
-  const refresh = () => bump((n) => n + 1)
+  const refresh = () => {
+    clearDepth()
+    bump((n) => n + 1)
+  }
   useEffect(() => {
     if (page === 'Proof' && location.hash === '#proof')
       history.replaceState(null, '', location.pathname + location.search)
@@ -794,7 +857,7 @@ function App() {
   const home = networks[network].home
   return (
     <>
-      <Waves />
+      {page === 'Earn' && <Waves />}
       <header>
         <div className="shell row top">
           <button className="brand" onClick={() => go('Earn')}>
@@ -808,34 +871,41 @@ function App() {
               </button>
             ))}
           </nav>
-          <div className="controls">
-            <div className="network">
-              <i />
-              {network}
-              <ChevronDown size={14} />
-              <select
-                aria-label="Network"
-                value={network}
-                onChange={(e) => {
-                  change(e.target.value as Network)
-                  receiptOf(undefined)
-                  auth(false)
-                  setOwner(demoBuild ? deployer : '')
-                }}
-              >
-                <option>Mainnet</option>
-                <option>Onyx</option>
-              </select>
+          {page === 'Proof' ? (
+            <span className="proof-network">
+              <ShieldCheck size={16} />
+              Mainnet
+            </span>
+          ) : (
+            <div className="controls">
+              <div className="network">
+                <i />
+                {network}
+                <ChevronDown size={14} />
+                <select
+                  aria-label="Network"
+                  value={network}
+                  onChange={(e) => {
+                    change(e.target.value as Network)
+                    receiptOf(undefined)
+                    auth(false)
+                    setOwner(demoBuild ? deployer : '')
+                  }}
+                >
+                  <option>Mainnet</option>
+                  <option>Onyx</option>
+                </select>
+              </div>
+              <button className="wallet" onClick={props.connect}>
+                <Wallet size={16} />
+                {demoBuild ? 'View address' : connected ? short(owner) : 'Connect wallet'}
+              </button>
             </div>
-            <button className="wallet" onClick={props.connect}>
-              <Wallet size={16} />
-              {demoBuild ? 'View address' : connected ? short(owner) : 'Connect wallet'}
-            </button>
-          </div>
+          )}
         </div>
       </header>
       <main className="shell">
-        {owner && (
+        {owner && (page === 'Earn' || page === 'Positions') && (
           <div className="row balance">
             <button className="link" onClick={props.connect}>
               {demoBuild ? 'Read only' : connected ? 'Connected' : 'Viewing'} · {short(owner)}
@@ -852,12 +922,16 @@ function App() {
                     fmt(account.balance[1]) +
                     '\u00a0GNS')}
             </small>
-            <button className="icon" aria-label="Refresh balances" onClick={refresh}>
+            <button
+              className="icon"
+              aria-label={page === 'Positions' ? 'Refresh balances and positions' : 'Refresh balances'}
+              onClick={refresh}
+            >
               <RefreshCw size={14} />
             </button>
           </div>
         )}
-        {receipt && (
+        {receipt && page !== 'Proof' && (
           <section className="card compact">
             <div className="row">
               <b className="good">
@@ -921,47 +995,116 @@ function App() {
           <Proof />
         ) : page === 'Positions' ? (
           <>
-            <div className="row heading">
-              <h1>
-                Positions<span>.</span>
-              </h1>
-              <button className="icon" aria-label="Refresh" onClick={refresh}>
-                <RefreshCw size={18} />
-              </button>
+            <div className="row heading positions-heading">
+              <div>
+                <h1>
+                  Positions<span>.</span>
+                </h1>
+                <p>
+                  {network} · {ids.length} tracked {ids.length === 1 ? 'position' : 'positions'}
+                </p>
+              </div>
+              <form
+                className="position-lookup"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  add(manual)
+                }}
+              >
+                <label htmlFor="lookup-id">Track a position</label>
+                {!owner && (
+                  <button
+                    type="button"
+                    className="icon"
+                    aria-label="Refresh positions"
+                    onClick={refresh}
+                  >
+                    <RefreshCw size={16} />
+                  </button>
+                )}
+                <div className="row">
+                  <input
+                    id="lookup-id"
+                    inputMode="numeric"
+                    className="text"
+                    aria-label="Position ID"
+                    placeholder="NFT ID"
+                    value={manual}
+                    onChange={(e) => setManual(e.target.value)}
+                  />
+                  <button className="outline" disabled={!validID(manual)}>
+                    Track <Plus size={16} />
+                  </button>
+                </div>
+              </form>
             </div>
+            {!ids.length && (
+              <section className="card empty-positions">
+                <h2>{props.loadingWallet ? 'Looking for positions…' : 'Track a GnoSwap NFT'}</h2>
+                <p>
+                  Enter its ID above or view an address to load Funnel v9 positions. Block mints are
+                  saved on this device.
+                </p>
+                <button className="outline" onClick={props.connect}>
+                  {demoBuild ? 'View address' : owner ? 'Change wallet' : 'Connect or view a wallet'}
+                </button>
+                {!owner && (
+                  <button
+                    className="link example"
+                    onClick={() => {
+                      change('Onyx')
+                      receiptOf(undefined)
+                      setOwner(deployer)
+                      auth(false)
+                      refresh()
+                    }}
+                  >
+                    Try Onyx position #51
+                  </button>
+                )}
+              </section>
+            )}
             {mine.length > 1 && (
-              <section className="card batch">
-                <h2>{mine.length} positions owned</h2>
-                <Metric name="In range">
-                  {mine.filter((p) => p.tick >= p.lo && p.tick < p.hi).length} / {mine.length}
-                </Metric>
-                <Metric name="Principal at pool price">
-                  ≈{' '}
-                  {num(
-                    mine.reduce((sum, p) => sum + (Number(p.x) + Number(p.y) / p.price) / 1e6, 0),
-                    6,
-                  )}{' '}
-                  wugnot
-                </Metric>
-                <Metric name="Unclaimed fees">
-                  ≈{' '}
-                  {num(
-                    mine.reduce((sum, p) => sum + (Number(p.f0) + Number(p.f1) / p.price) / 1e6, 0),
-                    6,
-                  )}{' '}
-                  wugnot
-                </Metric>
+              <section className="card batch totals">
+                <div>
+                  <small>Owned positions in range</small>
+                  <strong>
+                    {mine.filter((p) => p.tick >= p.lo && p.tick < p.hi).length} / {mine.length}
+                  </strong>
+                </div>
+                <div>
+                  <small>Principal at pool price</small>
+                  <strong>
+                    ≈{' '}
+                    {num(
+                      mine.reduce((sum, p) => sum + (Number(p.x) * p.price + Number(p.y)) / 1e6, 0),
+                      5,
+                    )}{' '}
+                    GNS
+                  </strong>
+                </div>
+                <div>
+                  <small>Unclaimed fees</small>
+                  <strong>
+                    ≈{' '}
+                    {num(
+                      mine.reduce((sum, p) => sum + (Number(p.f0) * p.price + Number(p.f1)) / 1e6, 0),
+                      6,
+                    )}{' '}
+                    GNS
+                  </strong>
+                </div>
                 <small>
                   Loaded positions for this address only. Excludes rewards, swap fees and gas.
                 </small>
               </section>
             )}
-            {wallet && ids.length > 1 && (
-              <section className="card batch">
-                <h3>Manage together</h3>
+            {wallet && mine.length > 1 && (
+              <details className="card batch">
+                <summary>Manage together</summary>
                 <p>Choose up to five active NFTs owned by this address.</p>
                 <div className="controls wrap">
-                  {ids.map((i) => (
+                  {mine.map(({ id: i }) => (
                     <button
                       key={i}
                       className="outline"
@@ -993,52 +1136,9 @@ function App() {
                   </button>
                 </div>
                 {batchError && <p className="warning">{batchError}</p>}
-              </section>
+              </details>
             )}
             <div className="positionGrid">
-              <section className="card">
-                <h2>Track a position</h2>
-                <p>
-                  Enter a GnoSwap NFT ID, or view a wallet to find its Funnel v9 positions. Block mints
-                  are tracked by ID on this device.
-                </p>
-                <form
-                  className="row"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    add(manual)
-                  }}
-                >
-                  <input
-                    className="text"
-                    aria-label="Position ID"
-                    placeholder="Position ID"
-                    value={manual}
-                    onChange={(e) => setManual(e.target.value)}
-                  />
-                  <button className="outline" disabled={!validID(manual)}>
-                    Track <Plus size={16} />
-                  </button>
-                </form>
-                <button className="link example" onClick={props.connect}>
-                  {demoBuild ? 'View address' : owner ? 'Change wallet' : 'Connect or view a wallet'}{' '}
-                  <ArrowRight size={16} />
-                </button>
-                {!owner && (
-                  <button
-                    className="link example"
-                    onClick={() => {
-                      change('Onyx')
-                      receiptOf(undefined)
-                      setOwner(deployer)
-                      auth(false)
-                      refresh()
-                    }}
-                  >
-                    Try Onyx position #51 <ChevronRight size={15} />
-                  </button>
-                )}
-              </section>
               {ids.map((id) => (
                 <PositionCard
                   key={network + id + exitID}
@@ -1058,33 +1158,12 @@ function App() {
             </div>
           </>
         ) : (
-          <>
-            <div className="heading row">
-              <h1>
-                Pools<span>.</span>
-              </h1>
-            </div>
-            <section className="card">
-              <Pair />
-              <p>
-                Funnel Studio supports the 0.30% wugnot / GNS pool. Open the v9 directory to explore
-                other live pairs and fee tiers.
-              </p>
-              <div className="row wrap">
-                <button className="outline" onClick={() => go('Earn')}>
-                  Open studio <ArrowRight size={17} />
-                </button>
-                <a className="link" href={home + ':pools'} target="_blank" rel="noreferrer">
-                  All GnoSwap pools <ExternalLink size={16} />
-                </a>
-              </div>
-            </section>
-          </>
+          <Pools {...{ network, epoch, refresh }} />
         )}
       </main>
       <footer className="shell row">
-        <span>Funnel · {network} · Unaudited</span>
-        <a href={home} target="_blank" rel="noreferrer">
+        <span>Funnel · {page === 'Proof' ? 'Mainnet' : network} · Unaudited</span>
+        <a href={page === 'Proof' ? networks.Mainnet.home : home} target="_blank" rel="noreferrer">
           Open gnoweb <ArrowUpRight size={14} />
         </a>
       </footer>

@@ -3,6 +3,7 @@ from argparse import ArgumentParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+import json
 import os
 import re
 import shutil
@@ -13,6 +14,9 @@ from playwright.sync_api import expect, sync_playwright
 def check_view(p, stage, demo):
     p.evaluate('document.fonts.ready.then(() => true)')
     width = p.viewport_size['width']
+    if os.getenv('FUNNEL_CAPTURES') and stage in ('proof', 'compare', 'simulator', 'pool graph', 'portfolio', 'manage'):
+        target = '.analysis' if stage in ('simulator', 'compare') else 'main'
+        p.locator(target).screenshot(path=str(Path(os.environ['FUNNEL_CAPTURES']) / f'{stage}-{width}.png'))
     actual = p.evaluate('document.documentElement.scrollWidth')
     assert actual == width, f'{stage}: page width {actual}px at {width}px'
     for dialog in p.locator('dialog[open]').all():
@@ -99,6 +103,9 @@ def proof(p, demo):
     assert len(set(links)) == 6 and all(re.fullmatch(r'https://rpc\.gno\.land/tx\?hash=0x[\da-fA-F]{64}', href) for href in links)
     p.get_by_text('+0.000006', exact=True).wait_for()
     p.get_by_text('+0.000010', exact=True).wait_for()
+    expect(history.locator('.journey')).to_have_count(2)
+    expect(history.locator('.journey').first.locator('li')).to_have_count(2)
+    expect(history.locator('.journey').last.locator('li')).to_have_count(4)
     check_view(p, 'proof', demo)
     p.get_by_text('Verify receipts', exact=True).click()
     expect(history.locator('[data-check="Unavailable"]')).to_have_count(6)
@@ -154,6 +161,12 @@ def exercise(p, url, demo):
     slider.fill('-10')
     expect(rows.first).not_to_have_text(before)
     check_view(p, 'compare', demo)
+    p.get_by_role('button', name='Loss vs hold', exact=True).click()
+    expect(p.locator('.compare-heading')).to_contain_text('Loss vs hold')
+    p.get_by_role('button', name='In range', exact=True).click()
+    expect(p.locator('th').filter(has_text='In range vs yours')).to_have_count(1)
+    p.locator('.move-presets').get_by_text('Spot', exact=True).click()
+    expect(slider).to_have_value('0')
     p.get_by_role('button', name='Single range', exact=True).click()
     p.get_by_text('±2%', exact=True).click()
     expect(rows).to_have_count(1)
@@ -169,6 +182,7 @@ def exercise(p, url, demo):
     p.get_by_text('Pools', exact=True).click()
     assert ':pools' in p.locator('main a').get_attribute('href')
     check_view(p, 'pools', demo)
+    expect(p.get_by_text('Pool data unavailable', exact=True)).to_be_visible()
     proof(p, demo)
     p.get_by_role('navigation',name='Main').get_by_text('Earn',exact=True).click()
     expect(p.locator('#amount')).to_have_count(0)
@@ -184,6 +198,56 @@ def exercise(p, url, demo):
     check_view(p, 'wallet', demo)
     p.keyboard.press('Escape')
     shared_links(p, url, link, drawn, demo)
+
+
+def portfolio(p, demo):
+    # Read-only fixtures let this suite cover populated states without RPC access.
+    plan = json.loads((Path(__file__).resolve().parents[1] / 'src/reference.json').read_text())['Onyx']['plan']
+    p.evaluate("""plan => {
+        const pool = plan.match(/"([^"]+)"/)[1]
+        const owner = 'g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8'
+        const encode = data => ({result:{response:{ResponseBase:{Data:btoa(data)}}}})
+        window.batches = 0
+        window.fetch = async (url, init) => {
+            if (init.method === 'POST') {
+                window.batches++
+                return Response.json(JSON.parse(init.body).map(({id,params})=>{
+                    const name = atob(params.data)
+                    const fields = name.includes('GetInitializedTicks')?'(13260 int32)(13980 int32)':
+                        name.includes('GetLiquidity')?'(30000 int64)':name.includes('13260')?'(9000 int64)':'(-1000 int64)'
+                    return {id,...encode(fields)}
+                }))
+            }
+            const query = decodeURIComponent(new URL(url).searchParams.get('data').slice(2).replace(/../g,'%$&'))
+            if (query.includes('MakePlan'))return Response.json(encode(plan))
+            const fields = query.includes('MakeCompoundPlan') ?
+              [51,owner,'true',pool,0,0,0,12540,14580,0,13596,'156353024338054913565480534600',100,0]:
+              query.includes('GetUnclaimedFee')?[1242,0]:
+              query.includes('GetPositionTokenBalances')?[6208194,22130046]:
+              query.includes('GetBalances')?[1680853828,3576157715]:null
+            if(!fields)throw Error('Offline test')
+            return Response.json(encode(fields.map(f=>'("'+f+'" string)').join('')))
+        }
+    }""", plan)
+    p.get_by_text('Pools', exact=True).click()
+    expect(p.locator('.pool-overview .depth-plot i')).to_have_count(55)
+    expect(p.locator('.pool-stats')).to_contain_text('1,680.853828')
+    check_view(p, 'pool graph', demo)
+    p.get_by_text('Positions', exact=True).click()
+    p.get_by_label('Position ID', exact=True).fill('51')
+    p.get_by_role('button', name='Track', exact=True).click()
+    manage = p.get_by_role('button', name='Manage', exact=True)
+    expect(manage).to_have_attribute('aria-expanded', 'false')
+    expect(p.locator('.position-funds')).to_contain_text('6.208194 wugnot')
+    check_view(p, 'portfolio', demo)
+    manage.click()
+    expect(p.locator('.manage-grid')).to_be_visible()
+    check_view(p, 'manage', demo)
+    manage.click()
+    expect(p.locator('.manage-grid')).to_have_count(0)
+    p.get_by_text('Pools', exact=True).click()
+    expect(p.locator('.pool-overview .depth-plot i')).to_have_count(55)
+    assert p.evaluate('window.batches') == 2
 
 
 parser = ArgumentParser(description=__doc__)
@@ -215,6 +279,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), SimpleHTTPRequestHandler) as server, 
                 })
             """)
         exercise(p, f'http://127.0.0.1:{server.server_port}/', demo)
+        portfolio(p, demo)
         assert not errors, errors
         p.close()
         print('OK', 'demo' if demo else 'standard', width)

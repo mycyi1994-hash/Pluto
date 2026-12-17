@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compareStrategies, type Comparison } from '../src/compareData'
+import { compareStrategies, rankStrategies, type Comparison } from '../src/compareData'
 import { MAX, preset } from '../src/math'
 import { poolPrice, snapshot } from '../src/sdk'
 
@@ -80,4 +80,29 @@ test('invalid budgets, malformed inputs, and impossible prices cannot yield esti
   ]) {
     assert.ok(compareStrategies({ ...settings, ...patch }).error)
   }
+})
+test('rankings keep user allocation fixed, handle ties and rank smaller losses higher', () => {
+  const atSpot = rankStrategies(run().rows, 'value')
+  assert.equal(atSpot.maxGap, 0)
+  assert.equal(atSpot.own.rank, 1)
+  const { rows } = run({ move: 17 })
+  for (const key of ['il', 'value', 'activePct'] as const) {
+    const { own, competitors } = rankStrategies(rows, key)
+    assert.equal(own.name, 'Your allocation')
+    assert.equal(own.delta, 0)
+    const equal = competitors.find((r) => r.name === 'Curve')!
+    assert.equal(equal.rank, own.rank)
+    assert.equal(equal.delta, 0)
+    assert.deepEqual(
+      competitors.map((r) => r.rank),
+      competitors.map((r) => r.rank).sort((a, b) => a - b),
+    )
+    if (key === 'activePct') assert.ok(competitors.every((r) => r.rank === 1))
+  }
+  assert.ok(rankStrategies(rows, 'il').competitors[0].il >= rows[0].il)
+  assert.equal(
+    rankStrategies(run({ weights: [100], range: 0, m: snapshot('Onyx', 0) }).rows, 'value').competitors
+      .length,
+    0,
+  )
 })

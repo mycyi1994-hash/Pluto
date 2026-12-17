@@ -3,8 +3,11 @@ import { Costs } from './Costs'
 import { demoBuild } from './build'
 import { Strategy } from './Strategy'
 import { type StrategyData } from './strategyData'
+import { Simulator } from './Scenario'
+import { Depth } from './Depth'
+import { cachedDepth } from './depthData'
 import { Compare } from './Compare'
-import { useState, useRef, useEffect, ReactNode } from 'react'
+import { useState, useRef, useEffect, useMemo, ReactNode } from 'react'
 import {
   ArrowDown,
   ChevronsLeftRight,
@@ -21,7 +24,7 @@ import {
   PencilLine,
   ArrowRight,
 } from 'lucide-react'
-import { Market, draw, shapes, preset, fmt, allocate, price, scenario, ratio, units } from './math'
+import { Market, draw, shapes, preset, fmt, allocate, price, ratio, units } from './math'
 import {
   labels,
   poolPrice,
@@ -148,45 +151,6 @@ export function Shape({ name }: { name: string }) {
         />
       ))}
     </svg>
-  )
-}
-function Depth({ market, network }: { market: Market; network: Network }) {
-  const { data, error } = useRead(
-    (sig) => new Gno(network, sig).depth(market),
-    [market.tick, market.lower, market.upper, network, market.sqrt].join('/'),
-    350,
-  )
-  const max = Math.max(...(data || []).map((x) => Number(x.liquidity)), 1)
-  return (
-    <div className="depth">
-      {data ? (
-        <>
-          <div className="row">
-            <b>Pool liquidity</b>
-            <small>
-              Active L · {num(Number(data.findLast((x) => x.tick <= market.tick)?.liquidity ?? 0))}
-            </small>
-          </div>
-          <div className="depthChart">
-            {data.map((x) => (
-              <i
-                key={x.tick}
-                title={num(price(x.tick)) + ' GNS · ' + x.liquidity + ' L'}
-                style={{ height: (100 * Number(x.liquidity)) / max + '%' }}
-              />
-            ))}
-          </div>
-          <div className="row">
-            <small>{num(price(data[0].tick))}</small>GNS per wugnot
-            <small>{num(price(data.at(-1)!.tick))}</small>
-          </div>
-        </>
-      ) : (
-        <p>
-          {error ? 'Depth unavailable. Check the RPC connection.' : 'Reading initialized pool ticks…'}
-        </p>
-      )}
-    </div>
   )
 }
 type EditorProps = {
@@ -515,40 +479,44 @@ function Analysis({
 }) {
   const [tab, setTab] = useState(0),
     [move, setMove] = useState(5)
-  const rows =
-    q?.rows ??
-    allocate(m, weights, amount || 1000000n, !!input).map((r) => ({
-      ...r,
-      x: input ? r.out : r.x,
-      y: input ? r.y : r.out,
-    }))
-  const p = poolPrice(m),
-    sim = scenario(rows, p, move)
-  const full = scenario(
-    [
-      {
-        lo: -887220,
-        hi: 887220,
-        x: rows.reduce((s, r) => s + r.x, 0n),
-        y: rows.reduce((s, r) => s + r.y, 0n),
-        amount,
-        index: 0,
-      },
-    ],
-    p,
-    move,
+  const rows = useMemo(
+    () =>
+      q?.rows ??
+      allocate(m, weights, amount || 1000000n, !!input).map((r) => ({
+        ...r,
+        x: input ? r.out : r.x,
+        y: input ? r.y : r.out,
+      })),
+    [q, m, weights, amount, input],
   )
+  const warmDepth = () => {
+    if (live) cachedDepth(network, m)
+  }
   return (
     <section className="card analysis">
       <div className="row">
         <nav aria-label="Analysis">
           {['Breakdown', 'Simulator', 'Pool depth', 'Compare'].map((s, i) => (
-            <button key={s} aria-pressed={tab === i} onClick={() => setTab(i)}>
+            <button
+              key={s}
+              onPointerEnter={i === 2 ? warmDepth : undefined}
+              onFocus={i === 2 ? warmDepth : undefined}
+              aria-pressed={tab === i}
+              onClick={() => setTab(i)}
+            >
               {s}
             </button>
           ))}
         </nav>
-        <small className="wide">{q ? 'Quoted amounts' : 'Preview only'}</small>
+        <small className="wide">
+          {tab === 3
+            ? 'Equal starting budgets'
+            : tab === 2
+              ? network
+              : q
+                ? 'Quoted amounts'
+                : 'Preview only'}
+        </small>
       </div>
       {!tab && (
         <>
@@ -600,35 +568,7 @@ function Analysis({
         (!amount ? (
           <p>Enter a valid budget to simulate.</p>
         ) : (
-          <div className="sim">
-            <div className="row">
-              <b>Price change</b>
-              <strong>
-                {move}% → {num(p * (1 + move / 100))} GNS
-              </strong>
-            </div>
-            <input
-              type="range"
-              min="-50"
-              max="50"
-              value={move}
-              aria-label="Scenario price change"
-              onChange={(e) => setMove(+e.target.value)}
-            />
-            <div className="compare">
-              <div style={{ width: (100 * sim.value) / Math.max(sim.value, sim.hold, 1e-12) + '%' }} />
-              <div style={{ width: (100 * sim.hold) / Math.max(sim.value, sim.hold, 1e-12) + '%' }} />
-            </div>
-            <Metric name="LP value">{num(sim.value)} GNS</Metric>
-            <Metric name="Hold the same tokens">{num(sim.hold)} GNS</Metric>
-            <Metric name="Impermanent loss">{num(sim.il, 3)}%</Metric>
-            <Metric name="Full range comparison">{num(full.il, 3)}%</Metric>
-            <Metric name="Initial capital still in range">{num(sim.active)} GNS</Metric>
-            <p className="note">
-              Model at the selected price, before fees, gas and rewards. Assumes each block starts at the
-              pool ratio. No yield forecast.
-            </p>
-          </div>
+          <Simulator p={poolPrice(m)} {...{ rows, move, setMove }} />
         ))}
       {tab === 3 && (
         <>

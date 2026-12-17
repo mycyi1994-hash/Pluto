@@ -73,3 +73,24 @@ export function compareStrategies({ m, amount, input, weights, move, range }: Co
     return { error: 'Widen the price range or select fewer blocks.' }
   }
 }
+
+type StrategyRow = NonNullable<ReturnType<typeof compareStrategies>['rows']>[number]
+export type Criterion = 'value' | 'il' | 'activePct'
+export function rankStrategies(rows: StrategyRow[], key: Criterion) {
+  const own = rows[0][key]
+  const scale = Math.max(...rows.map((row) => Math.abs(row[key])))
+  // Ignore floating-point noise, notably when all strategies are at spot.
+  const tolerance = key === 'value' ? scale * 1e-12 : 1e-10
+  const delta = (row: StrategyRow) => (Math.abs(row[key] - own) <= tolerance ? 0 : row[key] - own)
+  const ranked = rows.map((row) => ({
+    ...row,
+    delta: delta(row),
+    rank: 1 + rows.filter((other) => other[key] - row[key] > tolerance).length,
+  }))
+  const competitors = ranked.slice(1).sort((a, b) => a.rank - b.rank)
+  return {
+    own: ranked[0],
+    competitors,
+    maxGap: Math.max(0, ...competitors.map((r) => Math.abs(r.delta))),
+  }
+}

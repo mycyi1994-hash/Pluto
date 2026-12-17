@@ -70,7 +70,11 @@ Choose **Strategy** to save up to ten allocations in this browser or copy a link
 
 Run `npm run benchmark` for four public Onyx simulations. The script stops if the tick changes between samples. It verifies the number of unique mint IDs and derives amounts left over from simulated swap and mint outputs, including proceeds above the minimum. The dated sample in `src/benchmark.json` is separate from the current quote. Gas depends on pool state and existing approvals.
 
-**Proof** compares all six historical v9 transactions with public mainnet RPC responses. Block height, returned values, transaction hash and gas are checked. The quote values were recorded off-chain. Unavailable responses remain unverified.
+**Pools** shows the current price, pool balances and depth of the supported wugnot / GNS pool. Move across the bars or use the arrow keys to inspect liquidity. The app batches read-only queries and falls back to individual reads on GET-only gateways. Depth plots share results for 30 seconds. Refresh bypasses the chart cache. Quotes and transaction checks never use it.
+
+**Positions** lists principal, fees, range and token composition before loading management estimates. Choose **Manage** to inspect a change. The Studio exit shortcut opens the exit controls directly.
+
+**Proof** groups the two exit histories and compares all six historical v9 transactions with public mainnet RPC responses. Block height, returned values, transaction hash and gas are checked. The quote values were recorded off-chain. Unavailable responses remain unverified.
 
 ## Read-only distribution
 
