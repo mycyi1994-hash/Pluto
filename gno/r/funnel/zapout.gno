@@ -68,30 +68,40 @@ func ZapOut(
 	slippageBps int64,
 	deadline int64,
 ) (int64, int64) {
-	caller := cur.Previous().Address()
-	self := cur.Address()
+	return exitPositions(cur, []uint64{positionId}, tokenOut, refTick, slippageBps, deadline)
+}
+
+// ZapOutMany exits 2 to 9 distinct, individually approved NFTs from one pool.
+// Validate every item before withdrawing any funds. Sell the combined proceeds once.
+func ZapOutMany(cur realm, positionIds, tokenOut string, refTick int32, slippageBps, deadline int64) (int64, int64) {
+	return exitPositions(cur, exitIDs(positionIds), tokenOut, refTick, slippageBps, deadline)
+}
+
+func checkExit(p ExitPlan, owner address, path string) {
+	if p.Owner != owner {
+		panic("funnel: position is not owned by caller")
+	}
+	if !p.Approved {
+		panic("funnel: approve each position NFT first")
+	}
+	if p.PoolPath != path {
+		panic("funnel: positions must share a pool")
+	}
+}
+
+func exitPositions(cur realm, ids []uint64, tokenOut string, refTick int32, slippageBps, deadline int64) (int64, int64) {
 	assertNoNativeCoins()
-
-	if slippageBps < 0 || slippageBps > MaxSlippageBps {
-		panic(ufmt.Sprintf("funnel: slippageBps must be between 0 and %d", MaxSlippageBps))
-	}
-	now := time.Now().Unix()
-	if deadline <= 0 {
-		deadline = now + defaultDeadline
-	}
-	if deadline < now {
-		panic("funnel: deadline passed")
-	}
-
-	plan := MakeExitPlan(positionId, tokenOut)
-	if plan.Owner != caller {
-		panic(ufmt.Sprintf("funnel: position #%d is owned by %s, not the caller (a staked position must be unstaked first)", positionId, plan.Owner.String()))
-	}
-	if !plan.Approved {
-		panic(ufmt.Sprintf("funnel: approve Funnel (%s) for position NFT #%d first: gnft.Approve", self.String(), positionId))
-	}
-	if zapmath.AbsDiff(plan.CurrentTick, refTick) > slippageBps {
-		panic(ufmt.Sprintf("funnel: pool moved from tick %d to %d, beyond %d bps", refTick, plan.CurrentTick, slippageBps))
+	caller, self := cur.Previous().Address(), cur.Address()
+	deadline = checkWindow(slippageBps, deadline, time.Now().Unix())
+	plan := MakeExitPlan(ids[0], tokenOut)
+	checkExit(plan, caller, plan.PoolPath)
+	guardTick(plan.CurrentTick, refTick, slippageBps)
+	liquidities := make([]string, len(ids))
+	liquidities[0] = plan.Liquidity
+	for i := 1; i < len(ids); i++ {
+		p := MakeExitPlan(ids[i], tokenOut)
+		checkExit(p, caller, plan.PoolPath)
+		liquidities[i] = p.Liquidity
 	}
 
 	outTok := mustToken(tokenOut)
@@ -100,7 +110,9 @@ func ZapOut(
 	startSell := sellTok.BalanceOf(self)
 
 	// 1. Take the NFT, empty the position, give the NFT back.
-	emptyPosition(cur, caller, positionId, plan.Liquidity, deadline)
+	for i, id := range ids {
+		emptyPosition(cur, caller, id, liquidities[i], deadline)
+	}
 
 	// 2. Sell the other side for tokenOut.
 	sellAmount := sellTok.BalanceOf(self) - startSell
@@ -110,8 +122,8 @@ func ZapOut(
 	sold := int64(0)
 	if sellAmount > 0 {
 		quote := quoteAtTick(refTick, sellAmount, plan.ZeroForOne, plan.FeePips)
-		if quote > 0 {
-			swap(cur, plan.SellToken, tokenOut, plan.Fee, sellAmount, zapmath.ApplySlippage(quote, uint64(slippageBps)), deadline)
+		if minimum := zapmath.ApplySlippage(quote, uint64(slippageBps)); minimum > 0 {
+			swap(cur, plan.SellToken, tokenOut, plan.Fee, sellAmount, minimum, deadline)
 			sold = sellAmount
 		}
 	}
@@ -126,9 +138,17 @@ func ZapOut(
 		checkErr(sellTok.RealmTeller(0, cur).Transfer(0, cur, caller, leftover))
 	}
 
-	verifySettlement(caller, positionId, startOut, startSell, outTok.BalanceOf(self), sellTok.BalanceOf(self))
+	verifyReserves(startOut, startSell, outTok.BalanceOf(self), sellTok.BalanceOf(self))
+	for _, id := range ids {
+		verifyOwner(caller, id)
+	}
+	kind := "out"
+	if len(ids) > 1 {
+		kind = "many"
+	}
+	positionId := ids[0]
 	record(ZapRecord{
-		Kind:       "out",
+		Kind:       kind,
 		Height:     runtime.ChainHeight(),
 		User:       caller,
 		PoolPath:   plan.PoolPath,
@@ -141,6 +161,12 @@ func ZapOut(
 		Refund0:    leftover,
 	})
 
+	if kind == "many" {
+		chain.Emit("ZapOutMany", "user", caller.String(), "poolPath", plan.PoolPath,
+			"positionIds", uniqueIDs(ids), "tokenOut", tokenOut, "amountOut", i64(amountOut),
+			"leftover", i64(leftover), "sold", i64(sold))
+		return amountOut, leftover
+	}
 	chain.Emit(
 		"ZapOut",
 		"user", caller.String(),
@@ -305,10 +331,14 @@ func splitPoolPath(poolPath string) (string, string, uint32) {
 
 // Fail atomically if an external pool or token violates settlement invariants.
 func verifySettlement(caller address, id uint64, start0, start1, end0, end1 int64) {
+	verifyReserves(start0, start1, end0, end1)
+	verifyOwner(caller, id)
+}
+
+func verifyReserves(start0, start1, end0, end1 int64) {
 	if start0 != end0 || start1 != end1 {
 		panic("funnel: settlement changed reserve balances")
 	}
-	verifyOwner(caller, id)
 }
 
 func verifyOwner(caller address, id uint64) {

@@ -70,7 +70,7 @@ func frame(body string) string { return "<gno-frame>\n\n" + body + "\n</gno-fram
 func chainBanner() string {
 	id := runtime.ChainID()
 	if id == "gnoland-1" {
-		return alert("SUCCESS", "Live on mainnet", "You are using Funnel v10 on `gnoland-1`. This page shows activity for this version only. Review each approval before signing.")
+		return alert("SUCCESS", "Live on mainnet", "You are using Funnel v11 on `gnoland-1`. This page shows activity for this version only. Review each approval before signing.")
 	}
 	return alert("NOTE", "Running on "+id, "This instance trades against GnoSwap on this network.")
 }

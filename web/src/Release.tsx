@@ -24,11 +24,18 @@ export function Introduction({ proof, network }: { proof: () => void; network: N
         Liquidity Studio<span>.</span>
       </h1>
       <p>
-        {networks[network].version === 'v10'
-          ? 'Onyx · Early v10 testnet preview. Receipts and video cover mainnet v9.'
-          : 'Turn one token into a GnoSwap position with Funnel, a Gno.land realm.'}
+        {networks[network].version === 'v11'
+          ? 'Onyx · v11 candidate. Preview a strategy or inspect the six historical mainnet v9 receipts.'
+          : networks[network].version === 'v10'
+            ? 'Onyx · Early v10 testnet preview. Receipts and video cover mainnet v9.'
+            : 'Turn one token into a GnoSwap position with Funnel, a Gno.land realm.'}
       </p>
       <div className="release-links">
+        {networks[network].version === 'v11' && (
+          <a href={networks.Onyx.home + ':strategies'} target="_blank" rel="noreferrer">
+            Onyx strategies <ArrowUpRight size={15} />
+          </a>
+        )}
         {networks[network].version === 'v10' && (
           <a href={networks.Onyx.home} target="_blank" rel="noreferrer">
             Onyx v10 <ArrowUpRight size={15} />

@@ -14,6 +14,15 @@ export function reconcile(q: Budget, tx: Simulation) {
   if (!q.direct) {
     const single = tx.single
     if (!single || (q.s.input ? single.refundY : single.refundX) > q.s.amount) return null
+    if (single.strategy) {
+      if (single.sold !== q.swap || single.received === undefined || single.received < q.minimum)
+        return null
+      const keep = q.s.amount - q.swap
+      const inLeft = q.s.input ? single.refundY : single.refundX
+      const outLeft = q.s.input ? single.refundX : single.refundY
+      if (inLeft > keep || outLeft > single.received || (inLeft === keep && outLeft === single.received))
+        return null
+    }
     return single
   }
   if (!d || d.sold !== q.swap || d.received < q.minimum) return null

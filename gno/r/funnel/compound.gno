@@ -149,8 +149,8 @@ func grow(
 	}
 	if amount > 0 {
 		quote := quoteAtTick(refTick, amount, zeroForOne, plan.FeePips)
-		if quote > 0 {
-			swap(cur, soldToken, buyToken, plan.Fee, amount, zapmath.ApplySlippage(quote, uint64(slippageBps)), deadline)
+		if minimum := zapmath.ApplySlippage(quote, uint64(slippageBps)); minimum > 0 {
+			swap(cur, soldToken, buyToken, plan.Fee, amount, minimum, deadline)
 			sold = amount
 		}
 	}
@@ -158,19 +158,20 @@ func grow(
 	// 4. Add everything to the same position, then hand the NFT back.
 	add0 := tok0.BalanceOf(self) - start0
 	add1 := tok1.BalanceOf(self) - start1
-	approve(cur, plan.Token0, poolAddr, add0)
-	approve(cur, plan.Token1, poolAddr, add1)
-	_, liquidity, used0, used1, _ := position.IncreaseLiquidity(
-		cross(cur),
-		positionId,
-		strconv.FormatInt(add0, 10),
-		strconv.FormatInt(add1, 10),
-		"0",
-		"0",
-		deadline,
-	)
-	approve(cur, plan.Token0, poolAddr, 0)
-	approve(cur, plan.Token1, poolAddr, 0)
+	min0, min1 := mintLimits(poolPriceNow(plan.PoolPath), plan.TickLower, plan.TickUpper, add0, add1, slippageBps)
+	liquidity, used0, used1 := "0", "0", "0"
+	if min0 != 0 || min1 != 0 {
+		approve(cur, plan.Token0, poolAddr, add0)
+		approve(cur, plan.Token1, poolAddr, add1)
+		_, liquidity, used0, used1, _ = position.IncreaseLiquidity(
+			cross(cur), positionId, i64(add0), i64(add1), i64(min0), i64(min1), deadline)
+		checkFill(liquidity, used0, used1, min0, min1, add0, add1)
+		approve(cur, plan.Token0, poolAddr, 0)
+		approve(cur, plan.Token1, poolAddr, 0)
+	} else if amountIn != 0 || sold != 0 {
+		panic("funnel: amount too small to add liquidity")
+	}
+	// Unswappable fee dust with no viable LP is paid back to its owner.
 	checkErr(gnft.TransferFrom(cross(cur), self, caller, tid))
 
 	refund0 := tok0.BalanceOf(self) - start0
@@ -185,6 +186,9 @@ func grow(
 	trackPosition(caller, positionId)
 
 	kind := "compound"
+	if liquidity == "0" {
+		kind = "dust"
+	}
 	if amountIn > 0 {
 		kind = "add"
 	}
@@ -208,8 +212,12 @@ func grow(
 		Fees1:      fees1,
 	})
 
+	event := "Compound"
+	if kind == "dust" {
+		event = "FeesReturned"
+	}
 	chain.Emit(
-		"Compound",
+		event,
 		"user", caller.String(),
 		"poolPath", plan.PoolPath,
 		"positionId", strconv.FormatUint(positionId, 10),

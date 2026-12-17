@@ -10,14 +10,24 @@ Choose a range and approve the input token. In one `ZapIn` call, Funnel calculat
 
 ![Studio showing the mainnet pool and a single-range quote for 2 wugnot](docs/images/studio.png)
 
-### Try Funnel
+### Verify Funnel in 90 seconds
+
+[Watch the narrated mainnet walkthrough](docs/demo/funnel-judge-tour.mp4) · [Transcript](docs/demo/funnel-judge-tour.md) · [Decoded v9 transactions](docs/evidence/mainnet-v9-calls.json)
+
+```text
+One approved token → Funnel.ZapIn → GnoSwap router → position mint
+                           ↓                                ↓
+                     unused tokens  →  your wallet  ←  position NFT
+```
+
+Start with steps 1 and 2. Steps 3 and 4 explore separate testnet and experimental paths.
 
 1. **Simulate a deposit.** Studio opens on Mainnet in Single range mode. Leave 2 wugnot at ±10% and select **Simulate only**. Inspect the v9 ZapIn call, simulated NFT, gas and unused balances. The hosted build has no wallet connection, signing or broadcast code.
 2. **Read the chain.** In Positions, #1604 and #1606 exited to wugnot. Rebalancing moved #1605 into #1606. Open **Proof → Verify receipts** to compare six historical v9 transactions from the deployment account with public mainnet RPC. The exit estimates were recorded off-chain. [See a recorded verification](docs/images/mainnet-receipts.png).
 3. **Manage a testnet position.** In Positions choose **Try Onyx position #51 → Manage**. Preview a tighter range or compare the fees available to compound with the network cost. The example depends on the position remaining active. Compound succeeded on Onyx. On mainnet, a separate attempt correctly reverted because there were no fees.
 4. **Explore experimental Blocks.** Choose Blocks, drag a bar or mirror the distribution and change the price in Compare. Each funded range gets its own NFT. The v9 `MakePlan` query supplies market data. The client builds a direct GnoSwap batch outside the v9 index. [Try a three-block strategy](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#strategy=0.1000.20-80-20) on Onyx. The nine-block checks on both networks were unsigned simulations.
 
-The hosted Studio uses v9 on both networks. The [v10 release candidate](docs/V10.md) adds a native block planner, exact quote approvals and settlement checks. The earlier Onyx v10 deployment has different code. The source links above point to the exact v9 revision. The wallet-enabled local app is available with Node 24 and `cd web && npm ci && npm run dev`. Contracts are unaudited.
+The [v11 candidate](docs/V11.md) moves multi-range execution into the realm. It adds a reusable strategy ID, a copyable native quote and a group exit. **No v11 deployment is claimed.** The hosted Studio and six receipts cover v9. The [security notes](SECURITY.md) distinguish these versions. The wallet-enabled local app is available with Node 24 and `cd web && npm ci && npm run dev`. Contracts are unaudited.
 
 ### Verify the release
 

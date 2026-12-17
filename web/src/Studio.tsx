@@ -650,10 +650,16 @@ export function Studio(
       </div>
       {!single && (
         <div className="block-route">
-          <b>Experimental</b>
+          <b>{networks[network].version === 'v11' ? 'Funnel v11' : 'Experimental'}</b>
           <span>
-            Funnel {networks[network].version} quotes the pool. Blocks uses GnoSwap directly to mint one
-            NFT per funded range.
+            {networks[network].version === 'v11' ? (
+              'One strategy, one swap at most. Each funded range mints an NFT to the owner.'
+            ) : (
+              <>
+                Funnel {networks[network].version} quotes the pool. Blocks uses GnoSwap directly to mint
+                one NFT per funded range.
+              </>
+            )}
           </span>
         </div>
       )}
@@ -819,7 +825,11 @@ export function Studio(
               )}
               <div className="row footnote">
                 <small>
-                  {single ? 'Funnel ' + networks[network].version : 'GnoSwap direct · Multi-range'}
+                  {single
+                    ? 'Funnel ' + networks[network].version
+                    : networks[network].version === 'v11'
+                      ? 'Funnel v11 · ZapInBlocks'
+                      : 'GnoSwap direct · Multi-range'}
                 </small>
                 <button className="link" onClick={refresh}>
                   <RefreshCw size={12} />

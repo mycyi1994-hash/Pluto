@@ -244,7 +244,7 @@ func TestScopedApproval(t *testing.T) {
 	}
 }
 
-func TestReadOnlyBlocks(t *testing.T) {
+func TestBlockFormSafety(t *testing.T) {
 	if !strings.Contains(Render(""), ":blocks") {
 		t.Fatal("missing planner")
 	}
@@ -255,8 +255,8 @@ func TestReadOnlyBlocks(t *testing.T) {
 		}
 	}
 	plan := BlockPlan{Tick: 0, Blocks: splitBudget(6000000, -60, 120, 60, "1,4,1"), Swap: 1, RouteOut: 3}
-	table := blockTable(plan)
-	for _, want := range []string{"0 → 60 · spot | 4 |", "0.000001 wugnot → 0.000003 GNS", "cannot mint"} {
+	table := blockTable(plan, wugnotKey, gnsKey)
+	for _, want := range []string{"0 → 60 · spot | 4 |", "0.000001 wugnot → 0.000003 GNS", "Budget (wugnot)"} {
 		if !strings.Contains(table, want) {
 			t.Errorf("missing %s", want)
 		}

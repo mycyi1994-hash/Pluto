@@ -35,6 +35,9 @@ import {
   Network,
   networks,
   previewV10,
+  previewV11,
+  onyxWallet,
+  exitManyCalls,
   Quote,
   sign,
   ttl,
@@ -121,7 +124,17 @@ function ReviewDialog({
     : null
   const enough = required !== null && native !== undefined && native >= required
   const submit = async () => {
-    if (demoBuild || r.readOnly || !enough || !verified || !accepted || remaining <= 0 || busy) return
+    if (
+      (onyxWallet && n === 'Mainnet') ||
+      demoBuild ||
+      r.readOnly ||
+      !enough ||
+      !verified ||
+      !accepted ||
+      remaining <= 0 ||
+      busy
+    )
+      return
     if (!window.adena) {
       set('Reconnect your wallet.')
       return
@@ -138,6 +151,12 @@ function ReviewDialog({
     <Dialog title={r.title} onClose={close} locked={busy}>
       <p>{r.detail}</p>
       <Metric name="Network">{n}</Metric>
+      {r.calls.some((x) => x.value.func === 'ZapInBlocks' || x.value.func === 'ZapOutMany') && (
+        <Metric name="Funnel v11">{r.calls.length} messages · 1 transaction</Metric>
+      )}
+      {simulation?.single?.strategy && (
+        <Metric name="Simulated strategy">#{simulation.single.strategy}</Metric>
+      )}
       <Metric name="From">{short(r.calls[0].value.caller)}</Metric>
       {q && (
         <>
@@ -275,7 +294,7 @@ function ReviewDialog({
 }
 function App() {
   const [initial, setInitial] = useState(() => decodeStrategy(location.hash))
-  const [network, change] = useState<Network>(initial || previewV10 ? 'Onyx' : 'Mainnet'),
+  const [network, change] = useState<Network>(initial || previewV10 || previewV11 ? 'Onyx' : 'Mainnet'),
     [page, go] = useState(location.hash === '#proof' ? 'Proof' : 'Studio'),
     [linkVersion, reloadLink] = useState(0),
     [owner, setOwner] = useState(initial || demoBuild ? deployer : ''),
@@ -392,7 +411,7 @@ function App() {
         r.calls.some((c) => c.value.caller !== owner)
       )
         return
-      setReview({ ...r, readOnly: demoBuild || !connected })
+      setReview({ ...r, readOnly: demoBuild || !connected || (onyxWallet && network === 'Mainnet') })
     },
   }
   const ids = [...new Set([...tracked, ...(account?.ids || [])])].filter((i) => !excluded.includes(i))
@@ -429,9 +448,18 @@ function App() {
     try {
       const api = new Gno(network)
       const positions = await Promise.all(group.map((id) => api.position(id)))
-      const calls = positions.flatMap((p) =>
-        manageCalls(p, wallet, action, { slip, input: 0, amount: 0n, range: 1000, weights: [100] }, at),
-      )
+      const calls =
+        action === 'ZapOut' && wallet.version === 'v11' && positions.length > 1
+          ? exitManyCalls(positions, wallet, 0, slip, at)
+          : positions.flatMap((p) =>
+              manageCalls(
+                p,
+                wallet,
+                action,
+                { slip, input: 0, amount: 0n, range: 1000, weights: [100] },
+                at,
+              ),
+            )
       props.review({
         title: action === 'ZapOut' ? 'Exit to wugnot' : 'Reinvest fees',
         at,
@@ -672,13 +700,19 @@ function App() {
             {wallet && mine.length > 1 && (
               <details className="card batch">
                 <summary>Manage together</summary>
-                <p>Choose up to five active NFTs owned by this address.</p>
+                <p>
+                  Choose up to {wallet.version === 'v11' ? 'nine' : 'five'} active NFTs owned by this
+                  address.
+                </p>
                 <div className="controls wrap">
                   {mine.map(({ id: i }) => (
                     <button
                       key={i}
                       className="outline"
-                      disabled={loading || (!group.includes(i) && group.length >= 5)}
+                      disabled={
+                        loading ||
+                        (!group.includes(i) && group.length >= (wallet.version === 'v11' ? 9 : 5))
+                      }
                       aria-pressed={group.includes(i)}
                       onClick={() =>
                         setGroup(group.includes(i) ? group.filter((x) => x !== i) : [...group, i])
@@ -692,7 +726,7 @@ function App() {
                 <div className="controls wrap">
                   <button
                     className="outline"
-                    disabled={loading || !group.length}
+                    disabled={loading || !group.length || group.length > 5}
                     onClick={() => batch('Compound')}
                   >
                     Compound selected

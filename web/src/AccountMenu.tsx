@@ -14,7 +14,7 @@ import { Dialog } from './Dialog'
 import { demoBuild } from './build'
 import { Coin, short } from './Assets'
 import { fmt } from './math'
-import { identity, validAddress, deployer, type Account, type Network } from './sdk'
+import { onyxWallet, identity, validAddress, deployer, type Account, type Network } from './sdk'
 import './account.css'
 
 function Avatar({ owner }: { owner: string }) {
@@ -98,7 +98,7 @@ export function WalletDialog({
     [address, enter] = useState(''),
     [busy, wait] = useState(false)
   const connect = async () => {
-    if (demoBuild) return
+    if (demoBuild || (onyxWallet && network === 'Mainnet')) return
     wait(true)
     set('')
     try {
@@ -135,7 +135,7 @@ export function WalletDialog({
             if (valid && !busy) choose(address, false)
           }}
         >
-          {!demoBuild && (
+          {!demoBuild && !(onyxWallet && network === 'Mainnet') && (
             <>
               <button type="button" className="primary" disabled={busy} onClick={connect}>
                 <Wallet size={18} />

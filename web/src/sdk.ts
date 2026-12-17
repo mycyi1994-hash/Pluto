@@ -1,5 +1,6 @@
 import {
   allocate,
+  boundaries,
   fund,
   Market,
   mintAmounts,
@@ -16,6 +17,7 @@ export const deployer = 'g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8'
 const basePath = 'gno.land/r/' + deployer + '/funnel/'
 export const contracts = {
   v9: { realm: basePath + 'v9', address: 'g1qcha9v2kvszu46qpacmhtm0sxzch00rmflq9dk' },
+  v11: { realm: basePath + 'v11', address: 'g1wmtukq7qfc2pkcwx6n9pny9slevn7pxq0dcvgz' },
   v10: { realm: basePath + 'v10', address: 'g1yjglx9c6xvpw4gj5fe2am5452dq4cth265xp7c' },
 } as const
 export type Version = keyof typeof contracts
@@ -24,7 +26,9 @@ const gn = 'gno.land/r/gnoswap/'
 // Onyx v10 is an earlier release. Keep the preview read-only and never
 // infer mainnet readiness from a version string on the testnet.
 export const previewV10 = import.meta.env?.MODE === 'demo-v10'
-const onyxVersion: Version = previewV10 ? 'v10' : 'v9'
+export const onyxWallet = import.meta.env?.MODE === 'onyx-wallet'
+export const previewV11 = import.meta.env?.MODE === 'demo-v11' || onyxWallet
+const onyxVersion: Version = previewV11 ? 'v11' : previewV10 ? 'v10' : 'v9'
 export const tokens = ['gno.land/r/gnoland/wugnot.wugnot', gn + 'gns.GNS']
 export const pool = tokens.join(':') + ':3000',
   labels = ['wugnot', 'GNS']
@@ -189,6 +193,23 @@ export class Gno {
     )
     return parsePlan(plan, 60, input, amount)
   }
+  async blockQuote(s: Settings, m: Market) {
+    const { input, amount, range, weights } = s
+    verify(this.version === 'v11' && [3, 5, 9].includes(weights.length))
+    const values = await this.values(
+      expr(
+        this.contract.realm,
+        'MakeBlockPlan',
+        tokens[input],
+        amount,
+        tokens[1 - input],
+        3000,
+        range,
+        weights.join(','),
+      ),
+    )
+    return checkedBlocks(values, m, s)
+  }
   async dry(input: number, swap: bigint) {
     verify([0, 1].includes(input) && swap >= 0n && swap <= MAX)
     if (!swap) return 0n
@@ -316,7 +337,7 @@ export class Gno {
       read(1, 'Allowance', address),
       this.values(expr(this.contract.realm, 'PositionsOf', owner)),
       this.values(expr(this.contract.realm, 'Address')),
-      this.version === 'v10' ? this.values(expr(contracts.v9.realm, 'PositionsOf', owner)) : [],
+      this.version !== 'v9' ? this.values(expr(contracts.v9.realm, 'PositionsOf', owner)) : [],
     ])
     verify(spender[0] === address, 'Unexpected Funnel address.')
     return {
@@ -392,6 +413,57 @@ export class Gno {
 export type Holding = Awaited<ReturnType<Gno['position']>>
 export type Account = Awaited<ReturnType<Gno['wallet']>>
 export type Settings = { amount: bigint; input: number; range: number; slip: number; weights: number[] }
+// Reconcile every range against our independent integer split. Never trust
+// RPC-supplied tick edges, deposit amounts, asset keys or a stale price.
+export function checkedBlocks(v: string[], m: Market, s: Settings) {
+  const { weights, amount, input } = s
+  const rows = allocate(m, weights, amount, !!input)
+  const edges = boundaries(m.lower, m.upper, m.spacing, weights.length)
+  verify(
+    v.length === 5 + 4 * weights.length && v[0] === pool && v[1] === String(m.tick),
+    'Stale block quote. Refresh.',
+  )
+  let swap = 0n
+  for (let i = 0; i < weights.length; i++) {
+    const [lo, hi, budget, sold] = v.slice(2 + 4 * i, 6 + 4 * i)
+    const row = rows.find((r) => r.index === i)
+    verify(
+      lo === String(edges[i]) &&
+        hi === String(edges[i + 1]) &&
+        budget === String(row?.amount ?? 0n) &&
+        /^\d+$/.test(sold) &&
+        BigInt(sold) <= BigInt(budget),
+      'Block budget mismatch.',
+    )
+    if (row) {
+      row.swap = BigInt(sold)
+      row.out = quoteAt(m.sqrt, row.swap, !!input, m.fee)
+      if (input) row.y = row.amount - row.swap
+      else row.x = row.amount - row.swap
+      swap += row.swap
+    }
+  }
+  const [total, spot, output] = v.slice(-3).map(BigInt)
+  verify(
+    total === swap &&
+      spot === quoteAt(m.sqrt, swap, !!input, m.fee) &&
+      output >= 0n &&
+      output <= MAX &&
+      (swap === 0n) === (output === 0n),
+    'Invalid block quote.',
+  )
+  let sold = 0n,
+    paid = 0n
+  for (const row of rows) {
+    sold += row.swap
+    const end = swap ? (output * sold) / swap : 0n
+    if (input) row.x = end - paid
+    else row.y = end - paid
+    paid = end
+  }
+  return { rows, swap, received: output }
+}
+
 export async function estimate(api: Gno, s: Settings) {
   // Do not let UI edits during asynchronous reads change a reviewed quote.
   s = { ...s, weights: [...s.weights] }
@@ -399,14 +471,16 @@ export async function estimate(api: Gno, s: Settings) {
     { amount, input, range, slip, weights } = s
   verify(Number.isInteger(slip) && slip >= 1 && slip <= 500, 'Slippage must be between 0.01% and 5%.')
   const m = await api.market(input, amount, range)
-  const direct = weights.length > 1
-  let rows = allocate(m, weights, amount, !!input)
+  const native = weights.length > 1 && api.version === 'v11'
+  const direct = weights.length > 1 && !native
+  const plan = native ? await api.blockQuote(s, m) : undefined
+  let rows = plan?.rows ?? allocate(m, weights, amount, !!input)
   verify(
     rows.every((r) => r.amount >= 100n),
     'Increase the deposit or remove tiny blocks.',
   )
-  let swap = direct ? rows.reduce((n, r) => n + r.swap, 0n) : m.swap
-  if (!direct) rows[0].swap = swap
+  let swap = plan?.swap ?? (direct ? rows.reduce((n, r) => n + r.swap, 0n) : m.swap)
+  if (weights.length === 1) rows[0].swap = swap
   // Solve for the post-swap mix using active liquidity. If a tick is
   // crossed this is approximate, so the exact batch must pass ABCI simulation.
   const L = swap ? await api.liquidity() : 0n
@@ -437,7 +511,7 @@ export async function estimate(api: Gno, s: Settings) {
       swap = (lo + hi) / 2n
     }
   }
-  const received = await api.dry(input, swap)
+  const received = plan?.received ?? (await api.dry(input, swap))
   const spot = quoteAt(m.sqrt, swap, !!input, m.fee)
   const impact = spot ? Math.max(0, (1 - ratio(received, spot)) * 100) : 0
   const minimum = net(direct ? received : quoteAt(sqrtTick(m.tick), swap, !!input, m.fee), slip)
@@ -445,7 +519,7 @@ export async function estimate(api: Gno, s: Settings) {
     (!swap || minimum > 0n) && received >= minimum,
     'Quote outside tolerance or too small. Reduce size or refresh.',
   )
-  const funded = fund(rows, !!input, direct ? minimum : received)
+  const funded = plan?.rows ?? fund(rows, !!input, direct ? minimum : received)
   const keep = amount - swap
   const keepSum = rows.reduce((n, r) => n + r.amount - r.swap, 0n)
   let left = keep
@@ -482,11 +556,13 @@ export async function estimate(api: Gno, s: Settings) {
     rows: funded,
     report,
     direct,
-    gas: direct
-      ? api.network === 'Mainnet'
-        ? 0.205 + 0.045 * funded.length
-        : 0.18 + 0.04 * funded.length
-      : 0.33,
+    gas: native
+      ? 0.35 + 0.065 * rows.length
+      : direct
+        ? api.network === 'Mainnet'
+          ? 0.205 + 0.045 * funded.length
+          : 0.18 + 0.04 * funded.length
+        : 0.33,
   }
 }
 export type Quote = Awaited<ReturnType<typeof estimate>>
@@ -536,6 +612,27 @@ export function depositCalls(q: Quote, w: Account) {
   const list = prepare(w, input, amount, q.direct)
   const a = tokens[input],
     b = tokens[1 - input]
+  if (q.version === 'v11' && q.s.weights.length > 1) {
+    verify(
+      !q.direct &&
+        [3, 5, 9].includes(q.s.weights.length) &&
+        q.s.weights.every((n) => Number.isInteger(n) && n >= 0 && n <= 100),
+    )
+    return [
+      ...list,
+      call(who, contracts.v11.realm, 'ZapInBlocks', [
+        a,
+        amount,
+        b,
+        3000,
+        range,
+        q.s.weights.join(','),
+        q.m.tick,
+        slip,
+        end,
+      ]),
+    ]
+  }
   if (!q.direct)
     return [
       ...list,
@@ -620,6 +717,37 @@ export function manageCalls(p: Holding, w: Account, action: Action, s: Settings,
           : []
   return [...list, call(who, realm, action, [p.id, ...extra, p.tick, slip, deadline(at)])]
 }
+export function exitManyCalls(
+  positions: Holding[],
+  w: Account,
+  input: number,
+  slip: number,
+  at: number,
+) {
+  const ids = positions.map((p) => p.id)
+  verify(
+    w.version === 'v11' &&
+      ids.length >= 2 &&
+      ids.length <= 9 &&
+      new Set(ids).size === ids.length &&
+      positions.every((p) => p.tick === positions[0].tick),
+    'Select 2 to 9 distinct positions at the same price.',
+  )
+  const approvals = positions.flatMap((p) =>
+    manageCalls(p, w, 'ZapOut', { input, slip, range: 0, amount: 0n, weights: [100] }, at).slice(0, -1),
+  )
+  return [
+    ...approvals,
+    call(w.owner, contracts.v11.realm, 'ZapOutMany', [
+      ids.join(','),
+      tokens[input],
+      positions[0].tick,
+      slip,
+      deadline(at),
+    ]),
+  ]
+}
+
 type TxStatus = { code?: number; error?: unknown; ResponseBase?: { Error?: unknown } }
 type Reply = {
   status: string
@@ -655,6 +783,15 @@ export async function identity(a: Adena, n: Network) {
   return who
 }
 export async function sign(a: Adena, n: Network, calls: Call[], at: number) {
+  verify(!onyxWallet || n === 'Onyx', 'Testnet build cannot sign mainnet transactions.')
+  verify(
+    calls.every(
+      (c) =>
+        !c.value.pkg_path.startsWith(basePath) ||
+        c.value.pkg_path === contracts[networks[n].version].realm,
+    ),
+    'Unexpected deployment.',
+  )
   const who = await identity(a, n)
   deadline(at)
   verify(

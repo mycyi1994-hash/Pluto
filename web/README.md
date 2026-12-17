@@ -15,11 +15,17 @@ Open the URL printed by Vite. For a no-wallet walkthrough choose **Try a read-on
 
 To connect a wallet, select the matching chain in Adena and in Studio. Review the exact token amounts, approvals, slippage limit, gas and NFT recipient in both places. This software is experimental and unaudited. Try Onyx first.
 
+## Onyx v11 candidate
+
+The [v11 release guide](../docs/V11.md) describes activation and receipt checks. The preview requires the new Onyx realm. `npm run build:demo:v11` creates a no-wallet preview under `dist-demo-v11`. Run `npm run test:live:v11` after activation. This check stops when the target is absent. The optional local `npm run build:onyx` build includes Adena and restricts signing to Onyx. Keep it private. Both candidate builds preserve v9 on mainnet.
+
+For an Onyx v11 strategy, Studio checks the realm quote against the tick boundaries and integer budget, simulates one ZapInBlocks call and separates the strategy ID from the returned NFT IDs. ZapOutMany accepts up to nine selected positions with individual approvals. The public build still uses the two v9 paths below.
+
 ## Onyx v10 preview
 
-Run `npm run build:demo:v10` and `npm run preview -- --outDir dist-demo-v10`. This separate read-only build opens the **early** Onyx v10 deployment at height 1902999. The network switch still points to v9 on mainnet. The six receipts and video cover v9. Run `npm run test:live:v10` to simulate against that Onyx deployment without a signer. The new candidate and its deployment checks are described in [the v10 release guide](../docs/V10.md).
+Run `npm run build:demo:v10` and `npm run preview -- --outDir dist-demo-v10`. This separate read-only build opens the **early** Onyx v10 deployment at height 1902999. The network switch still points to v9 on mainnet. The six receipts and video cover v9. Run `npm run test:live:v10` to simulate against that Onyx deployment without a signer. See the [archived v10 guide](../docs/V10.md).
 
-## Two execution paths
+## Two public v9 execution paths
 
 - **Single range** calls the live Funnel v9 realm. It can include a native wrap and exact token approval as separate messages before ZapIn. Full range is available here.
 - **Blocks** divides a budget among 3, 5 or 9 adjacent tick-aligned CLMM positions. A block's height is a relative capital weight. Prices advance in ticks, so neighboring price intervals can have different widths. Neither fee income nor liquidity units are proportional to bar height. Drag, mirror, or focus a block and use arrow keys, Home or End. Each nonempty block produces a separate NFT.

@@ -42,6 +42,10 @@ func Render(path string) string {
 		return renderWallet(query)
 	case "compound":
 		return renderCompound(query)
+	case "strategies":
+		return renderStrategies(query)
+	case "strategy":
+		return renderStrategy(query)
 	case "blocks":
 		return renderBlocks(query)
 	case "pools":
@@ -67,6 +71,12 @@ func exitForm(id, tokenOut string) string {
 
 func actionLabel(kind string) string {
 	switch kind {
+	case "blocks":
+		return "block strategy"
+	case "many":
+		return "batch exit"
+	case "dust":
+		return "fees returned"
 	case "out":
 		return "zap out"
 	case "rebalance":

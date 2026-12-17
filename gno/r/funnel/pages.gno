@@ -26,13 +26,14 @@ func renderHome() string {
 	b.WriteString("Getting out, moving your range or reinvesting fees is one call too. Funnel never keeps funds between transactions.\n\n")
 	b.WriteString(button(homeLink()+":pools", "Zap in", "") + " " +
 		button(homeLink()+":wallet", "My positions", "outline") + " " +
-		button(homeLink()+":blocks", "Plan blocks", "outline") + "\n\n")
+		button(homeLink()+":blocks", "Plan blocks", "outline") + " " +
+		button(homeLink()+":strategies", "Strategies", "outline") + "\n\n")
 	b.WriteString(chainBanner())
 
-	actions := totalZaps + totalExits + totalRebalances + totalCompounds
+	actions := totalZaps + totalExits + totalRebalances + totalCompounds + totalDustReturns
 	b.WriteString(cards([]string{
 		ufmt.Sprintf("**%d actions**\n\nfrom %s", actions, plural(int64(users.Size()), "wallet")),
-		ufmt.Sprintf("**%s**\n\nminted to wallets", plural(totalZaps+totalRebalances, "position")),
+		ufmt.Sprintf("**%s**\n\nminted to wallets", plural(totalZaps+totalRebalances+extraMints, "position")),
 		ufmt.Sprintf("**%s**\n\nused so far", plural(int64(pools.Size()), "pool")),
 	}, 3))
 	b.WriteString("---\n\n")
@@ -76,6 +77,8 @@ func renderHome() string {
 	b.WriteString(details("The math", mathNotes()))
 	b.WriteString("---\n\n")
 
+	b.WriteString("## For builders\n\n")
+	b.WriteString("Use `MakeBlockPlan` to preview the split, `ZapInBlocks` to mint, `GetStrategy` to read a saved allocation and `ZapOutMany` to exit approved positions from one pool. Each call acts on the immediate caller’s assets.\n\n")
 	b.WriteString("## " + icon("timeline") + " Recent activity\n\n")
 	if len(recent) == 0 {
 		b.WriteString("_No zaps yet._\n\n")
@@ -84,6 +87,12 @@ func renderHome() string {
 		for i := len(recent) - 1; i >= 0; i-- {
 			r := recent[i]
 			pos := "#" + strconv.FormatUint(r.PositionID, 10)
+			if r.Kind == "blocks" {
+				pos = "[Strategy " + strconv.FormatUint(r.FromID, 10) + "](" + strategyURL(r.FromID) + ")"
+			}
+			if r.Kind == "many" {
+				pos = "Multiple NFTs"
+			}
 			if r.Kind == "rebalance" {
 				pos = ufmt.Sprintf("#%d → #%d", r.FromID, r.PositionID)
 			}
@@ -106,7 +115,7 @@ func mathNotes() string {
 
 func actionIcon(kind string) string {
 	switch kind {
-	case "out":
+	case "out", "many":
 		return "arrow-up-circle"
 	case "rebalance":
 		return "target"
@@ -122,7 +131,9 @@ func actionIcon(kind string) string {
 func recordShort(r ZapRecord) string {
 	t0, t1, _ := splitPoolPath(r.PoolPath)
 	switch r.Kind {
-	case "out":
+	case "dust":
+		return "fees returned to owner"
+	case "out", "many":
 		return amountLabel(r.TokenIn, r.AmountIn) + " paid out"
 	case "rebalance":
 		return ufmt.Sprintf("new band %d → %d", r.TickLower, r.TickUpper)
@@ -666,6 +677,7 @@ func renderCompound(query string) string {
 	tick := strconv.Itoa(int(plan.CurrentTick))
 	b.WriteString(approvalBlock(plan.Approved, idStr))
 	b.WriteString("## " + icon("refresh") + " Compound fees\n\n")
+	b.WriteString("If fees alone are too small to reinvest without swapping below the minimum, they return to your wallet. Network fees still apply.\n\n")
 	b.WriteString("<gno-form exec=\"Compound\">\n")
 	b.WriteString(input("positionId", idStr, "Position ID"))
 	b.WriteString(input("refTick", tick, "Quoted tick"))
@@ -689,14 +701,21 @@ func renderCompound(query string) string {
 	return b.String()
 }
 
-// renderBlocks only queries the pool. It must never emit a transaction form.
+// The native planner needs no connected wallet. Only a successful, valid
+// quote can produce a transaction form. A copied strategy always re-quotes.
 func renderBlocks(query string) (out string) {
-	head := "# " + icon("calculator") + " Block planner\n\n**wugnot / GNS · 0.30%** · Read only\n\n"
+	head := "# " + icon("calculator") + " Block planner\n\n**wugnot / GNS · 0.30%** · One swap at most\n\n"
 	q, err := url.ParseQuery(query)
 	if err != nil {
 		return head + alert("CAUTION", "Invalid query", "Check the URL and try again.") + backButton()
 	}
 	amount, band, weights := q.Get("amount"), q.Get("range"), q.Get("weights")
+	in, other := wugnotKey, gnsKey
+	if q.Get("asset") == "GNS" {
+		in, other = other, in
+	} else if q.Get("asset") != "" && q.Get("asset") != "wugnot" {
+		return head + alert("CAUTION", "Invalid input", "Choose wugnot or GNS.") + backButton()
+	}
 	if amount == "" {
 		amount = "2000000"
 	}
@@ -706,30 +725,49 @@ func renderBlocks(query string) (out string) {
 	if weights == "" {
 		weights = "1,4,1"
 	}
-	if len(amount) > 19 || len(band) > 4 || len(weights) > 35 || strings.Trim(weights, "0123456789,") != "" {
-		return head + alert("CAUTION", "Invalid input", "Use integer amounts and comma-separated weights.") + backButton()
+	n, err1 := strconv.ParseInt(amount, 10, 64)
+	width, err2 := strconv.ParseInt(band, 10, 64)
+	if err1 != nil || err2 != nil || n <= 0 || width < 0 || width > 9900 || len(weights) > 35 || strings.Trim(weights, "0123456789,") != "" {
+		return head + alert("CAUTION", "Invalid input", "Use a positive amount, 0–9900 bps and integer weights.") + backButton()
 	}
-	head += "Distribute a deposit across 3, 5 or 9 ranges. Weights are relative, so 1,4,1 assigns two thirds to the middle.\n\n" +
-		"<gno-form path=\"blocks\">\n" + input("amount", amount, "wugnot in base units (1 = 1000000)") +
-		input("range", band, "Range in basis points (1000 = ±10%)") +
+	head += "Choose 3, 5 or 9 weights. A zero skips that range. Weights of 1,4,1 assign two thirds to the middle.\n\n" +
+		"<gno-form path=\"blocks\">\n" + input("asset", symbol(in), "wugnot or GNS") +
+		input("amount", i64(n), "Base units (one token = 1000000)") +
+		input("range", i64(width), "Range in basis points (1000 = ±10%)") +
 		input("weights", weights, "Weights from 0 to 100") + "</gno-form>\n\n"
 	defer func() {
 		if r := recover(); r != nil {
 			out = head + alert("CAUTION", "No plan available", safeReason(r)) + backButton()
 		}
 	}()
-	n := mustParseInt(amount)
-	width := mustParseInt(band)
-	if n <= 0 || width < 0 || width > 9900 {
-		panic("funnel: use a positive amount and a range from 0 to 9900")
-	}
-	plan := MakeBlockPlan(wugnotKey, n, gnsKey, 3000, width, weights)
-	return head + blockTable(plan) + backButton()
+	plan := MakeBlockPlan(in, n, other, 3000, width, weights)
+	return head + blocksQuote(plan, in, other, n, width, weights) + backButton()
 }
 
-func blockTable(plan BlockPlan) string {
+func blocksQuote(plan BlockPlan, in, other string, n, band int64, weights string) string {
+	count := 0
+	for _, row := range plan.Blocks {
+		if row.Budget != 0 {
+			count++
+		}
+	}
+	head := ufmt.Sprintf("## %s → %d NFTs\n\n", amountLabel(in, n), count) + blockTable(plan, in, other)
+	if plan.Swap > 0 && plan.RouteOut < 1 {
+		return head + alert("CAUTION", "No swap quote", "Increase the deposit or refresh.")
+	}
+	return head + "The mint, refunds and strategy record settle together. Check the price again after approving.\n\n" +
+		button(approveURL(in, n), "Approve "+amountLabel(in, n), "outline") + "\n\n" +
+		"<gno-form exec=\"ZapInBlocks\">\n" +
+		input("tokenIn", in, "Deposit token") + input("amountIn", i64(n), "Deposit in base units") +
+		input("tokenOther", other, "Other token") + input("fee", "3000", "Fee tier") +
+		input("rangeBps", i64(band), "Range") + input("weights", weights, "Relative weights") +
+		input("refTick", itoa(int(plan.Tick)), "Quoted tick") + input("slippageBps", "100", "Slippage in bps") +
+		input("deadline", "0", "Unix seconds, 0 for five minutes") + "</gno-form>\n\n"
+}
+
+func blockTable(plan BlockPlan, in, other string) string {
 	var b strings.Builder
-	b.WriteString("| Price ticks | Budget (wugnot) | Swap (wugnot) |\n| --- | ---: | ---: |\n")
+	b.WriteString("| Price ticks | Budget (" + symbol(in) + ") | Swap (" + symbol(in) + ") |\n| --- | ---: | ---: |\n")
 	for _, row := range plan.Blocks {
 		label := ""
 		if row.Lower <= plan.Tick && plan.Tick < row.Upper {
@@ -737,7 +775,6 @@ func blockTable(plan BlockPlan) string {
 		}
 		b.WriteString(ufmt.Sprintf("| %d → %d%s | %s | %s |\n", row.Lower, row.Upper, label, formatDecimal(row.Budget, 6), formatDecimal(row.Swap, 6)))
 	}
-	b.WriteString("\n**Estimated swap** " + formatDecimal(plan.Swap, 6) + " wugnot → " + formatDecimal(plan.RouteOut, 6) + " GNS\n\n")
-	b.WriteString("Funnel plans the split. Studio recalculates at the post-swap price and simulates direct GnoSwap mints. This page cannot mint positions.\n")
+	b.WriteString("\n**Estimated swap** " + formatDecimal(plan.Swap, 6) + " " + symbol(in) + " → " + formatDecimal(plan.RouteOut, 6) + " " + symbol(other) + "\n")
 	return frame(b.String())
 }

@@ -12,16 +12,16 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / 'gno/r/funnel'
-MANIFEST = ROOT / 'scripts/funnel-v10.sha256'
+MANIFEST = ROOT / 'scripts/funnel-v11.sha256'
 CREATOR = 'g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8'
-SPENDER = 'g1yjglx9c6xvpw4gj5fe2am5452dq4cth265xp7c'
-FUNNEL = f'gno.land/r/{CREATOR}/funnel/v10'
+SPENDER = 'g1wmtukq7qfc2pkcwx6n9pny9slevn7pxq0dcvgz'
+FUNNEL = f'gno.land/r/{CREATOR}/funnel/v11'
 MATH = f'gno.land/p/{CREATOR}/zapmath/v3'
 MATH_SHA = '24fa144d0368f1da3fa795345c9f9689547615eed7af522ce708814c556f07b5'
 # Onyx /funnel/v10 is already live at 1902999. Never overwrite or attest it as this release.
 TARGETS = {
     'mainnet': ('https://rpc.gno.land', 'gnoland-1', FUNNEL, 2324393),
-    'onyx': ('https://rpc.onyx.testnets.gno.land', 'onyx-1', FUNNEL.replace('/funnel/', '/preview/funnel/'), 1883189),
+    'onyx': ('https://rpc.onyx.testnets.gno.land', 'onyx-1', FUNNEL, 1883189),
 }
 CAP, FEE, GAS = 13_500_000, 200_000, 190_000_000
 
@@ -47,7 +47,7 @@ def sources(path):
     require(set(files) == available | {'gnomod.toml'}, 'Source inventory changed')
     module = files['gnomod.toml']
     require(module.startswith(f'module = "{FUNNEL}"\n'.encode()), 'Wrong module path')
-    files['gnomod.toml'] = module.replace(FUNNEL.encode(), path.encode(), 1)
+
     return files
 
 
@@ -89,10 +89,9 @@ def check_live(node, path, info, files):
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(compare, files))
     address = query(node, 'vm/qeval', path + '.Address()').decode()
-    if path == FUNNEL:
-        require(f'"{SPENDER}"' in address, 'Spender mismatch')
+    require(f'"{SPENDER}"' in address, 'Spender mismatch')
     plan = query(node, 'vm/qrender', path + ':blocks?weights=1,4,1')
-    require(b'Estimated swap' in plan and b'exec=' not in plan, 'Planner smoke test failed')
+    require(b'Estimated swap' in plan and b'exec="ZapInBlocks"' in plan, 'Planner smoke test failed')
     print('Live code, creator and planner verified at height', info['height'], address.strip())
 
 
@@ -102,6 +101,15 @@ def native_balance(node):
     matches = re.findall(r'(?:^|,)([0-9]+)ugnot(?=,|$)', funds)
     require(len(matches) == 1, 'Missing or duplicate GNOT balance')
     return int(matches[0])
+
+
+def check_charges(node):
+    # A governance charge on an inert package is independent of MaxDeposit.
+    charge = json.loads(query(node, "params/vm:p:inert_submission_charge"))
+    price = json.loads(query(node, "params/vm:p:storage_price"))
+    require(charge == "", "Additional package charge detected. Review costs before signing.")
+    require(price == "100ugnot", "Storage rate changed. Review costs before signing.")
+    print("No inert submission charge. Rate per stored byte:", price)
 
 
 def ready(info, balance):
@@ -142,16 +150,21 @@ def run(network, action, home):
     if action == 'check' and info['status'] != 'absent':
         print('Do not submit. Use verify after activation.')
         return
+    check_charges(node)
     ready(info, balance)
     if action == 'check':
         print('Read-only checks passed. Signed simulation and activation still required.')
         return
     version = subprocess.check_output(['gnokey', 'version'], text=True).strip()
     require(version == 'gnokey version: v1.9.0', 'Use the reviewed gnokey v1.9.0 CLI')
+    if action == 'publish' and network == 'mainnet':
+        test_node, _, test_path, _ = TARGETS['onyx']
+        check_live(test_node, test_path, metadata(test_node, test_path), files)
     if action == 'publish':
         confirm = input(f'To publish one package, type "{chain} {path}": ')
         require(confirm == f'{chain} {path}', 'Cancelled before signing')
         ready(metadata(node, path), native_balance(node))
+    check_charges(node)
     with TemporaryDirectory(prefix='funnel-release-') as directory:
         for name, data in files.items():
             (Path(directory) / name).write_bytes(data)

@@ -1,0 +1,54 @@
+{
+  "network": "gnoland-1",
+  "path": "gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v9",
+  "receipts": [
+    {
+      "height": 2327177,
+      "gas": 331491627,
+      "tx": "1073514f6cc37fd0ab8ccb7a2de74b9e49209589872a5df0cb50bd03a9ff07c2",
+      "action": "ZapIn",
+      "caller": "g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8",
+      "output": "(1604 uint64)\n(\"40563725\" string)\n(0 int64)\n(13 int64)"
+    },
+    {
+      "height": 2327182,
+      "gas": 275234838,
+      "tx": "acd0bc6cf64f6a21f3443932022d6846dfd094053f76ccbcf2d6283f21dc0978",
+      "action": "ZapOut",
+      "caller": "g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8",
+      "output": "(1990688 int64)\n(0 int64)"
+    },
+    {
+      "height": 2327359,
+      "gas": 331583106,
+      "tx": "ff18909896323bc1285926f05302d4e5b7f7d86f2c5b979aff41a55e129cdeab",
+      "action": "ZapIn",
+      "caller": "g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8",
+      "output": "(1605 uint64)\n(\"60845589\" string)\n(0 int64)\n(22 int64)"
+    },
+    {
+      "height": 2327368,
+      "gas": 300742448,
+      "tx": "dfd46b1705d9c764d8269683777bbdeea0ee44d67c824c5e2a80d97165ad5c6c",
+      "action": "AddTo",
+      "caller": "g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8",
+      "output": "(\"20281862\" string)\n(1 int64)\n(0 int64)"
+    },
+    {
+      "height": 2327370,
+      "gas": 367352220,
+      "tx": "1e85d8fee61171df1b9eed7b537cdad747280d520d797ae62933ea0afd106546",
+      "action": "Rebalance",
+      "caller": "g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8",
+      "output": "(1606 uint64)\n(\"246477939\" string)\n(0 int64)\n(0 int64)"
+    },
+    {
+      "height": 2327409,
+      "gas": 247131243,
+      "tx": "f88bdefe5c4506343c5aa27cb195aaefb4c3e42281e2dc66ef55f5f980892c93",
+      "action": "ZapOut",
+      "caller": "g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8",
+      "output": "(3981376 int64)\n(0 int64)"
+    }
+  ]
+}

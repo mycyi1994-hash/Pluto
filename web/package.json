@@ -12,6 +12,9 @@
     "build:demo": "tsc --noEmit && vite build --mode demo --outDir dist-demo && node test/check-demo.mjs",
     "build:demo:v10": "tsc --noEmit && vite build --mode demo-v10 --outDir dist-demo-v10 && node test/check-demo.mjs --v10",
     "test:live:v10": "node --import tsx test/live.ts --v10",
+    "test:live:v11": "node --import tsx test/v11.ts",
+    "build:demo:v11": "tsc --noEmit && vite build --mode demo-v11 --outDir dist-demo-v11 && node test/check-demo.mjs --v11",
+    "build:onyx": "tsc --noEmit && vite build --mode onyx-wallet --outDir dist-onyx",
     "benchmark": "node --import tsx test/benchmark.ts"
   },
   "dependencies": {

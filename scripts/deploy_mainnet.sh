@@ -10,7 +10,7 @@ export PATH=$PATH:/root/go/bin
 ROOT=$(cd $(dirname $0)/.. && pwd); K=${KEYS:-$ROOT/.keys}; REF=${REF:-e15a2ec}; VER=${VER:-v9}
 case "$VER" in
   v8|v9) ;;
-  *) echo "For v10 use scripts/release_v10.py. Do not redeploy zapmath/v3." >&2; exit 2 ;;
+  *) echo "For v11 use scripts/release_v11.py. Do not redeploy zapmath/v3." >&2; exit 2 ;;
 esac
 SRC=$(mktemp -d); git -C $ROOT archive $REF gno | tar -x -C $SRC; echo "deploying funnel/$VER from $REF"; ME=g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8
 G="-chainid gnoland-1 -remote https://rpc.gno.land:443 -insecure-password-stdin -home $K/gnohome"

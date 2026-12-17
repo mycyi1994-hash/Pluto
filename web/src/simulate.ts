@@ -3,7 +3,11 @@
 import { networks, contracts, validID, type Network, type Call } from './sdk'
 import { MAX } from './math'
 function isFunnel(c: Call) {
-  return c.value.pkg_path === contracts.v9.realm || c.value.pkg_path === contracts.v10.realm
+  return (
+    c.value.pkg_path === contracts.v11.realm ||
+    c.value.pkg_path === contracts.v9.realm ||
+    c.value.pkg_path === contracts.v10.realm
+  )
 }
 function varint(n: number) {
   const out: number[] = []
@@ -30,7 +34,13 @@ export function encode(calls: Call[], n: Network) {
   })
   const gas = Math.min(
     3000000000,
-    Math.max(550000000, Math.ceil(calls.length * 65000000) + calls.filter(isFunnel).length * 400000000),
+    Math.max(
+      550000000,
+      calls.some((c) => isFunnel(c) && ['ZapInBlocks', 'ZapOutMany'].includes(c.value.func))
+        ? 2800000000
+        : 0,
+      Math.ceil(calls.length * 65000000) + calls.filter(isFunnel).length * 400000000,
+    ),
   )
   return Uint8Array.from([
     ...msgs,
@@ -94,7 +104,44 @@ export async function simulate(network: Network, calls: Call[], signal?: AbortSi
 export function execution(calls: Call[], output: string) {
   const mints = calls.filter((c) => c.value.func === 'Mint')
   let direct: { sold: bigint; received: bigint; usedX: bigint; usedY: bigint } | undefined
-  let single: { refundX: bigint; refundY: bigint } | undefined
+  let single:
+    { refundX: bigint; refundY: bigint; strategy?: string; sold?: bigint; received?: bigint } | undefined
+  const strategyCall = calls.find((c) => c.value.func === 'ZapInBlocks')
+  if (strategyCall) {
+    const groups = [
+      ...output.matchAll(
+        /\((\d+) uint64\)\s+\("nfts:([\d,]+)" string\)\s+\((\d+) int64\)\s+\((\d+) int64\)\s+\((\d+) int64\)\s+\((\d+) int64\)/g,
+      ),
+    ]
+    if (
+      groups.length !== 1 ||
+      calls.filter(isFunnel).length !== 1 ||
+      mints.length ||
+      strategyCall.value.pkg_path !== contracts.v11.realm
+    )
+      throw Error('Incomplete strategy result.')
+    const [, id, raw, sold, received, dx, dy] = groups[0]
+    const ids = raw.split(','),
+      count = strategyCall.value.args[5].split(',').filter((v) => Number(v) > 0).length
+    if (
+      !validID(id) ||
+      ids.length !== count ||
+      !ids.every(validID) ||
+      new Set(ids).size !== count ||
+      [sold, received, dx, dy].some((x) => BigInt(x) > MAX) ||
+      BigInt(sold) > BigInt(strategyCall.value.args[1]) ||
+      (BigInt(sold) === 0n) !== (BigInt(received) === 0n)
+    )
+      throw Error('Invalid strategy settlement.')
+    single = {
+      strategy: id,
+      sold: BigInt(sold),
+      received: BigInt(received),
+      refundX: BigInt(dx),
+      refundY: BigInt(dy),
+    }
+    return { single, direct }
+  }
   if (mints.length) {
     const actual = [
       ...output.matchAll(
@@ -140,10 +187,16 @@ export function execution(calls: Call[], output: string) {
     for (const [i, c] of actions.entries()) {
       const [, id, liquidity, x, y] = results[i]
       const fn = c.value.func
+      const dust =
+        fn === 'Compound' &&
+        c.value.pkg_path === contracts.v11.realm &&
+        (BigInt(x) > 0n || BigInt(y) > 0n)
       const creates = fn === 'ZapIn' || fn === 'Rebalance'
       if (
         (creates ? !id || !validID(id) : !!id) ||
-        (fn === 'ZapOut' ? !!liquidity : !liquidity || BigInt(liquidity) === 0n) ||
+        (fn === 'ZapOut' || fn === 'ZapOutMany'
+          ? !!liquidity
+          : !liquidity || (BigInt(liquidity) === 0n && !dust)) ||
         BigInt(x) > MAX ||
         BigInt(y) > MAX
       )
@@ -154,7 +207,9 @@ export function execution(calls: Call[], output: string) {
   return { direct, single }
 }
 export function resultIDs(output: string) {
-  return [...output.matchAll(/\((\d+) uint64\)/g)].map((m) => m[1])
+  return [...output.matchAll(/\((\d+) uint64\)(?:\s+\("nfts:([\d,]+)" string\))?/g)].flatMap((m) =>
+    m[2] ? m[2].split(',') : [m[1]],
+  )
 }
 export function hashHex(hash: string) {
   if (/^(0x)?[0-9a-f]{64}$/i.test(hash)) return hash.replace(/^0x/i, '')

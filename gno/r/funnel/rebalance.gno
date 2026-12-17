@@ -118,19 +118,19 @@ func Rebalance(
 	}
 	if amount > 0 {
 		quote := quoteAtTick(refTick, amount, zeroForOne, plan.FeePips)
-		if quote > 0 {
+		if minimum := zapmath.ApplySlippage(quote, uint64(slippageBps)); minimum > 0 {
 			buyToken := plan.Token0
 			if zeroForOne {
 				buyToken = plan.Token1
 			}
-			swap(cur, soldToken, buyToken, plan.Fee, amount, zapmath.ApplySlippage(quote, uint64(slippageBps)), deadline)
+			swap(cur, soldToken, buyToken, plan.Fee, amount, minimum, deadline)
 			sold = amount
 		}
 	}
 
 	// 3. Mint the new position to the caller and refund the rest.
 	newID, liquidity, used0Str, used1Str, refund0, refund1 := mintAndRefund(
-		cur, caller, plan.Token0, plan.Token1, plan.Fee, plan.NewLower, plan.NewUpper, start0, start1, deadline)
+		cur, caller, plan.Token0, plan.Token1, plan.Fee, plan.NewLower, plan.NewUpper, start0, start1, deadline, slippageBps)
 
 	// The swap and the new mint must also leave the original NFT with its owner.
 	verifyOwner(caller, positionId)

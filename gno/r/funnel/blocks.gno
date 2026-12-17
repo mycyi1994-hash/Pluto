@@ -28,18 +28,36 @@ type BlockPlan struct {
 	RouteOut int64
 }
 
-// MakeBlockPlan is a read-only first pass for other realms. Use 3, 5 or 9
+// MakeBlockPlan previews the same allocation used by ZapInBlocks. Use 3, 5 or 9
 // comma-separated weights, e.g. "1,4,1". RouteOut uses the router's dry swap.
-// The browser also solves for the post-swap mix and simulates the final batch.
 func MakeBlockPlan(tokenIn string, amount int64, other string, fee uint32, band int64, weights string) BlockPlan {
 	p := MakePlan(tokenIn, amount, other, fee, band)
-	spacing, err := pool.GetFeeAmountTickSpacing(fee)
+	result := blockPlan(p, amount, weights)
+	if result.Swap > 0 {
+		route := tokenIn + ":" + other + ":" + strconv.FormatUint(uint64(fee), 10)
+		_, out, err := router.DrySwapRoute(tokenIn, other, i64(result.Swap), "EXACT_IN", route, "100", "0")
+		checkErr(err)
+		result.RouteOut = mustParseInt(out)
+	}
+	return result
+}
+
+func blockPlan(p Plan, amount int64, weights string) BlockPlan {
+	spacing, err := pool.GetFeeAmountTickSpacing(p.Fee)
 	checkErr(err)
+	return priceBlocks(p, amount, weights, spacing)
+}
+
+func priceBlocks(p Plan, amount int64, weights string, spacing int32) BlockPlan {
 	rows := splitBudget(amount, p.TickLower, p.TickUpper, spacing, weights)
+	parts := strings.Split(weights, ",")
 	s := u256.MustFromDecimal(p.SqrtPriceX96)
 	result := BlockPlan{PoolPath: p.PoolPath, Tick: p.CurrentTick, Blocks: rows}
 	for i, row := range rows {
 		if row.Budget == 0 {
+			if parts[i] != "0" {
+				panic("funnel: deposit too small for a weighted range")
+			}
 			continue
 		}
 		n := zapmath.SwapAmount(s, gnsmath.TickMathGetSqrtRatioAtTick(row.Lower),
@@ -49,10 +67,6 @@ func MakeBlockPlan(tokenIn string, amount int64, other string, fee uint32, band 
 	}
 	if result.Swap > 0 {
 		result.SpotOut = zapmath.QuoteOut(s, result.Swap, p.ZeroForOne, p.FeePips)
-		route := tokenIn + ":" + other + ":" + strconv.FormatUint(uint64(fee), 10)
-		_, out, err := router.DrySwapRoute(tokenIn, other, strconv.FormatInt(result.Swap, 10), "EXACT_IN", route, "100", "0")
-		checkErr(err)
-		result.RouteOut = mustParseInt(out)
 	}
 	return result
 }
@@ -73,7 +87,7 @@ func splitBudget(amount int64, lo, hi, step int32, weights string) []Block {
 	var total int64
 	for i, part := range parts {
 		v, err := strconv.ParseUint(part, 10, 8)
-		if err != nil || v > 100 {
+		if err != nil || v > 100 || strconv.FormatUint(v, 10) != part {
 			panic("funnel: weight outside 0-100")
 		}
 		w[i] = int64(v)

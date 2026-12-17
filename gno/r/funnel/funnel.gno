@@ -33,7 +33,6 @@ import (
 	u256 "gno.land/p/gnoswap/uint256/v1"
 
 	"gno.land/r/gnoswap/pool"
-	"gno.land/r/gnoswap/position"
 	"gno.land/r/gnoswap/router"
 
 	zapmath "gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3"
@@ -55,14 +54,16 @@ var (
 	selfAddr address
 	selfPath string
 
-	totalZaps       int64
-	totalExits      int64
-	totalRebalances int64
-	totalCompounds  int64
-	users           avl.Tree // address string -> zap count (int64)
-	pools           avl.Tree // pool path -> zap count (int64)
-	owned           avl.Tree // address string -> []uint64, positions Funnel minted for that wallet
-	recent          []ZapRecord
+	totalZaps        int64
+	totalExits       int64
+	totalRebalances  int64
+	totalCompounds   int64
+	totalDustReturns int64
+	extraMints       int64
+	users            avl.Tree // address string -> zap count (int64)
+	pools            avl.Tree // pool path -> zap count (int64)
+	owned            avl.Tree // address string -> []uint64, positions Funnel minted for that wallet
+	recent           []ZapRecord
 )
 
 // ZapRecord is what Funnel remembers about one zap, for its Render page.
@@ -177,7 +178,7 @@ func ZapIn(
 	// 3. Mint the position to the caller with everything this zap now holds,
 	// and refund what the position did not take.
 	positionID, liquidity, used0Str, used1Str, refund0, refund1 := mintAndRefund(
-		cur, caller, plan.Token0, plan.Token1, plan.Fee, plan.TickLower, plan.TickUpper, start0, start1, deadline)
+		cur, caller, plan.Token0, plan.Token1, plan.Fee, plan.TickLower, plan.TickUpper, start0, start1, deadline, slippageBps)
 
 	used0 := mustParseInt(used0Str)
 	used1 := mustParseInt(used1Str)
@@ -294,7 +295,7 @@ func mintAndRefund(
 	fee uint32,
 	tickLower, tickUpper int32,
 	start0, start1 int64,
-	deadline int64,
+	deadline, slip int64,
 ) (uint64, string, string, string, int64, int64) {
 	self := cur.Address()
 	tok0 := mustToken(token0)
@@ -304,23 +305,11 @@ func mintAndRefund(
 	if have0 < 0 || have1 < 0 {
 		panic("funnel: balance went down during zap")
 	}
+	price := poolPriceNow(pool.GetPoolPath(token0, token1, fee))
 	approve(cur, token0, poolAddr, have0)
 	approve(cur, token1, poolAddr, have1)
-	positionID, liquidity, used0, used1 := position.Mint(
-		cross(cur),
-		token0,
-		token1,
-		fee,
-		tickLower,
-		tickUpper,
-		strconv.FormatInt(have0, 10),
-		strconv.FormatInt(have1, 10),
-		"0",
-		"0",
-		deadline,
-		caller,
-		"",
-	)
+	positionID, liquidity, used0, used1 := mintRange(cur, caller, token0, token1, fee,
+		tickLower, tickUpper, have0, have1, price, deadline, slip)
 	approve(cur, token0, poolAddr, 0)
 	approve(cur, token1, poolAddr, 0)
 
@@ -344,7 +333,11 @@ func quoteAtTick(refTick int32, amountIn int64, zeroForOne bool, feePips uint64)
 }
 
 func approve(cur realm, tokenKey string, spender address, amount int64) {
-	checkErr(mustToken(tokenKey).RealmTeller(0, cur).Approve(0, cur, spender, amount))
+	tok := mustToken(tokenKey)
+	checkErr(tok.RealmTeller(0, cur).Approve(0, cur, spender, amount))
+	if amount == 0 && tok.Allowance(cur.Address(), spender) != 0 {
+		panic("funnel: allowance not cleared")
+	}
 }
 
 // assertNoNativeCoins rejects calls that carry native coins. Funnel only
@@ -366,10 +359,12 @@ func mustToken(key string) *grc20.Token {
 
 func record(r ZapRecord) {
 	switch r.Kind {
-	case "out":
+	case "out", "many":
 		totalExits++
 	case "rebalance":
 		totalRebalances++
+	case "dust":
+		totalDustReturns++
 	case "compound", "add":
 		totalCompounds++
 	default:

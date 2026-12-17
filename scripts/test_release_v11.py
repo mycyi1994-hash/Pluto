@@ -3,20 +3,20 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-import release_v10 as v
+import release_v11 as v
 
 
 class ReleaseTests(unittest.TestCase):
     def test_sources(self):
         mainnet = v.sources(v.FUNNEL)
         staging = v.sources(v.TARGETS['onyx'][2])
-        self.assertEqual(len(mainnet), 9)
+        self.assertEqual(len(mainnet), 12)
         self.assertFalse(any(name.endswith('_test.gno') for name in mainnet))
-        self.assertIn(b'/preview/funnel/v10', staging.pop('gnomod.toml'))
-        self.assertIn(b'/funnel/v10', mainnet.pop('gnomod.toml'))
+        self.assertIn(b'/funnel/v11', staging.pop('gnomod.toml'))
+        self.assertIn(b'/funnel/v11', mainnet.pop('gnomod.toml'))
         self.assertEqual(staging, mainnet)
         with self.assertRaises(ValueError):
-            v.sources(v.FUNNEL.replace('v10', 'v9'))
+            v.sources(v.FUNNEL.replace('v11', 'v9'))
 
     def test_changed_files(self):
         with TemporaryDirectory() as tmp, patch.object(v, 'SOURCES', Path(tmp)):
@@ -67,7 +67,7 @@ class ReleaseTests(unittest.TestCase):
         files = {'foo.gno': b'package funnel'}
         raw = {v.FUNNEL: b'foo.gno', v.FUNNEL + '/foo.gno': files['foo.gno'],
                v.FUNNEL + '.Address()': f'("{v.SPENDER}" .uverse.address)'.encode(),
-               v.FUNNEL + ':blocks?weights=1,4,1': b'Estimated swap'}
+               v.FUNNEL + ':blocks?weights=1,4,1': b'Estimated swap <gno-form exec="ZapInBlocks">'}
         with patch.object(v, 'query', lambda node, endpoint, data: raw[data]):
             v.check_live('node', v.FUNNEL, meta, files)
             for delta in [dict(creator='other'), dict(status='pending'), dict(max_deposit='999ugnot')]:
@@ -76,3 +76,10 @@ class ReleaseTests(unittest.TestCase):
             for name in raw:
                 with patch.dict(raw, {name: b'changed'}), self.assertRaises(ValueError):
                     v.check_live('node', v.FUNNEL, meta, files)
+
+    def test_unexpected_package_charge_stops_release(self):
+        with patch.object(v, 'query', side_effect=[b'""', b'"100ugnot"']):
+            v.check_charges('node')
+        for charge, price in [(b'"10000ugnot"', b'"100ugnot"'), (b'""', b'"150ugnot"')]:
+            with patch.object(v, 'query', side_effect=[charge, price]), self.assertRaises(ValueError):
+                v.check_charges('node')
