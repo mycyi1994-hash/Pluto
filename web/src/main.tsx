@@ -1,7 +1,6 @@
-import { TrackedStrategy } from './TrackedStrategy'
+import { Portfolio } from './Portfolio'
 import { preflight } from './preflight'
 import { repository } from './Release'
-import { PositionList } from './PositionCard'
 import { Dialog } from './Dialog'
 import { WalletDialog, AccountTrigger } from './AccountMenu'
 import { demoBuild } from './build'
@@ -12,9 +11,9 @@ import { Proof } from './Proof'
 import { ReviewPlan } from './ReviewPlan'
 import { reconcile, requiredNative } from './review'
 import { simulate, receipt as fetchReceipt, execution } from './simulate'
-import { Activity, useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import { Activity, useState, useEffect, useRef, useMemo, useEffectEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowRight, ArrowUpRight, Eye, ChevronDown, ShieldCheck, Undo2, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Eye, ChevronDown, ShieldCheck, X } from 'lucide-react'
 import '@fontsource-variable/manrope'
 import './style.css'
 import './portfolio.css'
@@ -27,22 +26,21 @@ import {
   Gno,
   readError,
   Holding,
-  manageCalls,
   Network,
   networks,
   previewV10,
   previewV11,
   onyxWallet,
-  exitManyCalls,
   Quote,
   sign,
   ttl,
   validID,
 } from './sdk'
 import { num } from './Assets'
-import { Metric, Slippage, Studio, useRead } from './Studio'
+import { Metric, Studio, useRead } from './Studio'
 import { fmt } from './math'
 export type Review = {
+  strategyId?: string
   title: string
   at: number
   calls: Call[]
@@ -182,7 +180,7 @@ function ReviewDialog({
             balance.
           </p>
         )}
-        {!demoBuild && r.calls.some((c) => c.value.func === 'Approve') && (
+        {!demoBuild && !r.readOnly && r.calls.some((c) => c.value.func === 'Approve') && (
           <p>Includes token or NFT approvals. Check every spender and limit in Adena.</p>
         )}
         {!demoBuild && q?.direct && (
@@ -244,45 +242,50 @@ function ReviewDialog({
     </Dialog>
   )
 }
+const startsInDemo = demoBuild || location.hash === '#demo'
+function pageFor(hash: string) {
+  return hash === '#proof'
+    ? 'Proof'
+    : hash === '#positions' || hash === '#demo'
+      ? 'Positions'
+      : 'Studio'
+}
 function App() {
   const [still, setStill] = useState(false)
   const [initial, setInitial] = useState(() => decodeStrategy(location.hash))
   const [network, change] = useState<Network>(
       initial?.network ?? (previewV10 || previewV11 ? 'Onyx' : 'Mainnet'),
     ),
-    [page, setPage] = useState(location.hash === '#proof' ? 'Proof' : 'Studio'),
+    [page, setPage] = useState(() => pageFor(location.hash)),
     [linkVersion, reloadLink] = useState(0),
-    [owner, setOwner] = useState(initial || demoBuild ? deployer : ''),
+    [owner, setOwner] = useState(startsInDemo ? deployer : ''),
+    [example, setExample] = useState(startsInDemo),
     [connected, auth] = useState(false),
     [walletModal, modal] = useState(false),
     [review, setReview] = useState<Review>(),
     [slip, setSlip] = useState(100),
     [epoch, bump] = useState(0),
-    [manual, setManual] = useState(''),
     [excluded, exclude] = useState<string[]>([]),
     [exitID, open] = useState(''),
     [receipt, receiptOf] = useState<{ hash: string; r: Review }>()
   const go = (next: string) => {
-    const proof = next === 'Proof'
-    if (proof !== (location.hash === '#proof')) {
-      history.pushState(null, '', location.pathname + location.search + (proof ? '#proof' : ''))
-    }
+    const hash = next === 'Proof' ? '#proof' : next === 'Positions' ? '#positions' : ''
+    if (location.hash !== hash)
+      history.pushState(null, '', location.pathname + location.search + hash)
     setPage(next)
   }
-  useEffect(() => {
-    const load = () => {
-      const strategy = decodeStrategy(location.hash)
-      if (document.querySelector('dialog[open]')) return
-      if (location.hash === '#proof') {
-        setPage('Proof')
-        return
-      }
-      if (!strategy) {
-        setPage((current) => (current === 'Proof' ? 'Studio' : current))
-        return
-      }
-      loadStrategy(strategy)
+  const onRoute = useEffectEvent(() => {
+    if (document.querySelector('dialog[open]')) return
+    const strategy = decodeStrategy(location.hash)
+    if (strategy) loadStrategy(strategy)
+    else {
+      // An external fragment must never replace a connected account.
+      if (location.hash === '#demo' && !owner) switchDemo('Mainnet')
+      setPage(pageFor(location.hash))
     }
+  })
+  useEffect(() => {
+    const load = () => onRoute()
     window.addEventListener('hashchange', load)
     return () => window.removeEventListener('hashchange', load)
   }, [])
@@ -290,7 +293,13 @@ function App() {
     if (!initial || !decodeStrategy(location.hash)) return
     history.replaceState(null, '', location.pathname + location.search)
   }, [initial])
-  const key = 'funnel-positions-' + network + '-' + owner
+  useEffect(() => {
+    if (page !== 'Positions') return
+    const hash = example && !demoBuild && network === 'Mainnet' ? '#demo' : '#positions'
+    if (location.hash !== hash)
+      history.replaceState(null, '', location.pathname + location.search + hash)
+  }, [page, example, network])
+  const key = 'funnel-positions-' + network + '-' + (example ? 'demo-' : '') + owner
   const { data: confirmed, error: receiptError } = useRead(
     async (sig) => {
       const tx = await fetchReceipt(network, receipt!.hash, sig)
@@ -305,7 +314,9 @@ function App() {
     0,
     !!receipt,
   )
-  const [tracked, track] = useState<string[]>([])
+  const [saved, setSaved] = useState<{ key: string; ids: string[] }>({ key: '', ids: [] })
+  const tracked = saved.key === key ? saved.ids : []
+  const track = (ids: string[]) => setSaved({ key, ids })
   useEffect(() => {
     try {
       track((JSON.parse(localStorage.getItem(key) || '[]') as string[]).filter(validID))
@@ -320,7 +331,6 @@ function App() {
     const ids = [...new Set([id, ...tracked])]
     track(ids)
     exclude(excluded.filter((a) => a !== id))
-    setManual('')
     open(exit ? id : '')
     go('Positions')
     try {
@@ -349,7 +359,9 @@ function App() {
     (sig) => new Gno(network, sig).wallet(owner),
     [network, owner, epoch].join('/'),
     0,
-    !!owner && page !== 'Proof',
+    !!owner &&
+      page !== 'Proof' &&
+      !(page === 'Positions' && example && !demoBuild && network === 'Mainnet' && !walletModal),
   )
   const scope = [key, epoch, page, connected, walletModal, slip, !!review].join('/')
   const current = useRef(scope)
@@ -383,88 +395,44 @@ function App() {
   const ids = [...new Set([...tracked, ...(account?.ids || [])])].filter(
     (i) => !excluded.includes(i),
   )
-  const bookKey = [key, epoch].join('/')
-  const [holdings, setHoldings] = useState<{ key: string; items: Record<string, Holding> }>({
-    key: '',
-    items: {},
-  })
-  const report = useCallback(
-    (p: Holding) => {
-      setHoldings((old) => ({
-        key: bookKey,
-        items: { ...(old.key === bookKey ? old.items : {}), [p.id]: p },
-      }))
-    },
-    [bookKey],
-  )
-  const mine =
-    holdings.key === bookKey && owner
-      ? ids.map((id) => holdings.items[id]).filter((p) => p && p.owner === owner)
-      : []
-  const [group, setGroup] = useState<string[]>([]),
-    [batchError, batchFail] = useState(''),
-    [loading, working] = useState(false)
-  useEffect(() => {
-    setGroup([])
-    batchFail('')
-  }, [key, epoch])
-  const batch = async (action: 'ZapOut' | 'Compound') => {
-    if (!wallet) return
-    const at = Date.now()
-    working(true)
-    batchFail('')
-    try {
-      const api = new Gno(network)
-      const positions = await Promise.all(group.map((id) => api.position(id)))
-      const calls =
-        action === 'ZapOut' && wallet.version === 'v11' && positions.length > 1
-          ? exitManyCalls(positions, wallet, 0, slip, at)
-          : positions.flatMap((p) =>
-              manageCalls(
-                p,
-                wallet,
-                action,
-                { slip, input: 0, amount: 0n, range: 1000, weights: [100] },
-                at,
-              ),
-            )
-      props.review({
-        title: action === 'ZapOut' ? 'Exit to wugnot' : 'Reinvest fees',
-        at,
-        gas: 0.28 * group.length,
-        calls,
-        detail:
-          'NFTs ' +
-          group.map((i) => '#' + i).join(', ') +
-          ' · ' +
-          slip / 100 +
-          '% tolerance · All calls succeed or revert together.',
-      })
-    } catch (e) {
-      batchFail(readError(e))
-    } finally {
-      working(false)
-    }
-  }
   const home = networks[network].home
   const showProof = () => go('Proof')
   const switchDemo = (next: Network) => {
     change(next)
+    setExample(true)
     setOwner(deployer)
-    setManual('')
     auth(false)
     receiptOf(undefined)
     refresh()
+  }
+  const toggleDemo = () => {
+    if (example) {
+      auth(false)
+      setExample(false)
+      setOwner('')
+      receiptOf(undefined)
+      refresh()
+    } else {
+      switchDemo('Mainnet')
+      go('Positions')
+    }
   }
   function loadStrategy(strategy: StrategyData) {
     setReview(undefined)
     setInitial(strategy)
     reloadLink((n) => n + 1)
-    switchDemo(strategy.network)
+    if (strategy.network !== network) {
+      if (example) switchDemo(strategy.network)
+      else {
+        change(strategy.network)
+        auth(false)
+        setOwner('')
+        receiptOf(undefined)
+      }
+    }
     setSlip(100)
     go('Studio')
   }
-  const example = !connected && owner === deployer
   return (
     <>
       {page === 'Studio' && <Waves />}
@@ -499,14 +467,18 @@ function App() {
                     change(e.target.value as Network)
                     receiptOf(undefined)
                     auth(false)
-                    setOwner(demoBuild ? deployer : '')
+                    setOwner(example ? deployer : '')
                   }}
                 >
                   <option>Mainnet</option>
                   <option>Onyx</option>
                 </select>
               </div>
-              <AccountTrigger {...{ owner, connected }} onClick={props.connect} />
+              <AccountTrigger
+                {...{ owner, connected, example }}
+                onDemo={toggleDemo}
+                onClick={props.connect}
+              />
             </div>
           )}
         </div>
@@ -544,9 +516,6 @@ function App() {
               <>
                 <p>
                   {receipt.r.previous ? 'From #' + receipt.r.previous.id + ' · ' : ''}
-                  {confirmed.ids.length
-                    ? 'Minted ' + confirmed.ids.map((x) => '#' + x).join(', ') + ' · '
-                    : ''}
                   {num(confirmed.gas)} gas used
                 </p>
                 {receipt.r.quote && confirmed.single && (
@@ -556,6 +525,9 @@ function App() {
                 )}
                 <details>
                   <summary>Chain result</summary>
+                  {confirmed.ids.length > 0 && (
+                    <p>Minted {confirmed.ids.map((x) => '#' + x).join(', ')}</p>
+                  )}
                   <pre>{confirmed.output.trim().replace(/\n{2,}/g, '\n')}</pre>
                 </details>
                 <button className="link" onClick={() => go('Positions')}>
@@ -575,159 +547,37 @@ function App() {
             loadStrategy={loadStrategy}
             proof={showProof}
             {...props}
-            demo={() => switchDemo('Onyx')}
+            demo={() => switchDemo(network)}
+            sample={example && !demoBuild && network === 'Mainnet'}
+            positions={() => go('Positions')}
             openID={(id) => add(id, true)}
           />
         </Activity>
         {page === 'Studio' ? null : page === 'Proof' ? (
           <Proof copy={() => loadStrategy(exampleStrategy)} />
         ) : page === 'Positions' ? (
-          <div className="portfolio-page">
-            <TrackedStrategy
-              key={key}
-              {...{ network, owner, epoch, add, refresh, example, manual }}
-              edit={setManual}
-              proof={showProof}
-              selectDemo={switchDemo}
-            />
-            {error && (
-              <div role="alert" className="warning row wrap">
-                Could not load address balances.{' '}
-                <button className="outline" onClick={refresh}>
-                  Retry
-                </button>
-              </div>
-            )}
-            {!ids.length && !excluded.length && (
-              <section className="empty-positions">
-                <h2>{props.loadingWallet ? 'Looking for positions…' : 'No positions tracked'}</h2>
-                {!props.loadingWallet && (
-                  <>
-                    <p>Look up a GnoSwap NFT or view a wallet to check liquidity and fees.</p>
-                    <button className="outline" onClick={props.connect}>
-                      {demoBuild
-                        ? 'View address'
-                        : owner
-                          ? 'Change wallet'
-                          : 'Connect or view a wallet'}
-                    </button>
-                  </>
-                )}
-              </section>
-            )}
-            {mine.length > 1 && (
-              <section className="card batch totals">
-                <div>
-                  <small>Owned positions in range</small>
-                  <strong>
-                    {mine.filter((p) => p.tick >= p.lo && p.tick < p.hi).length} / {mine.length}
-                  </strong>
-                </div>
-                <div>
-                  <small>Principal at pool price</small>
-                  <strong>
-                    ≈{' '}
-                    {num(
-                      mine.reduce((sum, p) => sum + (Number(p.x) * p.price + Number(p.y)) / 1e6, 0),
-                      5,
-                    )}{' '}
-                    GNS
-                  </strong>
-                </div>
-                <div>
-                  <small>Unclaimed fees</small>
-                  <strong>
-                    ≈{' '}
-                    {num(
-                      mine.reduce(
-                        (sum, p) => sum + (Number(p.f0) * p.price + Number(p.f1)) / 1e6,
-                        0,
-                      ),
-                      6,
-                    )}{' '}
-                    GNS
-                  </strong>
-                </div>
-                <small>
-                  Loaded positions for this address only. Excludes rewards, swap fees and gas.
-                </small>
-              </section>
-            )}
-            {wallet && mine.length > 1 && (
-              <details className="card batch">
-                <summary>Manage together</summary>
-                <p>
-                  Choose up to {wallet.version === 'v11' ? 'nine' : 'five'} active NFTs owned by
-                  this address.
-                </p>
-                <div className="controls wrap">
-                  {mine.map(({ id: i }) => (
-                    <button
-                      key={i}
-                      className="outline"
-                      disabled={
-                        loading ||
-                        (!group.includes(i) && group.length >= (wallet.version === 'v11' ? 9 : 5))
-                      }
-                      aria-pressed={group.includes(i)}
-                      onClick={() =>
-                        setGroup(group.includes(i) ? group.filter((x) => x !== i) : [...group, i])
-                      }
-                    >
-                      #{i}
-                    </button>
-                  ))}
-                </div>
-                <Slippage {...{ slip, setSlip }} />
-                <div className="controls wrap">
-                  <button
-                    className="outline"
-                    disabled={loading || !group.length || group.length > 5}
-                    onClick={() => batch('Compound')}
-                  >
-                    Compound selected
-                  </button>
-                  <button
-                    className="outline"
-                    disabled={loading || !group.length}
-                    onClick={() => batch('ZapOut')}
-                  >
-                    Exit selected to wugnot
-                  </button>
-                </div>
-                {batchError && <p className="warning">{batchError}</p>}
-              </details>
-            )}
-            <PositionList
-              key={'list-' + key}
-              {...{ ids, props, report, exitID }}
-              viewer={owner}
-              remove={(id) => {
-                setGroup(group.filter((x) => x !== id))
-                exclude([...excluded, id])
-                const rest = tracked.filter((x) => x !== id)
-                track(rest)
-                try {
-                  localStorage.setItem(key, JSON.stringify(rest))
-                } catch {}
-              }}
-            />
-            {excluded.length > 0 && (
-              <div className="undo-position" role="status">
-                Position #{excluded.at(-1)} hidden
-                <button
-                  onClick={() => {
-                    const id = excluded.at(-1)!
-                    if (account?.ids.includes(id)) exclude(excluded.slice(0, -1))
-                    else add(id)
-                  }}
-                >
-                  <Undo2 size={16} />
-                  Undo
-                </button>
-              </div>
-            )}
-          </div>
+          <Portfolio
+            key={key}
+            {...{ owner, example, props, ids, exitID, add, excluded }}
+            studio={() => go('Studio')}
+            proof={showProof}
+            copy={loadStrategy}
+            demo={toggleDemo}
+            selectDemo={switchDemo}
+            remove={(id) => {
+              exclude([...excluded, id])
+              const rest = tracked.filter((x) => x !== id)
+              track(rest)
+              try {
+                localStorage.setItem(key, JSON.stringify(rest))
+              } catch {}
+            }}
+            undo={() => {
+              const id = excluded.at(-1)!
+              if (account?.ids.includes(id)) exclude(excluded.slice(0, -1))
+              else add(id)
+            }}
+          />
         ) : (
           <Pools {...{ network, epoch, refresh }} />
         )}
@@ -771,7 +621,7 @@ function App() {
         <WalletDialog
           network={network}
           close={() => modal(false)}
-          {...{ owner, connected, account, error, refresh }}
+          {...{ owner, connected, account, error, refresh, example }}
           positions={() => {
             modal(false)
             go('Positions')
@@ -779,6 +629,7 @@ function App() {
           choose={(a, isWallet) => {
             modal(false)
             receiptOf(undefined)
+            setExample(demoBuild && a === deployer && !isWallet)
             setOwner(a)
             auth(!demoBuild && isWallet)
             refresh()

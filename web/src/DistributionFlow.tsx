@@ -11,6 +11,7 @@ type Props = {
   input: number
   active: number | null
   linked?: number[]
+  single?: boolean
   onActive: (i: number | null) => void
 }
 
@@ -55,7 +56,15 @@ function ribbons(weights: number[], amount: bigint, input: number) {
   })
 }
 
-export function DistributionFlow({ weights, amount, input, active, linked = [], onActive }: Props) {
+export function DistributionFlow({
+  weights,
+  amount,
+  input,
+  active,
+  linked = [],
+  single = false,
+  onActive,
+}: Props) {
   const id = useId()
   const branches = useMemo(() => ribbons(weights, amount, input), [weights, amount, input])
   const selected = branches.find((r) => r.index === active)
@@ -64,15 +73,15 @@ export function DistributionFlow({ weights, amount, input, active, linked = [], 
   return (
     <div className="distribution-flow">
       <div className="distribution-head">
-        <span>You receive</span>
-        <strong>
-          {count} NFT position{count === 1 ? '' : 's'}
-        </strong>
+        <strong>{single ? '1 LP position' : '1 LP strategy'}</strong>
+        <span>
+          {count} price range{count === 1 ? '' : 's'} · 1 transaction
+        </span>
       </div>
       <div
         className="distribution-map"
         role="group"
-        aria-label="Inspect NFT allocations"
+        aria-label="Inspect price range allocations"
         data-density={count > 5 ? 'high' : count > 3 ? 'medium' : 'low'}
         onPointerLeave={(event) => {
           if (event.pointerType === 'touch') return

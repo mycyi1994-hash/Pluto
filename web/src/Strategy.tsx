@@ -149,7 +149,7 @@ export function Strategy({ data, onApply }: { data: StrategyData; onApply: (s: S
             </div>
             <p>
               {hash
-                ? 'Links include your amount, token, network, range and weights. Saved and shared strategies open in read-only mode without sharing your wallet address.'
+                ? 'Links include the amount, token, network, range and weights. Your wallet address and approvals stay private.'
                 : !data.amount
                   ? 'Enter a positive amount with up to six decimal places to save or share.'
                   : 'Draw at least one block to save or share this strategy.'}

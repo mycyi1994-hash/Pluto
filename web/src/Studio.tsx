@@ -605,6 +605,8 @@ export function Studio(
     loadStrategy: (data: StrategyData) => void
     openID: (id: string) => void
     demo: () => void
+    positions: () => void
+    sample: boolean
     proof: () => void
   },
 ) {
@@ -693,7 +695,7 @@ export function Studio(
       )
     : 0
   const historyOnly = demoBuild && !live && !!base.error && network === 'Mainnet'
-  const demoPlan = demoBuild && network === 'Mainnet' && props.watch
+  const demoPlan = network === 'Mainnet' && props.watch
   const preview = () => {
     if (historyOnly) return props.proof()
     if (!wallet && props.walletError) return refresh()
@@ -710,8 +712,10 @@ export function Studio(
           ' ' +
           labels[input] +
           ' → ' +
+          (single ? '1 LP position' : '1 LP strategy') +
+          ' · ' +
           q.rows.length +
-          (q.rows.length === 1 ? ' NFT · ' : ' NFTs · ') +
+          (q.rows.length === 1 ? ' range · ' : ' ranges · ') +
           (q.direct ? 'GnoSwap direct' : 'Funnel ' + networks[network].version) +
           ' · ' +
           slip / 100 +
@@ -769,6 +773,7 @@ export function Studio(
       <div className="workspace">
         {!exit && (
           <MobileTicket
+            single={single}
             target={ticket}
             count={s.weights.filter(Boolean).length}
             amount={amount ? fmt(amount) + ' ' + labels[input] : 'Set amount'}
@@ -814,22 +819,40 @@ export function Studio(
           {settings && <Slippage {...{ slip, setSlip }} />}
           {exit ? (
             <>
-              <div className="amount">
-                <label htmlFor="id">Position ID</label>
-                <input
-                  id="id"
-                  inputMode="numeric"
-                  value={id}
-                  placeholder="NFT #"
-                  onChange={(e) => setID(e.target.value)}
-                />
+              <div className="withdraw-entry">
+                <Layers3 size={30} />
+                <h2>Withdraw liquidity</h2>
+                <p>Choose a strategy in Positions to withdraw all its active ranges together.</p>
+                <button className="primary" onClick={props.positions}>
+                  View positions <ArrowRight size={18} />
+                </button>
               </div>
-              <p>
-                Inspect your position, select an output token and review the swap before exiting.
-              </p>
-              <button className="primary" disabled={!validID(id)} onClick={() => props.openID(id)}>
-                Review position <ArrowRight size={18} />
-              </button>
+              {!props.sample && (
+                <details className="withdraw-manual">
+                  <summary>Find by NFT ID</summary>
+                  <div className="amount">
+                    <label htmlFor="id">Position ID</label>
+                    <input
+                      id="id"
+                      inputMode="numeric"
+                      value={id}
+                      placeholder="NFT #"
+                      onChange={(e) => setID(e.target.value)}
+                    />
+                  </div>
+                  <p>
+                    Inspect your position, select an output token and review the swap before
+                    exiting.
+                  </p>
+                  <button
+                    className="primary"
+                    disabled={!validID(id)}
+                    onClick={() => props.openID(id)}
+                  >
+                    Review position <ArrowRight size={18} />
+                  </button>
+                </details>
+              )}
             </>
           ) : (
             <>
@@ -844,6 +867,7 @@ export function Studio(
               />
               <div className="distribution-shell">
                 <DistributionFlow
+                  single={single}
                   weights={execution}
                   amount={amount}
                   input={input}
@@ -960,18 +984,8 @@ export function Studio(
                 )}
               </button>
               {!wallet && !props.watch && !demoBuild && (
-                <button
-                  className="link demo"
-                  onClick={() => {
-                    setValue('2')
-                    setInput(0)
-                    setRange(1000)
-                    setWeights(preset('Curve', 16))
-                    one(true)
-                    props.demo()
-                  }}
-                >
-                  Try a read-only Onyx demo <ArrowRight size={14} />
+                <button className="link demo" onClick={props.demo}>
+                  Preview in demo mode <ArrowRight size={14} />
                 </button>
               )}
               <div className="row footnote">

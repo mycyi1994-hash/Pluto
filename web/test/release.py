@@ -1,4 +1,4 @@
-"""Release gate for a local candidate or the published, anonymous read-only Site."""
+"""Release gate for a local candidate or the published wallet app in an anonymous session."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 from playwright.sync_api import expect, sync_playwright
 
 WEB = Path(__file__).resolve().parents[1]
-DIST = WEB / "dist-demo"
+DIST = WEB / "dist"
 PUBLIC = "https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/"
 GITHUB = "https://github.com/mycyi1994-hash/Pluto.git"
 BRANCH = "claude/practical-lamport-gg6elw"
@@ -96,6 +96,18 @@ def exercise(browser, base, width):
     expect(page.locator(".footnote")).to_contain_text("Funnel v11 · ZapInBlocks")
     expect(page.locator(".column")).to_have_count(16)
     expect(page.locator(".distribution-ranges button")).to_have_count(9)
+    expect(page.locator("header .wallet")).to_have_text("Connect Wallet")
+    expect(page.locator("header .demo-toggle")).to_have_text("Try Demo")
+    check("fresh session")
+    page.locator("header .demo-toggle").click()
+    expect(page.locator(".demo-strategy")).to_have_count(3)
+    page.locator(".demo-withdraw").first.click()
+    button("Confirm simulation").click()
+    expect(page.locator(".demo-preview")).to_contain_text("No funds moved")
+    button("Done").click()
+    button("Reset demo").click()
+    check("sample portfolio")
+    button("Studio").click()
     expect(button("Review mainnet quote")).to_be_enabled()
     assert page.locator(".editor").evaluate("""el => {
         const rect = sel => el.querySelector(sel).getBoundingClientRect()
@@ -109,7 +121,12 @@ def exercise(browser, base, width):
     button("Review mainnet quote").click()
     dialog=page.locator("dialog[open]")
     expect(dialog).to_contain_text("Funnel v11")
-    expect(dialog.locator(".review-flow")).to_contain_text("9 new NFTs")
+    expect(dialog.locator(".review-flow")).to_contain_text("9 ranges · 1 transaction")
+    assert "NFT" not in dialog.inner_text()
+    transaction = dialog.locator(".review-folds > details").first
+    transaction.locator("summary").first.click()
+    expect(transaction).to_contain_text("9 new NFTs")
+    transaction.locator("summary").first.click()
     expect(dialog).to_contain_text(re.compile("Simulation passed|cannot cover the network storage deposit|GNOT short for simulation"))
     dialog.locator(".review-folds > details").last.locator("summary").click()
     expect(dialog.locator(".review-folds")).to_contain_text("14,33,60,88,100,88,60,33,14")
@@ -122,7 +139,7 @@ def exercise(browser, base, width):
     expect(page.locator(".column")).to_have_count(16)
     button("Simulate only").click()
     expect(dialog).to_contain_text("Simulation passed")
-    expect(dialog).to_contain_text("9 new NFTs")
+    expect(dialog.locator(".review-flow")).to_contain_text("9 ranges · 1 transaction")
     check("Onyx simulation")
     button("Close").click()
     button("Proof").click()
@@ -135,14 +152,31 @@ def exercise(browser, base, width):
     expect(page.locator("#amount")).to_have_value("0.1")
     expect(page.locator(".column")).to_have_count(3)
     button("Review mainnet quote").click()
-    expect(dialog.locator(".review-flow")).to_contain_text("3 new NFTs")
+    expect(dialog.locator(".review-flow")).to_contain_text("3 ranges · 1 transaction")
     expect(dialog).to_contain_text(re.compile("Simulation passed|cannot cover the network storage deposit|GNOT short for simulation"))
     button("Close").click()
+    button("Exit demo").click()
     button("Positions").click()
-    button("View strategy #1").click()
-    expect(page.locator(".strategy-result")).to_contain_text("0 open · 3 closed")
-    expect(page.locator(".strategy-nfts li")).to_have_count(3)
+    expect(page.locator(".portfolio-welcome")).to_be_visible()
+    expect(page.locator(".demo-portfolio")).to_have_count(0)
+    page.locator("header .wallet").click()
+    expect(button("Connect Adena")).to_be_visible()
+    page.get_by_label("Public address", exact=True).fill(V11.split("/")[2])
+    button("View positions").click()
+    expect(page.locator(".sc-status").first).to_have_attribute("data-state","closed")
+    expect(page.locator(".demo-portfolio")).to_have_count(0)
+    expect(page.locator(".sc-nfts")).not_to_be_visible()
+    page.locator(".sc-details > summary").first.click()
+    expect(page.locator(".sc-nfts li")).to_have_count(3)
+    expect(page.locator(".closed-nft")).to_have_count(3)
+    expect(page.locator("header .wallet")).to_contain_text("Read only")
     check("Strategy #1")
+    page.goto(base+"#demo")
+    page.reload()
+    expect(page.locator(".demo-strategy")).to_have_count(3)
+    check("direct demo")
+    button("Exit demo").click()
+    expect(page.locator(".portfolio-welcome")).to_be_visible()
     page.goto(base+"#strategy=0.1000.20-80-20")
     expect(page.get_by_label("Network",exact=True)).to_have_value("Onyx")
     expect(page.locator("#amount")).to_have_value("2")
@@ -177,10 +211,9 @@ if __name__ == "__main__":
     args=parser.parse_args()
     if args.published:
         verify_source()
-        subprocess.run(["npm","run","build:demo"],check=True,cwd=WEB)
+        subprocess.run(["npm","run","build"],check=True,cwd=WEB)
         run(PUBLIC)
         verify_source()
     else:
-        subprocess.run(["node","test/check-demo.mjs"],check=True,cwd=WEB)
         with candidate() as root:
             run(root)

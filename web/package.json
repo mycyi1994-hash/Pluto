@@ -20,7 +20,7 @@
     "test:live:v9": "node --import tsx test/live.ts",
     "test:demo:rpc": "npm run test:mainnet -- --demo-policy && npm run test:live:v11",
     "benchmark:depth": "node --import tsx test/depthBenchmark.ts",
-    "verify:candidate": "npm test && npm run build:demo && python3 test/browser.py --demo && npm run test:demo:rpc && python3 -u test/release.py",
+    "verify:candidate": "npm test && npm run build && npm run build:demo && python3 test/browser.py && python3 test/browser.py --demo && python3 test/strategy_browser.py && npm run test:demo:rpc && python3 -u test/release.py",
     "verify:release": "npm run test:demo:rpc && python3 -u test/release.py --published"
   },
   "dependencies": {

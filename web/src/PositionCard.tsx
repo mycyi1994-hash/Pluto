@@ -118,7 +118,7 @@ function FeeCheck({ fees, gas }: { fees: number; gas: number }) {
   )
 }
 
-type PositionState = 'open' | 'closed' | 'checking' | 'unavailable'
+type PositionState = 'other' | 'open' | 'closed' | 'checking' | 'unavailable'
 type ListProps = {
   ids: string[]
   viewer: string
@@ -134,8 +134,11 @@ export function PositionList({ ids, viewer, props, exitID, report, remove }: Lis
     update((previous) => (previous[id] === state ? previous : { ...previous, [id]: state }))
   }, [])
   const open = ids.filter((id) => states[id] === 'open')
+  const other = ids.filter((id) => states[id] === 'other')
   const history = ids.filter((id) => states[id] === 'closed')
-  const rest = ids.filter((id) => states[id] !== 'open' && states[id] !== 'closed')
+  const rest = ids.filter(
+    (id) => states[id] !== 'open' && states[id] !== 'closed' && states[id] !== 'other',
+  )
   const card = (id: string) => (
     <PositionCard
       key={id + '/' + (id === exitID)}
@@ -158,11 +161,16 @@ export function PositionList({ ids, viewer, props, exitID, report, remove }: Lis
         ),
         ...open.map(card),
         ...rest.map(card),
+        other.length > 0 && (
+          <h2 className="portfolio-section" key="other">
+            Other owners
+          </h2>
+        ),
+        ...other.map(card),
         history.length > 0 && (
           <h2 className="portfolio-section history-caption" key="history">
             <History size={18} />
             History <span>{history.length}</span>
-            {!open.length && !rest.length && <small>No open positions</small>}
           </h2>
         ),
         ...history.map(card),
@@ -200,9 +208,17 @@ function PositionCard({
   useEffect(() => {
     status(
       id,
-      p ? 'open' : error === 'Closed position' ? 'closed' : error ? 'unavailable' : 'checking',
+      p
+        ? viewer && p.owner !== viewer
+          ? 'other'
+          : 'open'
+        : error === 'Closed position'
+          ? 'closed'
+          : error
+            ? 'unavailable'
+            : 'checking',
     )
-  }, [status, id, p, error])
+  }, [status, id, viewer, p, error])
   useEffect(() => {
     if (p) report(p)
   }, [p, report])

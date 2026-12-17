@@ -6,7 +6,9 @@
 
 A fresh Studio tab opens on Mainnet in Blocks mode. The editor starts with a 16-block curve, 0.1 wugnot and a ±10% band. The receipt shows nine v11 ranges. Open Proof and choose **Copy to Studio** to quote the original three-range 1 ∶ 4 ∶ 1 strategy instead. This action copies the recipe only. The three original NFTs have no liquidity left. Changes to price and liquidity affect the new quote.
 
-The read-only demo watches the public deployment wallet. Select **Review mainnet quote** to inspect live amounts and the simulation fee budget. The observed 4.564 GNOT storage deposit is specific to the original three-range entry. An account with insufficient funds can still get a quote. **Preview on Onyx** copies the allocation to the testnet. Select **Simulate only** there for an unsigned check. Without RPC access, the chart uses dated reference prices and Proof still shows recorded transactions. Choose **Try Onyx position #51** to preview management on the testnet while it remains open. The normal build starts without a connected wallet.
+The [hosted app](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/) starts disconnected. **Connect Wallet** lets you connect Adena or view a public address. **Try Demo** opens [three sample strategies](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#demo) with local withdrawal previews. The sample balances use a fixed price and reset on reload. **Exit demo** clears the demo session.
+
+In demo mode, Studio uses the public deployment wallet for quotes. Select **Review mainnet quote** to inspect live amounts and the simulation fee budget. The observed 4.564 GNOT storage deposit is specific to the original three-range entry. An account with insufficient funds can still get a quote. **Preview on Onyx** copies the allocation to the testnet. Select **Simulate only** there for an unsigned check. Without RPC access, the chart uses dated reference prices and Proof still shows recorded transactions. Choose **Try Onyx position #51** to preview management on the testnet while it remains open. The normal build starts without a connected wallet.
 
 Run Node 24 from this directory.
 
@@ -15,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. For a no-wallet walkthrough choose **Try a read-only Onyx demo** and then **Simulate only**. The app reads the public deployment wallet. No signing control is available in this mode. Try **Positions** to compare the current and proposed ranges for Onyx #51 while that position remains active.
+Open the URL printed by Vite. In **Try Demo**, choose **Simulate withdrawal** and review the payout in either asset. You can close a sample strategy, undo all simulated withdrawals with **Reset demo**, or open Studio to adjust your own allocation.
 
 To connect a wallet, select the matching chain in Adena and in Studio. Review the exact token amounts, approvals, slippage limit, gas and NFT recipient in both places. This software is experimental and unaudited. Try Onyx first.
 
@@ -82,7 +84,7 @@ The offline browser suite covers the editor, navigation, positions, accessibilit
 
 Run with Node 24, the lockfile dependencies and Playwright Chromium installed. The commands make public queries and never request a key.
 
-- `npm run verify:candidate` runs the unit suite, builds the read-only demo, checks five viewport widths offline and exercises both networks with live RPC in the SDK and Chromium. Only the explicit mainnet storage rejection for the demo account is accepted as a limited result. The Onyx simulation must succeed.
+- `npm run verify:candidate` runs the unit suite, builds the wallet app and the standalone read-only demo, checks five viewport widths and simulated wallet requests offline and exercises both networks with live RPC in the SDK and Chromium. Only the explicit mainnet storage rejection for the demo account is accepted as a limited result. The Onyx simulation must succeed.
 - `npm run verify:release` checks the public network fixtures, requires a clean checkout at GitHub main containing the development branch, rebuilds and compares every file by SHA-256 against the anonymous production URL. Chromium then verifies the deployed version at 390 and 1440 pixels with no wallet calls. The source is checked again at the end. A mismatch or unexpected failure exits nonzero.
 - `npm run benchmark:depth` measures cold charts and narrower views against live data. The display cache never supplies prices for orders.
 - [Cross-realm tests](../docs/REALM_TEST.md) run with Gno 1.9.0. [Deployment verification](../docs/V11.md) checks the pinned code and historical transactions independently.
@@ -91,9 +93,13 @@ For read-only hosting, serve `dist-demo/` at the root of an HTTPS origin. RPC re
 
 ## Share and reproduce
 
-Choose **Strategy** to save up to ten allocations locally or copy a link. The fragment `#strategy=v2.Mainnet.100000.0.1000.20-80-20` preserves the network, budget in integer micro-units, input token, price band in basis points and relative weights. The amount is visible to the recipient. Legacy links such as `#strategy=0.1000.20-80-20` restore the original Onyx watch mode with a budget of 2. Links open read-only with a fresh quote and do not carry wallet information, slippage approval or signatures.
+Choose **Strategy** to save up to ten allocations locally or copy a link. The fragment `#strategy=v2.Mainnet.100000.0.1000.20-80-20` preserves the network, budget in integer micro-units, input token, price band in basis points and relative weights. The amount is visible to the recipient. Legacy links such as `#strategy=0.1000.20-80-20` restore the original Onyx strategy with a budget of 2. Opening a shared strategy in a new tab starts disconnected in the regular build. No wallet information, approvals or signatures travel with a link.
 
-Use **Positions → Find positions → Strategy** with a v11 ID to load its original NFT list and current state. Use **Hide** to take an item off the local list, or **Undo** to show it again. Neither action moves funds. A failed read is labelled unavailable. This browser remembers the strategy ID and last observed position amounts, unclaimed fees and range status, scoped to the network, version, viewer and NFT. Deltas are changes between observations and can include deposits and withdrawals.
+**Positions** reads the address’s Funnel history on v11 and v9. It checks v11 strategy records in pages of 12 and groups matching ranges automatically. Use **Load older strategies** for earlier entries. This is a mint history. Transfers to your address and positions opened outside Funnel may require **Find positions** with a strategy or NFT ID. Individual ranges appear under **Details**. A failed read is labelled unavailable.
+
+**Withdraw all** verifies ownership, current liquidity and price again. It requests the necessary approvals and one `ZapOutMany` call in a single wallet transaction. A strategy with just one remaining position uses `ZapOut`. Changed or unverified ranges block group withdrawal. The review shows estimated payout, costs, and individual calls. Confirm only after reviewing the wallet request.
+
+**Hide** removes a standalone position from the local view. **Undo** restores it. Neither action moves funds. The browser remembers last observed amounts, fees and range status, scoped to the network, version, viewer and NFT. Deltas between observations can include deposits or withdrawals.
 
 **Breakdown** opens on the range containing the current tick when one is funded there. Select another bar to inspect its budget and token amounts. **All amounts** lists the funded ranges. With **Single range**, the range and token mix appear directly. Deposit weights describe the share of the original budget. Token percentages describe the value at the pool's spot price.
 
@@ -103,7 +109,7 @@ Run `npm run benchmark` for four public Onyx simulations. The script stops if th
 
 **Pools** shows the current price, pool balances and depth of the supported wugnot / GNS pool. Move across the bars or use the arrow keys to inspect liquidity. The app batches read-only queries and falls back to individual reads on GET-only gateways. Depth plots share results for 30 seconds. Refresh bypasses the chart cache. Quotes and transaction checks never use it.
 
-**Positions** lists principal, fees, range and token composition before loading management estimates. Choose **Manage** to compare the current and proposed ranges on a shared tick scale, check fee value against estimated gas, add funds or see the estimated principal payout. Gas estimates are in GNOT. For the comparison, 1 wugnot represents 1 GNOT. The Studio exit shortcut opens the exit controls directly.
+**Positions** lists principal, fees, range and token composition before loading management estimates. Choose **Manage** to compare the current and proposed ranges on a shared tick scale, check fee value against estimated gas, add funds or see the estimated principal payout. Gas estimates are in GNOT. For the comparison, 1 wugnot represents 1 GNOT. The Studio exit shortcut opens Positions. Individual NFT lookup is also available.
 
 **Proof** shows the two v11 strategy transactions and compares them and the six historical v9 transactions with public mainnet RPC responses. Block height, returned values, transaction hash and gas are checked. The quote values were recorded off-chain. Unavailable responses remain unverified.
 
@@ -111,4 +117,4 @@ Open the address in the header to check balances, copy the address, switch the a
 
 ## Read-only distribution
 
-Run `npm run build:demo` and serve `dist-demo/`. This build starts in Mainnet watch mode, omits the connection and signing paths and checks emitted scripts for wallet and broadcast APIs. Test the artifact using `python test/browser.py --demo` with Playwright and Chromium. The ordinary `npm run build` output in `dist/` is for local use and includes Adena. Keep these directories separate.
+Run `npm run build:demo` and serve `dist-demo/`. This build starts in Mainnet watch mode, omits the connection and signing paths and checks emitted scripts for wallet and broadcast APIs. Test the artifact using `python test/browser.py --demo` with Playwright and Chromium. The hosted app runs the regular `npm run build` output in `dist/` and includes Adena. Keep these directories separate.

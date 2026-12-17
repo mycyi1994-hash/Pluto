@@ -80,6 +80,14 @@ def watch_only(p, network='Mainnet'):
     expect(p.locator('.wallet')).to_contain_text('g1rpcq…8wx8')
 
 
+def disconnected(p, network='Mainnet'):
+    expect(p.get_by_label('Network', exact=True)).to_have_value(network)
+    expect(p.locator('header .wallet')).to_have_text('Connect Wallet')
+    expect(p.locator('header .demo-toggle')).to_have_text('Try Demo')
+    expect(p.locator('header .demo-account')).to_have_count(0)
+    assert p.evaluate('window.adenaReads') == 0
+
+
 def weights(p):
     return p.locator('.column').evaluate_all("els => els.map(el => el.getAttribute('aria-valuenow'))")
 
@@ -104,6 +112,8 @@ def strategy(p, url, demo):
     p.locator('.strategy-open').click()
     dialog.get_by_text('Load', exact=True).click()
     expect(dialog).to_have_count(0)
+    if not demo:
+        disconnected(p)
     assert weights(p) == drawn
     expect(p.get_by_label('Deposit asset')).to_have_value('1')
     expect(p.locator('#amount')).to_have_value('1.012345')
@@ -123,7 +133,10 @@ def shared_links(p, url, link, drawn, demo):
         p.locator('.studio-intro').wait_for()
         if valid:
             p.locator('.column').first.wait_for()
-            watch_only(p, 'Mainnet')
+            if demo:
+                watch_only(p)
+            else:
+                disconnected(p)
             assert weights(p) == drawn
             expect(p.get_by_label('Deposit asset')).to_have_value('1')
             expect(p.locator('#amount')).to_have_value('1.012345')
@@ -132,14 +145,15 @@ def shared_links(p, url, link, drawn, demo):
             expect(p.get_by_label('Deposit asset')).to_have_value('1')
             p.get_by_label('Network', exact=True).select_option('Onyx')
             assert weights(p) == drawn
+            if not demo:
+                disconnected(p, 'Onyx')
         else:
             assert len(weights(p)) == 16
             expect(p.get_by_label('Deposit asset')).to_have_value('0')
             if demo:
                 watch_only(p)
             else:
-                expect(p.get_by_label('Network', exact=True)).to_have_value('Mainnet')
-                expect(p.locator('.wallet')).to_have_text('Connect wallet')
+                disconnected(p)
         check_view(p, 'shared link' if valid else 'malformed link', demo)
 
 
@@ -171,11 +185,22 @@ def exercise(p, url, demo):
     if demo:
         watch_only(p)
         expect(p.locator('.wallet')).to_have_attribute('aria-haspopup', 'dialog')
+    else:
+        disconnected(p)
+        p.get_by_role('button', name='Preview in demo mode', exact=True).click()
+        expect(p.locator('header .demo-account')).to_contain_text('Read only')
+        expect(p.locator('.ticket')).to_be_visible()
+        expect(p.locator('.ticket .footnote')).to_contain_text('Read only')
+        p.locator('header').get_by_role('button', name='Exit demo', exact=True).click()
+        disconnected(p)
     expect(p.get_by_label('Network', exact=True)).to_have_value('Mainnet')
     expect(p.get_by_role('button', name='Blocks')).to_have_attribute('aria-pressed','true')
     expect(p.locator('.studio-intro')).to_contain_text('Gno.land realm')
     assert len(weights(p)) == 16
     expect(p.locator('.distribution-ranges button')).to_have_count(9)
+    expect(p.locator('.distribution-head')).to_contain_text('1 LP strategy')
+    expect(p.locator('.distribution-head')).to_contain_text('9 price ranges · 1 transaction')
+    expect(p.locator('.distribution-head')).not_to_contain_text('NFT')
     expect(p.locator('.block-route')).to_contain_text('16 blocks → 9 ranges')
     p.locator('.column').nth(1).focus()
     expect(p.locator('.distribution-ranges button[data-linked="true"]')).to_have_count(2)
@@ -210,6 +235,8 @@ def exercise(p, url, demo):
     expect(p.locator('.strategy-journey')).to_contain_text('ZapOutMany')
     p.get_by_role('button',name='Replay flow').click()
     p.get_by_role('button',name='Copy to Studio').click()
+    if not demo:
+        disconnected(p)
     expect(p.get_by_label('Network',exact=True)).to_have_value('Mainnet')
     expect(p.locator('#amount')).to_have_value('0.1')
     assert weights(p)==['20','80','20']
@@ -299,6 +326,9 @@ def exercise(p, url, demo):
     check_view(p, 'single range', demo)
     p.get_by_text('Blocks', exact=True).click()
     p.get_by_text('Zap Out', exact=True).click()
+    expect(p.locator('.withdraw-entry')).to_contain_text('Withdraw liquidity')
+    expect(p.locator('#id')).to_be_hidden()
+    p.get_by_text('Find by NFT ID', exact=True).click()
     p.locator('#id').fill('51')
     p.get_by_text('Review position', exact=True).click()
     p.get_by_text('Find positions', exact=True).wait_for()
@@ -314,8 +344,6 @@ def exercise(p, url, demo):
     p.get_by_text('Zap In', exact=True).click()
     expect(p.locator('#amount')).to_have_value('1.012345')
     p.locator('.wallet').click()
-    if not demo:
-        p.get_by_role('button',name='Switch address').click()
     if demo:
         expect(p.locator('dialog')).to_contain_text('Demo account')
         expect(p.get_by_label('Public address')).to_have_count(0)
@@ -326,14 +354,16 @@ def exercise(p, url, demo):
     p.get_by_label('Public address').wait_for()
     p.get_by_label('Public address').fill('not-an-address')
     expect(p.get_by_label('Public address')).to_have_attribute('aria-invalid', 'true')
-    expect(p.get_by_role('button',name='View positions',exact=True)).to_be_disabled()
+    expect(p.locator('dialog').get_by_role('button',name='View positions',exact=True)).to_be_disabled()
     check_view(p, 'switch', demo)
     p.get_by_label('Public address').fill('')
     if demo:
         expect(p.get_by_text('Connect Adena', exact=True)).to_have_count(0)
     else:
+        assert p.evaluate('window.adenaReads') == 0
         p.get_by_text('Connect Adena', exact=True).click()
         p.get_by_text('Adena was not detected', exact=False).wait_for()
+        assert p.evaluate('window.adenaReads') == 1
     check_view(p, 'wallet', demo)
     p.keyboard.press('Escape')
     expect(p.locator('.wallet')).to_be_focused()
@@ -347,6 +377,37 @@ def exercise(p, url, demo):
         expect(p.get_by_role('heading', name='Positions.', exact=True)).to_be_visible()
         watch_only(p)
     shared_links(p, url, link, drawn, demo)
+
+
+def sample_portfolio(p):
+    p.locator('header').get_by_role('button', name='Try Demo', exact=True).click()
+    expect(p.locator('header .demo-account')).to_contain_text('Read only')
+    expect(p.locator('.demo-portfolio')).to_contain_text('Sample data')
+    expect(p.locator('.demo-strategy')).to_have_count(3)
+    curve = p.locator('.demo-strategy').first
+    assert 'NFT' not in curve.inner_text()
+    curve.locator('summary').click()
+    expect(curve.locator('.demo-breakdown')).to_contain_text('9 NFTs')
+    curve.locator('summary').click()
+    initial = p.locator('.demo-totals').text_content()
+    curve.locator('.demo-withdraw').click()
+    preview = p.locator('.demo-preview')
+    expect(preview.locator('.demo-estimate')).to_contain_text('1,296.83 GNS')
+    preview.get_by_role('button', name='wugnot', exact=True).click()
+    expect(preview.locator('.demo-estimate')).to_contain_text('324.2075 wugnot')
+    check_view(p, 'simulated withdrawal', False)
+    preview.get_by_role('button', name='Confirm simulation').click()
+    expect(preview.get_by_role('status')).to_contain_text('No funds moved')
+    preview.get_by_role('button', name='Done').click()
+    expect(curve.locator('.demo-status')).to_have_text('Withdrawn')
+    expect(p.locator('.demo-totals')).to_contain_text('1,296.83 GNS')
+    p.get_by_role('button', name='Reset demo', exact=True).click()
+    expect(p.locator('.demo-totals')).to_have_text(initial)
+    check_view(p, 'sample portfolio', False)
+    p.locator('header').get_by_role('button', name='Exit demo', exact=True).click()
+    disconnected(p)
+    expect(p.locator('.demo-portfolio')).to_have_count(0)
+    expect(p.locator('.portfolio-welcome')).to_be_visible()
 
 
 def portfolio(p, demo):
@@ -374,7 +435,8 @@ def portfolio(p, demo):
             if (url.includes('bank/balances'))return Response.json(encode('49080800ugnot'))
             const gns = 'gno.land/r/gnoswap/gns.GNS'
             const wugnot = 'gno.land/r/gnoland/wugnot.wugnot'
-            const fields = query.includes('GetStrategy(1)')?[1,owner,2350665,pool,wugnot,100000,1000,'1,4,1',14076,13020,15060,'1613,1614,1615']:
+            const fields = query.includes('StrategyCount()')?[url.includes('rpc.gno.land')?1:0]:
+              query.includes('GetStrategy(1)')?[1,owner,2350665,pool,wugnot,100000,1000,'1,4,1',14076,13020,15060,'1613,1614,1615']:
               query.includes('GetLiquidity')?['21541642891']:
               query.includes('PositionsOf')?(url.includes('rpc.gno.land')?(query.includes('/v11.')?[1613,1614,1615]:[1604,1605,1606]):[51]):
               query.includes('.Address(')?['g1wmtukq7qfc2pkcwx6n9pny9slevn7pxq0dcvgz']:
@@ -404,38 +466,52 @@ def portfolio(p, demo):
     expect(log).to_have_attribute('aria-pressed','false')
     check_view(p, 'pool graph', demo)
     p.get_by_text('Positions', exact=True).click()
+    expect(p).to_have_url(re.compile(r'#positions$'))
     if demo:
         p.get_by_label('Refresh positions').click()
-        expect(p.locator('.closed-nft')).to_have_count(6)
-        expect(p.locator('.closed-nft').first).to_contain_text('Strategy #1 · Group exit')
-        expect(p.locator('.closed-nft').nth(4)).to_contain_text('Rebalanced into #1606')
+        card = p.locator('.strategy-card')
+        expect(card).to_have_count(1)
+        expect(card).to_contain_text('Strategy #1')
+        expect(card.locator('.sc-status')).to_have_text('Closed')
+        expect(card.locator('.sc-value')).to_contain_text('0.099517 wugnot')
+        expect(card.locator('.sc-withdraw')).to_have_count(0)
+        expect(card.locator('.sc-nfts')).to_be_hidden()
+        expect(p.locator('.closed-nft')).to_have_count(3)
+        expect(p.locator('.closed-nft').filter(has_text='Rebalanced into #1606')).to_have_count(1)
+        expect(p.locator('.closed-nft').filter(has_text=re.compile(r'#161[345]'))).to_have_count(0)
         expect(p.locator('.manage-grid')).to_have_count(0)
         check_view(p,'history',demo)
         p.locator('.closed-nft .position-hide').first.click()
-        expect(p.locator('.closed-nft')).to_have_count(5)
+        expect(p.locator('.closed-nft')).to_have_count(2)
         p.get_by_role('button', name='Undo', exact=True).click()
-        expect(p.locator('.closed-nft')).to_have_count(6)
-        p.get_by_role('button', name='View strategy #1', exact=True).click()
-        expect(p.locator('.strategy-nfts li')).to_have_count(3)
+        expect(p.locator('.closed-nft')).to_have_count(3)
+        card.locator('.sc-details summary').click()
+        expect(card.locator('.sc-nfts li')).to_have_count(3)
+        for i in range(1613,1616):
+            expect(card.locator('.sc-nfts').get_by_text(f'NFT #{i}', exact=True)).to_be_visible()
         check_view(p,'strategy details',demo)
-        p.get_by_role('button', name='Hide strategy #1').click()
-        expect(p.locator('.strategy-result')).to_have_count(0)
-        p.get_by_role('button', name='Undo', exact=True).click()
-        expect(p.locator('.strategy-result')).to_contain_text('0 open · 3 closed')
+        card.locator('.sc-details summary').click()
+        expect(card.locator('.sc-nfts')).to_be_hidden()
         p.get_by_text('Try Onyx position #51',exact=True).click()
         watch_only(p,'Onyx')
         expect(p.locator('.closed-nft')).to_have_count(0)
         expect(p.locator('.position-funds')).to_be_visible()
         p.get_by_text('Back to Mainnet',exact=True).click()
         watch_only(p)
-        expect(p.locator('.closed-nft')).to_have_count(6)
+        expect(card.locator('.sc-status')).to_have_text('Closed')
+        expect(p.locator('.closed-nft')).to_have_count(3)
         p.get_by_text('Try Onyx position #51',exact=True).click()
         p.locator('.wallet').click()
         expect(p.locator('.balance-list')).to_contain_text('10.439013')
         check_view(p, 'account', demo)
         p.get_by_role('button', name='View positions', exact=True).click()
     else:
+        disconnected(p)
+        expect(p.locator('.portfolio-welcome')).to_be_visible()
+        expect(p.locator('.strategy-card, .position, .closed-nft, .demo-portfolio')).to_have_count(0)
+        sample_portfolio(p)
         p.get_by_label('Network',exact=True).select_option('Onyx')
+        disconnected(p, 'Onyx')
     p.get_by_role('button', name='Find positions', exact=True).click()
     lookup = p.get_by_role('group', name='Lookup type')
     lookup.get_by_role('button', name='Strategy', exact=True).click()
@@ -524,6 +600,35 @@ def motion_checks(p, url):
     check_view(p,'reduced motion',True)
 
 
+def offline_page(browser, width, errors, demo):
+    p = browser.new_page(viewport={'width': width, 'height': 880})
+    p.on('pageerror', lambda e: errors.append(str(e)))
+    p.set_default_timeout(10000)
+    p.add_init_script("""
+        window.fetch = async () => { throw Error("Offline test") }
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: async text => { window.copiedLink = text } }
+        })
+    """)
+    if demo:
+        p.add_init_script("""
+            window.adenaReads = 0
+            const extension = new Proxy({}, {
+                get() { window.adenaReads++; return () => { throw Error("Demo called Adena") } }
+            })
+            Object.defineProperty(window, 'adena', {
+                get() { window.adenaReads++; return extension }
+            })
+        """)
+    else:
+        # Report the extension as absent, and check that only an explicit request probes it.
+        p.add_init_script("""
+            window.adenaReads = 0
+            Object.defineProperty(window, 'adena', { get() { window.adenaReads++; return undefined } })
+        """)
+    return p
+
+
 parser = ArgumentParser(description=__doc__)
 parser.add_argument('--demo', action='store_true')
 parser.add_argument('--v10', action='store_true')
@@ -536,26 +641,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), SimpleHTTPRequestHandler) as server, 
     Thread(target=server.serve_forever, daemon=True).start()
     browser = app.chromium.launch(executable_path=None if os.getenv('GITHUB_ACTIONS') else shutil.which('chromium'))
     for width in options.widths:
-        p = browser.new_page(viewport={'width': width, 'height': 880})
         errors = []
-        p.on('pageerror', lambda e: errors.append(str(e)))
-        p.set_default_timeout(10000)
-        p.add_init_script("""
-            window.fetch = async () => { throw Error("Offline test") }
-            Object.defineProperty(navigator, 'clipboard', {
-                value: { writeText: async text => { window.copiedLink = text } }
-            })
-        """)
-        if demo:
-            p.add_init_script("""
-                window.adenaReads = 0
-                const extension = new Proxy({}, {
-                    get() { window.adenaReads++; return () => { throw Error("Demo called Adena") } }
-                })
-                Object.defineProperty(window, 'adena', {
-                    get() { window.adenaReads++; return extension }
-                })
-            """)
+        p = offline_page(browser, width, errors, demo)
         url = f'http://127.0.0.1:{server.server_port}/'
         if options.v10 or options.v11:
             p.goto(url)
@@ -571,6 +658,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), SimpleHTTPRequestHandler) as server, 
             expect(p.locator('main')).to_contain_text('Funnel v9')
         else:
             exercise(p, url, demo)
+            assert not errors, errors
+            # The Studio workflow tracks #51. Exercise onboarding in a fresh browser context.
+            p.close()
+            p = offline_page(browser, width, errors, demo)
+            p.goto(url)
+            p.locator('main > .warning').first.wait_for()
             portfolio(p, demo)
             if demo and width in (390,1440):
                 motion_checks(p,url)

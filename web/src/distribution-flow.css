@@ -18,6 +18,17 @@
   font-weight: 750;
   font-size: 0.9375rem;
 }
+.distribution-head {
+  flex-wrap: wrap;
+  row-gap: 1px;
+}
+.distribution-head strong {
+  font-size: 1rem;
+}
+.distribution-head span {
+  color: #c2c7bc;
+  letter-spacing: -0.02em;
+}
 .distribution-details {
   min-height: 24px;
   flex-wrap: wrap;
@@ -113,6 +124,12 @@
   }
 }
 @container (max-width: 315px) {
+  .distribution-head {
+    flex-direction: column;
+  }
+  .distribution-map > svg {
+    height: 57px;
+  }
   .distribution-map[data-density='high'] button {
     font-size: 0.75rem;
   }

@@ -42,8 +42,17 @@ dialog:has(.review-panel) h2 {
   border-radius: 16px;
   background: radial-gradient(ellipse at right top, #caff1a0f, transparent 70%), #090b09;
 }
-.review-flow > div:last-child {
+.review-flow > div:last-of-type {
   text-align: right;
+}
+.review-flow .review-ranges {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: #cbd1c3;
+  border-top: 1px solid #282d24;
+  margin-top: 2px;
+  padding-top: 10px;
+  line-height: 1.35;
 }
 .review-flow > svg {
   width: 24px;
@@ -73,7 +82,7 @@ dialog:has(.review-panel) h2 {
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
-.review-flow > div:last-child > span {
+.review-flow > div:last-of-type > span {
   justify-content: flex-end;
 }
 .review-flow > div > .review-bars {
@@ -88,6 +97,26 @@ dialog:has(.review-panel) h2 {
   transform-origin: bottom;
 }
 .review-panel .review-position {
+  color: #d9ddd6;
+}
+.review-recipient {
+  margin-top: 14px;
+  color: #bec2b9;
+}
+.review-recipient code {
+  display: block;
+  margin-block: 3px;
+  color: var(--ink);
+  font-size: clamp(0.8125rem, 3.25vw, 0.875rem);
+}
+.review-recipient .metric strong {
+  color: var(--ink);
+}
+.review-recipient .metric {
+  padding-block: 3px;
+}
+.review-panel .review-fee-risk {
+  margin: -6px 0 12px;
   color: #d9ddd6;
 }
 .review-stats {
@@ -225,6 +254,8 @@ dialog:has(.review-panel) h2 {
   .review-flow {
     padding: 12px;
   }
+  .review-flow strong span,
+  .review-flow .review-ranges,
   .review-mode,
   .review-stats dt,
   .review-stats dd {

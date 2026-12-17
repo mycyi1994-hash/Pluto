@@ -1,3 +1,64 @@
+.top .demo-toggle,
+.top .wallet.connect-wallet,
+.top .wallet.demo-account {
+  min-height: 42px;
+  margin: 0;
+  padding: 8px 13px;
+  gap: 7px;
+  white-space: nowrap;
+  border: 1px solid #393c36;
+  border-radius: 12px;
+  background: #141613;
+  font-size: 14px;
+  color: var(--ink);
+}
+.top .demo-toggle:hover,
+.top .wallet.demo-account:hover {
+  border-color: #82935a;
+}
+.top .wallet.connect-wallet {
+  color: #121605;
+  background: var(--lime);
+  border-color: var(--lime);
+  font-weight: 800;
+}
+.top .wallet.connect-wallet:hover {
+  color: #050604;
+  background: #dcff67;
+}
+.top .wallet.demo-account {
+  background: #181d0e;
+  border-color: #53632c;
+}
+.top .demo-account > svg:first-child {
+  color: var(--lime);
+}
+header .top .controls {
+  gap: 10px;
+}
+header .top .network {
+  min-height: 38px;
+  margin-right: 6px;
+}
+@media (min-width: 821px) {
+  /* Allow navigation to move left as the account controls need more room. */
+  header .top {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) max-content minmax(max-content, 1fr);
+    column-gap: clamp(16px, 3vw, 52px);
+  }
+  header .top .brand {
+    justify-self: start;
+  }
+  header .top > :last-child {
+    justify-self: end;
+  }
+  header .top nav {
+    position: relative;
+    transform: none;
+    left: auto;
+  }
+}
 .top .wallet:has(.account-avatar) {
   background: #191b18;
   border: 1px solid #40453c;
@@ -76,6 +137,13 @@
 .copy-status {
   color: var(--lime);
 }
+.demo-explanation {
+  margin: 14px 0;
+  padding: 10px 12px;
+  background: #1e2317;
+  border-radius: 10px;
+  color: #d9e5c3;
+}
 .account-caption {
   border-top: 1px solid var(--line);
   padding-top: 14px;
@@ -138,7 +206,9 @@
   font-size: 0.875rem;
 }
 .address-form label {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 20px 0 10px;
   color: var(--ink);
   font-size: 0.9375rem;
@@ -149,6 +219,37 @@
 }
 .address-form p {
   margin: 10px 0;
+}
+.wallet-connection {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--edge);
+}
+.address-form .primary,
+.address-form .outline {
+  margin: 0;
+  min-height: 46px;
+}
+.address-form .outline + .outline {
+  margin-top: 10px;
+}
+.address-form .warning {
+  overflow-wrap: anywhere;
+  margin-bottom: 0;
+}
+.address-form #address-help.bad {
+  color: #ffc88b;
+}
+@media (max-width: 1020px) {
+  .top .demo-toggle,
+  .top .wallet.connect-wallet,
+  .top .wallet.demo-account {
+    padding: 7px 10px;
+    min-height: 38px;
+    font-size: 13px;
+  }
+  header .top .network {
+    margin-right: 0;
+  }
 }
 @media (min-width: 821px) and (max-width: 1120px) {
   .top .wallet small {
@@ -164,14 +265,46 @@
     margin-left: 0;
   }
   .top nav {
-    left: 40%;
     gap: 16px;
+  }
+}
+@media (max-width: 540px) {
+  header .top .controls {
+    gap: 6px;
+  }
+  .top .demo-toggle svg {
+    display: none;
+  }
+  .top .demo-toggle,
+  .top .wallet.connect-wallet,
+  .top .wallet.demo-account {
+    font-size: 12px;
+    padding: 5px 9px;
+    min-height: 38px;
+    border-radius: 10px;
+  }
+}
+@media (max-width: 389px) {
+  header .top:has(.demo-toggle) .brand {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 405px) {
+  header .top .controls {
+    gap: 4px;
+  }
+  .top .demo-toggle,
+  .top .wallet.connect-wallet,
+  .top .wallet.demo-account {
+    padding-inline: 7px;
   }
 }
 @media (max-width: 650px) {
   .top .wallet span {
     display: block;
     text-align: left;
+    white-space: nowrap;
   }
   .top .wallet small {
     display: block;

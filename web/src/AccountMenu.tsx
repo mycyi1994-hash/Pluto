@@ -8,6 +8,8 @@ import {
   ShieldCheck,
   Layers3,
   Repeat2,
+  CirclePlay,
+  Eye,
   EyeOff,
 } from 'lucide-react'
 import { Dialog } from './Dialog'
@@ -44,12 +46,45 @@ function Avatar({ owner }: { owner: string }) {
 export function AccountTrigger({
   owner,
   connected,
+  example,
   onClick,
+  onDemo,
 }: {
   owner: string
   connected: boolean
+  example: boolean
   onClick: () => void
+  onDemo: () => void
 }) {
+  if (!demoBuild && example)
+    return (
+      <>
+        <button className="wallet demo-account" onClick={onClick} aria-haspopup="dialog">
+          <Eye size={17} aria-hidden />
+          <span>
+            Demo
+            <small>Read only</small>
+          </span>
+          <ChevronDown className="menu-chevron" size={16} aria-hidden />
+        </button>
+        <button className="demo-toggle" onClick={onDemo}>
+          Exit demo
+        </button>
+      </>
+    )
+  if (!demoBuild && !owner)
+    return (
+      <>
+        <button className="demo-toggle" onClick={onDemo} title="Explore three sample strategies without a wallet">
+          <CirclePlay size={16} aria-hidden />
+          Try Demo
+        </button>
+        <button className="wallet connect-wallet" onClick={onClick} aria-haspopup="dialog">
+          <Wallet size={16} aria-hidden />
+          Connect Wallet
+        </button>
+      </>
+    )
   return (
     <button className="wallet" onClick={onClick} aria-haspopup="dialog">
       {owner ? (
@@ -64,7 +99,7 @@ export function AccountTrigger({
       ) : (
         <>
           <Wallet size={16} />
-          {demoBuild ? 'View address' : 'Connect wallet'}
+          View address
         </>
       )}
     </button>
@@ -74,6 +109,7 @@ type Props = {
   network: Network
   owner: string
   connected: boolean
+  example: boolean
   account?: Account
   error?: string
   refresh: () => void
@@ -85,6 +121,7 @@ export function WalletDialog({
   network,
   owner,
   connected,
+  example,
   account,
   error,
   refresh,
@@ -128,13 +165,16 @@ export function WalletDialog({
     }
   }
   const valid = validAddress(address)
-  const isDemo = owner === deployer && !connected
+  const title = owner ? 'Switch address' : demoBuild ? 'View address' : 'Connect Wallet'
+  const identityLabel = example
+    ? demoBuild
+      ? 'Demo account'
+      : 'Team demo'
+    : connected
+      ? 'Adena account'
+      : 'Watching address'
   return (
-    <Dialog
-      title={switching ? (owner ? 'Switch address' : demoBuild ? 'View address' : 'Wallet') : 'Account'}
-      onClose={close}
-      locked={busy}
-    >
+    <Dialog title={switching ? title : 'Account'} onClose={close} locked={busy}>
       {switching ? (
         <form
           className="address-form"
@@ -144,7 +184,8 @@ export function WalletDialog({
           }}
         >
           {!demoBuild && !(onyxWallet && network === 'Mainnet') && (
-            <>
+            <div className="wallet-connection">
+              <p>Connect on {network}. You approve each transaction in Adena.</p>
               <button type="button" className="primary" disabled={busy} onClick={connect}>
                 <Wallet size={18} />
                 {busy ? 'Waiting for Adena…' : 'Connect Adena'}
@@ -154,9 +195,12 @@ export function WalletDialog({
                   {err}
                 </p>
               )}
-            </>
+            </div>
           )}
-          <label htmlFor="public-address">Public address · {network}</label>
+          <label htmlFor="public-address">
+            <Eye size={16} aria-hidden />
+            Public address · {network}
+          </label>
           <input
             className="text"
             id="public-address"
@@ -165,7 +209,8 @@ export function WalletDialog({
             value={address}
             spellCheck={false}
             autoComplete="off"
-            autoFocus
+            autoCapitalize="none"
+            autoFocus={demoBuild}
             disabled={busy}
             aria-invalid={!!address && !valid}
             aria-describedby="address-help"
@@ -179,7 +224,7 @@ export function WalletDialog({
           <button type="submit" disabled={busy || !valid} className={demoBuild ? 'primary' : 'outline'}>
             View positions
           </button>
-          {!isDemo && (
+          {demoBuild && !example && (
             <button
               type="button"
               disabled={busy}
@@ -209,9 +254,7 @@ export function WalletDialog({
           <div className="account-identity">
             <Avatar owner={owner} />
             <div>
-              <strong>
-                {isDemo ? 'Demo account' : connected ? 'Adena account' : 'Watching address'}
-              </strong>
+              <strong>{identityLabel}</strong>
               <span>
                 {network} · {connected ? 'Connected' : 'Read only'}
               </span>
@@ -224,6 +267,12 @@ export function WalletDialog({
           <div className="copy-status" role="status">
             {copyStatus}
           </div>
+          {example && !demoBuild && (
+            <p className="demo-explanation">
+              These balances come from the team’s public {network} account. You have read-only access.
+              {network === 'Mainnet' && ' The Positions tab shows a separate sample portfolio.'}
+            </p>
+          )}
           <div className="row account-caption">
             <h3>Balances</h3>
             <button className="icon" aria-label="Refresh balances" onClick={refresh}>

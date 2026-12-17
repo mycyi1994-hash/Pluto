@@ -29,9 +29,56 @@
     gap: 4px;
     white-space: nowrap;
   }
-  .ticket-jump span {
-    overflow: hidden;
+  .ticket-summary {
+    display: grid;
+    min-width: 0;
+    text-align: left;
+    line-height: 1.45;
+    gap: 2px;
+  }
+  .ticket-plan {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 8px;
+  }
+  .ticket-plan strong {
+    font-size: 0.9375rem;
+    font-weight: 750;
+    color: var(--ink);
     white-space: nowrap;
-    text-overflow: ellipsis;
+  }
+  .ticket-amount,
+  .ticket-scope {
+    color: #c2c7bc;
+    font-weight: 600;
+    font-size: 0.875rem;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 380px) {
+  .ticket-jump {
+    padding-left: 10px;
+    gap: 6px;
+  }
+  .ticket-amount,
+  .ticket-scope,
+  .ticket-jump b {
+    font-size: 0.8125rem;
+  }
+  .ticket-jump b {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 350px) {
+  .ticket-jump {
+    gap: 4px;
+  }
+  .ticket-jump b {
+    padding-inline: 5px;
+  }
+  .ticket-jump b svg {
+    display: none;
   }
 }
