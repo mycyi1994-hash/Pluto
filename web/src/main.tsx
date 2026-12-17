@@ -1,7 +1,7 @@
 import { TrackedStrategy } from './TrackedStrategy'
 import { preflight } from './preflight'
-import { PositionGuide, repository } from './Release'
-import { PositionCard } from './PositionCard'
+import { repository } from './Release'
+import { PositionList } from './PositionCard'
 import { Dialog } from './Dialog'
 import { WalletDialog, AccountTrigger } from './AccountMenu'
 import { demoBuild } from './build'
@@ -9,24 +9,17 @@ import { decodeStrategy, exampleStrategy, type StrategyData } from './strategyDa
 import { clearDepth } from './depthData'
 import { Pools } from './Pools'
 import { Proof } from './Proof'
+import { ReviewPlan } from './ReviewPlan'
 import { reconcile, requiredNative } from './review'
-import { simulate, receipt as fetchReceipt, resultIDs, execution } from './simulate'
+import { simulate, receipt as fetchReceipt, execution } from './simulate'
 import { Activity, useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Check,
-  ChevronDown,
-  ShieldCheck,
-  RefreshCw,
-  X,
-  Plus,
-} from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Eye, ChevronDown, ShieldCheck, Undo2, X } from 'lucide-react'
 import '@fontsource-variable/manrope'
 import './style.css'
 import './portfolio.css'
 import './motion.css'
+import './studio.css'
 import { MotionNav, motionOK } from './Motion'
 import {
   Call,
@@ -34,7 +27,6 @@ import {
   Gno,
   readError,
   Holding,
-  labels,
   manageCalls,
   Network,
   networks,
@@ -47,7 +39,7 @@ import {
   ttl,
   validID,
 } from './sdk'
-import { num, short } from './Assets'
+import { num } from './Assets'
 import { Metric, Slippage, Studio, useRead } from './Studio'
 import { fmt } from './math'
 export type Review = {
@@ -57,6 +49,7 @@ export type Review = {
   detail: string
   gas: number
   quote?: Quote
+  drawing?: number[]
   previous?: Holding
   readOnly?: boolean
 }
@@ -130,6 +123,7 @@ function ReviewDialog({
     return () => clearInterval(t)
   }, [])
   const q = r.quote
+  const wrap = r.calls.find((c) => c.value.func === 'Deposit')?.value.send
   const refund = simulation && q ? reconcile(q, simulation) : undefined
   const verified = !!simulation && (!q || !!refund)
   const required = simulation
@@ -165,172 +159,88 @@ function ReviewDialog({
   }
   return (
     <Dialog title={r.title} onClose={close} locked={busy}>
-      <p>{r.detail}</p>
-      <Metric name="Network">{n}</Metric>
-      {r.calls.some((x) => x.value.func === 'ZapInBlocks' || x.value.func === 'ZapOutMany') && (
-        <Metric name="Funnel v11">{r.calls.length} messages · 1 transaction</Metric>
-      )}
-      {simulation?.single?.strategy && (
-        <>
-          <Metric name="Simulated strategy">#{simulation.single.strategy}</Metric>
-          <Metric name="Projected NFT IDs">
-            {resultIDs(simulation.output)
-              .map((id) => '#' + id)
-              .join(' · ')}
-          </Metric>
-        </>
-      )}
-      <Metric name="From">{short(r.calls[0].value.caller)}</Metric>
-      {q && (
-        <>
-          <Metric name="Swap input">
-            {fmt(q.swap)} {labels[q.s.input]}
-          </Metric>
-          <Metric name="Estimated output">
-            {fmt(q.received)} {labels[1 - q.s.input]}
-          </Metric>
-          <Metric name={q.direct ? 'Minimum swap output' : 'Est. minimum at quoted tick'}>
-            {fmt(q.minimum)} {labels[1 - q.s.input]}
-          </Metric>
-          <Metric name="Price impact">
-            {q.impact < 0.001 && q.swap > 0n ? '<0.001%' : num(q.impact, 3) + '%'}
-          </Metric>
-          {refund && (
-            <Metric name="Simulated unused · wugnot / GNS">
-              {fmt(refund.refundX)} / {fmt(refund.refundY)}
-            </Metric>
-          )}
-          <details>
-            <summary>Mint budgets &amp; estimated liquidity</summary>
-            {q.rows.map((b, i) => (
-              <p key={i}>
-                {b.lo} → {b.hi} · {fmt(b.x)} wugnot + {fmt(b.y)} GNS · L ≈ {num(q.report[i].liq)}
-              </p>
-            ))}
-          </details>
-        </>
-      )}
-      <Metric name="GNOT balance">{native === undefined ? 'Unavailable' : fmt(native) + ' GNOT'}</Metric>
-      <Metric name="Simulation fee budget">{fmt(costs.fee)} GNOT</Metric>
-      {simulation && (
-        <Metric name="Gas used at reference rate">≈ {num(simulation.gas / 1e9, 4)} GNOT</Metric>
-      )}
-      <small>
-        The simulation reserves a fee based on its gas limit. No fee is charged.
-        {costs.reference !== undefined
-          ? ' Strategy #1 also locked ' +
-            fmt(costs.reference) +
-            ' GNOT for storage. Actual deposits vary.'
-          : ' Storage deposits depend on chain state.'}
-      </small>
-      {simulation && !enough && (
-        <p role="alert" className="warning">
-          {required === null || native === undefined
-            ? 'Native balance or fee unavailable. Refresh before signing.'
-            : 'At least ' +
-              fmt(required) +
-              ' GNOT needed for the wrap and reference fee. Balance ' +
-              fmt(native) +
-              ' GNOT.'}
-        </p>
-      )}
-      {simulation && !verified ? (
-        <p role="alert" className="warning">
-          Mint count or token totals do not match this plan. Close and refresh.
-        </p>
-      ) : simulation ? (
-        <>
-          <p role="status" className="good">
-            <Check size={16} /> {num(simulation.gas)} gas · Simulation passed
+      <div className="review-panel">
+        <ReviewPlan
+          {...{
+            r,
+            n,
+            native,
+            costs,
+            simulation,
+            simulationError,
+            refund,
+            verified,
+            enough,
+            required,
+            remaining,
+          }}
+        />
+        {wrap && (
+          <p className="bad">
+            Includes a wrap of{' '}
+            {costs.budget === null ? wrap : fmt(costs.budget - costs.fee) + ' GNOT'} from the native
+            balance.
           </p>
-          <details>
-            <summary>
-              Simulated execution{' '}
-              {resultIDs(simulation.output).length > 0
-                ? '· ' +
-                  resultIDs(simulation.output).length +
-                  (resultIDs(simulation.output).length === 1 ? ' new NFT' : ' new NFTs')
-                : ''}
-            </summary>
-            <pre>{simulation.output.trim().replace(/\n{2,}/g, '\n')}</pre>
-          </details>
-        </>
-      ) : (
-        <p role={simulationError ? 'alert' : 'status'} className={simulationError ? 'warning' : ''}>
-          {simulationError || 'Simulating all calls on ' + n + '…'}
-        </p>
-      )}
-      <Metric name="Expires in">{Math.max(0, remaining)}s</Metric>
-      <details>
-        <summary>
-          {r.calls.length === 1 ? 'Review call' : 'Review all ' + r.calls.length + ' calls'}
-        </summary>
-        {r.calls.map(({ value: v }, i) => (
-          <div key={i} className="call">
-            <b>
-              {i + 1}. {v.func} {v.send}
-            </b>
-            <p>{v.pkg_path}</p>
-            <code>{v.args.join(' · ')}</code>
-          </div>
-        ))}
-      </details>
-      {r.calls.some((c) => c.value.func === 'Deposit') && (
-        <p className="warning">
-          Wrap {r.calls.find((c) => c.value.func === 'Deposit')?.value.send} from your native balance
-          before supplying liquidity.
-        </p>
-      )}
-      {!demoBuild && r.calls.some((c) => c.value.func === 'Approve') && (
-        <p>Includes token or NFT approvals. Check every spender and limit in Adena.</p>
-      )}
-      {!demoBuild && q?.direct && (
-        <p className="warning">
-          Experimental GnoSwap batch. Multiple NFTs are minted directly to you, outside Funnel’s index.
-          Existing pool and router allowances used here are reset to zero. Save the NFT IDs from the
-          receipt. {!demoBuild && 'Check the wallet simulation and gas limit.'}
-        </p>
-      )}
-      {demoBuild || r.readOnly ? (
-        <>
-          <p>Read only · No signature or transfer</p>
-          {q && n === 'Mainnet' && (
-            <button className="primary" onClick={tryOnyx}>
-              Preview on Onyx
+        )}
+        {!demoBuild && r.calls.some((c) => c.value.func === 'Approve') && (
+          <p>Includes token or NFT approvals. Check every spender and limit in Adena.</p>
+        )}
+        {!demoBuild && q?.direct && (
+          <p className="warning">
+            Experimental GnoSwap batch. NFTs go directly to you outside Funnel’s index. Pool and
+            router allowances used here reset to zero. Save the NFT IDs from the receipt. Check the
+            wallet simulation and gas limit.
+          </p>
+        )}
+        {demoBuild || r.readOnly ? (
+          <>
+            <div className="review-mode">
+              <Eye size={16} aria-hidden /> Read only · No signature or transfer
+            </div>
+            <div className="review-actions">
+              {q && n === 'Mainnet' && (
+                <button className="primary" onClick={tryOnyx}>
+                  Preview on Onyx <ArrowRight size={17} aria-hidden />
+                </button>
+              )}
+              {(verified || !!simulationError) && (
+                <button className="outline simulation-receipts" onClick={proof}>
+                  <ShieldCheck size={17} aria-hidden /> View mainnet receipts
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <label className="confirm">
+              <input
+                type="checkbox"
+                checked={accepted}
+                onChange={(e) => accept(e.target.checked)}
+              />
+              I understand the unaudited contract and liquidity risks
+              {n === 'Mainnet' ? ' and that this uses real funds' : ''}.
+            </label>
+            {err && (
+              <p className="warning" role="alert">
+                {err}
+              </p>
+            )}
+            <button
+              className="primary"
+              disabled={!verified || !enough || !accepted || busy || remaining <= 0 || !!err}
+              onClick={submit}
+            >
+              {busy
+                ? 'Waiting for Adena…'
+                : remaining <= 0
+                  ? 'Expired · close to refresh'
+                  : 'Review in Adena'}{' '}
+              <ArrowUpRight size={18} />
             </button>
-          )}
-          {(verified || !!simulationError) && (
-            <button className="outline simulation-receipts" onClick={proof}>
-              <ShieldCheck size={17} aria-hidden /> View mainnet receipts
-            </button>
-          )}
-        </>
-      ) : (
-        <>
-          <label className="confirm">
-            <input type="checkbox" checked={accepted} onChange={(e) => accept(e.target.checked)} />I
-            understand the unaudited contract and liquidity risks
-            {n === 'Mainnet' ? ' and that this uses real funds' : ''}.
-          </label>
-          {err && (
-            <p className="warning" role="alert">
-              {err}
-            </p>
-          )}
-          <button
-            className="primary"
-            disabled={!verified || !enough || !accepted || busy || remaining <= 0 || !!err}
-            onClick={submit}
-          >
-            {busy
-              ? 'Waiting for Adena…'
-              : remaining <= 0
-                ? 'Expired · close to refresh'
-                : 'Review in Adena'}{' '}
-            <ArrowUpRight size={18} />
-          </button>
-        </>
-      )}
+          </>
+        )}
+      </div>
     </Dialog>
   )
 }
@@ -425,7 +335,10 @@ function App() {
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
     if (motionOK())
-      main.current?.animate([{ opacity: 0.62 }, { opacity: 1 }], { duration: 190, easing: 'ease-out' })
+      main.current?.animate([{ opacity: 0.62 }, { opacity: 1 }], {
+        duration: 190,
+        easing: 'ease-out',
+      })
   }, [page])
   useEffect(() => {
     if (!confirmed || !receipt) return
@@ -467,10 +380,15 @@ function App() {
         r.calls.some((c) => c.value.caller !== owner)
       )
         return
-      setReview({ ...r, readOnly: demoBuild || !connected || (onyxWallet && network === 'Mainnet') })
+      setReview({
+        ...r,
+        readOnly: demoBuild || !connected || (onyxWallet && network === 'Mainnet'),
+      })
     },
   }
-  const ids = [...new Set([...tracked, ...(account?.ids || [])])].filter((i) => !excluded.includes(i))
+  const ids = [...new Set([...tracked, ...(account?.ids || [])])].filter(
+    (i) => !excluded.includes(i),
+  )
   const bookKey = [key, epoch].join('/')
   const [holdings, setHoldings] = useState<{ key: string; items: Record<string, Holding> }>({
     key: '',
@@ -604,9 +522,14 @@ function App() {
           <section className="card compact">
             <div className="row">
               <b className="good">
-                {confirmed ? 'Confirmed at block ' + confirmed.height : 'Submitted'} · {receipt.r.title}
+                {confirmed ? 'Confirmed at block ' + confirmed.height : 'Submitted'} ·{' '}
+                {receipt.r.title}
               </b>
-              <button className="icon" aria-label="Dismiss receipt" onClick={() => receiptOf(undefined)}>
+              <button
+                className="icon"
+                aria-label="Dismiss receipt"
+                onClick={() => receiptOf(undefined)}
+              >
                 <X size={16} />
               </button>
             </div>
@@ -654,6 +577,7 @@ function App() {
           <Studio
             key={linkVersion}
             initial={initial}
+            reviewing={!!review}
             loadStrategy={loadStrategy}
             proof={showProof}
             {...props}
@@ -664,48 +588,14 @@ function App() {
         {page === 'Studio' ? null : page === 'Proof' ? (
           <Proof copy={() => loadStrategy(exampleStrategy)} />
         ) : page === 'Positions' ? (
-          <>
-            <div className="row heading positions-heading">
-              <div>
-                <h1>
-                  Positions<span>.</span>
-                </h1>
-                <p>
-                  {network} · {ids.length} tracked {ids.length === 1 ? 'position' : 'positions'}
-                </p>
-              </div>
-              <form
-                className="position-lookup"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  add(manual)
-                }}
-              >
-                <label htmlFor="lookup-id">Track a position</label>
-                <div className="row">
-                  <input
-                    id="lookup-id"
-                    inputMode="numeric"
-                    className="text"
-                    aria-label="Position ID"
-                    placeholder="NFT ID"
-                    value={manual}
-                    onChange={(e) => setManual(e.target.value)}
-                  />
-                  <button className="outline" disabled={!validID(manual)}>
-                    Track <Plus size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    className="icon"
-                    aria-label="Refresh positions"
-                    onClick={refresh}
-                  >
-                    <RefreshCw size={16} />
-                  </button>
-                </div>
-              </form>
-            </div>
+          <div className="portfolio-page">
+            <TrackedStrategy
+              key={key}
+              {...{ network, owner, epoch, add, refresh, example, manual }}
+              edit={setManual}
+              proof={showProof}
+              selectDemo={switchDemo}
+            />
             {error && (
               <div role="alert" className="warning row wrap">
                 Could not load address balances.{' '}
@@ -714,22 +604,20 @@ function App() {
                 </button>
               </div>
             )}
-            <TrackedStrategy key={key} network={network} owner={owner} epoch={epoch} add={add} />
-            {example && <PositionGuide network={network} proof={showProof} select={switchDemo} />}
-            {!ids.length && (
-              <section className="card empty-positions">
-                <h2>{props.loadingWallet ? 'Looking for positions…' : 'Track a GnoSwap NFT'}</h2>
-                <p>
-                  Enter its ID above or view an address to load Funnel positions. Block mints are saved
-                  on this device.
-                </p>
-                <button className="outline" onClick={props.connect}>
-                  {demoBuild ? 'View address' : owner ? 'Change wallet' : 'Connect or view a wallet'}
-                </button>
-                {!owner && (
-                  <button className="link example" onClick={() => switchDemo('Onyx')}>
-                    Try Onyx position #51
-                  </button>
+            {!ids.length && !excluded.length && (
+              <section className="empty-positions">
+                <h2>{props.loadingWallet ? 'Looking for positions…' : 'No positions tracked'}</h2>
+                {!props.loadingWallet && (
+                  <>
+                    <p>Look up a GnoSwap NFT or view a wallet to check liquidity and fees.</p>
+                    <button className="outline" onClick={props.connect}>
+                      {demoBuild
+                        ? 'View address'
+                        : owner
+                          ? 'Change wallet'
+                          : 'Connect or view a wallet'}
+                    </button>
+                  </>
                 )}
               </section>
             )}
@@ -757,7 +645,10 @@ function App() {
                   <strong>
                     ≈{' '}
                     {num(
-                      mine.reduce((sum, p) => sum + (Number(p.f0) * p.price + Number(p.f1)) / 1e6, 0),
+                      mine.reduce(
+                        (sum, p) => sum + (Number(p.f0) * p.price + Number(p.f1)) / 1e6,
+                        0,
+                      ),
                       6,
                     )}{' '}
                     GNS
@@ -772,8 +663,8 @@ function App() {
               <details className="card batch">
                 <summary>Manage together</summary>
                 <p>
-                  Choose up to {wallet.version === 'v11' ? 'nine' : 'five'} active NFTs owned by this
-                  address.
+                  Choose up to {wallet.version === 'v11' ? 'nine' : 'five'} active NFTs owned by
+                  this address.
                 </p>
                 <div className="controls wrap">
                   {mine.map(({ id: i }) => (
@@ -813,28 +704,36 @@ function App() {
                 {batchError && <p className="warning">{batchError}</p>}
               </details>
             )}
-            <div className="positionGrid">
-              {ids.map((id) => (
-                <PositionCard
-                  viewer={owner}
-                  key={network + id + exitID}
-                  id={id}
-                  start={exitID === id}
-                  props={props}
-                  report={report}
-                  remove={() => {
-                    setGroup(group.filter((x) => x !== id))
-                    exclude([...excluded, id])
-                    const rest = tracked.filter((x) => x !== id)
-                    track(rest)
-                    try {
-                      localStorage.setItem(key, JSON.stringify(rest))
-                    } catch {}
+            <PositionList
+              key={'list-' + key}
+              {...{ ids, props, report, exitID }}
+              viewer={owner}
+              remove={(id) => {
+                setGroup(group.filter((x) => x !== id))
+                exclude([...excluded, id])
+                const rest = tracked.filter((x) => x !== id)
+                track(rest)
+                try {
+                  localStorage.setItem(key, JSON.stringify(rest))
+                } catch {}
+              }}
+            />
+            {excluded.length > 0 && (
+              <div className="undo-position" role="status">
+                Position #{excluded.at(-1)} hidden
+                <button
+                  onClick={() => {
+                    const id = excluded.at(-1)!
+                    if (account?.ids.includes(id)) exclude(excluded.slice(0, -1))
+                    else add(id)
                   }}
-                />
-              ))}
-            </div>
-          </>
+                >
+                  <Undo2 size={16} />
+                  Undo
+                </button>
+              </div>
+            )}
+          </div>
         ) : (
           <Pools {...{ network, epoch, refresh }} />
         )}
@@ -842,7 +741,8 @@ function App() {
       <footer className="shell row wrap">
         <span>
           Funnel · {page === 'Proof' ? 'Mainnet' : network}
-          {previewV10 && page !== 'Proof' && network === 'Onyx' && ' · Early v10 preview'} · Unaudited
+          {previewV10 && page !== 'Proof' && network === 'Onyx' && ' · Early v10 preview'} ·
+          Unaudited
         </span>
         <div className="controls wrap">
           <button
@@ -852,7 +752,8 @@ function App() {
               document.documentElement.toggleAttribute('data-still', !still)
               if (!still) {
                 for (const animation of document.getAnimations()) {
-                  if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.finish()
+                  if (Number.isFinite(animation.effect?.getComputedTiming().endTime))
+                    animation.finish()
                 }
               }
               setStill(!still)
@@ -863,7 +764,11 @@ function App() {
           <a href={repository + '/web'} target="_blank" rel="noreferrer">
             Studio docs <ArrowUpRight size={14} />
           </a>
-          <a href={page === 'Proof' ? networks.Mainnet.home : home} target="_blank" rel="noreferrer">
+          <a
+            href={page === 'Proof' ? networks.Mainnet.home : home}
+            target="_blank"
+            rel="noreferrer"
+          >
             Open gnoweb <ArrowUpRight size={14} />
           </a>
         </div>
@@ -890,7 +795,12 @@ function App() {
       {review && (
         <ReviewDialog
           tryOnyx={() => {
-            if (review.quote) loadStrategy({ ...review.quote.s, network: 'Onyx' })
+            if (review.quote)
+              loadStrategy({
+                ...review.quote.s,
+                weights: review.drawing ?? review.quote.s.weights,
+                network: 'Onyx',
+              })
           }}
           native={wallet?.native}
           r={review}

@@ -1,0 +1,395 @@
+/* Keep the controls next to the plot even when the quote changes height. */
+.workspace .editor,
+.workspace .ticket {
+  padding: clamp(18px, 1.7vw, 26px);
+}
+.editor .graph {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  container-type: inline-size;
+}
+.editor .plot {
+  flex: 1 0 200px;
+  min-height: 200px;
+}
+.editor .column {
+  min-width: 0;
+  padding-inline: min(4px, 0.5cqw);
+}
+.editor .bar {
+  max-width: 78px;
+  border-radius: 5px 5px 0 0;
+  border-top: 2px solid #e9ff9e;
+  background: linear-gradient(180deg, #caff1a, #b7ed1c 19%, #7193159c 76%, #62871650);
+}
+.editor .bar::before {
+  background: repeating-linear-gradient(to top, #090a071f 0 1px, transparent 1px 9px);
+}
+.editor .column:is(.focus, [data-highlight='true']) .bar {
+  background: linear-gradient(#faffdc, #caff1a 55%, #a0d91f66);
+  box-shadow: 0 -4px 24px #caff1a28;
+}
+.editor .bar span {
+  font-weight: 700;
+}
+.editor .plot[data-dense='true'] .bar span {
+  display: none;
+}
+.editor .plot[data-dense='true'] .focus .bar span {
+  display: block;
+  font-size: 14px;
+  border: 1px solid #47562d;
+  background: #1e2414;
+  border-radius: 7px;
+  padding: 2px 6px;
+  top: -31px;
+  z-index: 2;
+}
+.editor .plot[data-dense='true'] .column:first-child span {
+  left: 0;
+  transform: none;
+}
+.editor .plot[data-dense='true'] .column:last-child span {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.editor .plot[data-dense='true'] .bar i {
+  width: 40%;
+  left: 30%;
+}
+.editor .axis {
+  font-size: 14px;
+  margin-top: 12px;
+}
+.editor .guidance {
+  position: relative;
+  min-height: 30px;
+  margin: 14px 0 0;
+  color: #c1c5bb;
+}
+.editor .guidance b {
+  color: var(--ink);
+}
+.editor .guidance small {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  overflow-wrap: anywhere;
+}
+.editor .bandline {
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.editor .block-route {
+  margin: 0;
+  gap: 4px;
+  font-weight: 700;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  color: var(--lime);
+}
+.editor .terms summary {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: #c6ccbf;
+  width: 28px;
+  height: 28px;
+  list-style: none;
+}
+.terms summary::-webkit-details-marker {
+  display: none;
+}
+.editor .terms > div {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(100% + 8px);
+  right: 0;
+  max-width: 100%;
+  width: 340px;
+  padding: 0 18px 16px;
+  white-space: normal;
+  border: 1px solid #464b41;
+  border-radius: 14px;
+  background: #191b18;
+  color: #ccd0c6;
+  font-weight: 550;
+  box-shadow: 0 14px 34px #0009;
+  line-height: 1.45;
+}
+.editor .terms b {
+  padding: 14px 0 2px;
+  display: block;
+  background: none;
+  color: var(--ink);
+}
+.workspace .ticket {
+  gap: 0;
+}
+.ticket > .amount {
+  margin-top: 16px;
+  padding: 12px 15px;
+}
+.ticket .amount > .row:first-child {
+  min-height: 24px;
+}
+.ticket .amount > .row + .row {
+  margin-top: 6px;
+}
+.distribution-shell {
+  margin-top: 8px;
+  border-radius: 15px;
+  background: #090a09;
+  border: 1px solid #30322f;
+  padding: 12px 14px;
+}
+.estimate-view {
+  font-size: 14px;
+  color: #c3c6c0;
+  margin-block: auto;
+}
+.estimate-view b {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+.estimate-view .mix {
+  margin-top: 16px;
+}
+.estimate-view .mix .row span {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.estimate-view .mix [data-empty='true'] {
+  background: #333632;
+}
+.estimate-view .mix [data-empty='true'] i {
+  border: none;
+}
+.swap-estimate {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 26px;
+  margin: 14px 0;
+}
+.swap-estimate b,
+.quote-stats b,
+.quote-stats span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.swap-estimate b {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.swap-estimate b span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.swap-estimate svg {
+  color: var(--lime);
+  margin: 0 3px;
+}
+.quote-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr;
+  border-top: 1px solid #30342f;
+  padding-block: 14px 2px;
+}
+.quote-stats > * {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  font-weight: 600;
+  position: relative;
+}
+.quote-stats > :first-child {
+  align-items: start;
+}
+.quote-stats > :last-child {
+  align-items: end;
+}
+.quote-stats > * + * {
+  border-left: 1px solid #30342f;
+}
+.quote-stats b {
+  white-space: nowrap;
+  min-height: 21px;
+}
+.quote-stats button:hover b {
+  color: var(--lime);
+}
+.ticket > button.primary {
+  margin-top: 16px;
+  min-height: 50px;
+}
+.ticket > button.primary:disabled:not(:has(svg)) {
+  opacity: 0.78;
+}
+.ticket .footnote {
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.ticket .footnote small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.ticket .footnote small,
+.ticket .footnote .link {
+  font-size: 14px;
+  color: #bdc0b6;
+}
+@media (min-width: 821px) and (max-width: 1080px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(354px, 0.8fr);
+  }
+  .ticket .estimate-view b {
+    font-size: 14px;
+  }
+  .editor .ranges button {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 820px) {
+  .workspace .editor,
+  .workspace .ticket {
+    padding: clamp(12px, 4vw, 22px);
+  }
+  .editor .plot {
+    min-height: 165px;
+    flex-basis: clamp(165px, 42vw, 220px);
+  }
+  .editor .bar {
+    border-radius: 3px 3px 0 0;
+  }
+  .editor .guidance {
+    margin-top: 10px;
+  }
+  .ticket .footnote {
+    margin-top: 12px;
+  }
+  .editor .chartTools {
+    margin-bottom: 18px;
+  }
+}
+@media (max-width: 460px) {
+  .editor .guidance {
+    flex-direction: column-reverse;
+    gap: 0;
+    align-items: start;
+    min-height: 54px;
+  }
+  .editor .block-route {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .editor .plot[data-dense='true'] .bar i {
+    height: 1px;
+  }
+  .editor .bandline {
+    margin-top: 12px;
+    gap: 6px;
+    padding-top: 12px;
+  }
+  .editor .axis,
+  .ticket .footnote small,
+  .ticket .footnote .link {
+    font-size: 13px;
+  }
+  .editor .ranges button {
+    min-height: 36px;
+  }
+  .ticket .amount {
+    padding-inline: 12px;
+  }
+  .distribution-shell {
+    padding: 12px;
+  }
+  .estimate-view b {
+    font-size: 14px;
+  }
+  .ticket .swap-estimate {
+    margin: 12px 0;
+  }
+}
+@media (max-width: 365px) {
+  .editor .chartTools > div:first-child > b,
+  .quote-stats span svg {
+    display: none;
+  }
+  .editor .blocks {
+    margin-left: 0;
+    font-size: 14px;
+  }
+  .editor .axis {
+    font-size: 12px;
+  }
+  .ticket .footnote small,
+  .ticket .footnote .link {
+    font-size: 12px;
+  }
+}
+.editor .block-choices {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  color: #d2d5cc;
+}
+.editor .block-choices svg {
+  position: absolute;
+  right: 6px;
+  pointer-events: none;
+}
+.editor .blocks {
+  appearance: none;
+  padding: 4px 26px 4px 11px;
+  font-size: 14px;
+  border-radius: 9px;
+  background: #20221e;
+  color: inherit;
+}
+.editor .blocks:hover {
+  background: #2c3123;
+}
+.workspace .ticket {
+  container-type: inline-size;
+}
+.ticket .footnote {
+  flex-wrap: nowrap;
+}
+.ticket .footnote > button {
+  min-width: 79px;
+  justify-content: end;
+}
+@container (max-width: 340px) {
+  .ticket .footnote small span {
+    display: none;
+  }
+  .ticket .swap-estimate b,
+  .ticket .swap-estimate b span {
+    font-size: 13px;
+  }
+}
+@container (max-width: 290px) {
+  .ticket .swap-estimate {
+    flex-direction: column;
+    align-items: start;
+    min-height: 46px;
+  }
+  .ticket .footnote small,
+  .ticket .footnote button.link {
+    font-size: 12px;
+    gap: 3px;
+  }
+}

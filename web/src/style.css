@@ -490,8 +490,7 @@ em {
 .ticket nav button {
   font-size: 17px;
 }
-.amount,
-.receive {
+.amount {
   background: #090a09;
   border: 1px solid #30322f;
   border-radius: 15px;
@@ -500,8 +499,7 @@ em {
 .amount {
   margin-top: 25px;
 }
-.amount label,
-.receive > small {
+.amount label {
   font-size: 14px;
 }
 .amount input {
@@ -514,8 +512,7 @@ em {
 .amount:focus-within {
   border-color: #879a56;
 }
-.amount .row + .row,
-.receive .row {
+.amount .row + .row {
   margin-top: 10px;
 }
 .token {
@@ -528,36 +525,6 @@ em {
 }
 .token .coin {
   width: 23px;
-}
-.flow {
-  height: 9px;
-  display: grid;
-  place-content: center;
-  position: relative;
-}
-.flow span {
-  border: 1px solid #333632;
-  border-radius: 50%;
-  background: #20221f;
-  width: 33px;
-  height: 33px;
-  display: grid;
-  place-items: center;
-  box-shadow: 0 0 0 4px #121312;
-}
-.receive .pair {
-  font-size: 16px;
-  gap: 8px;
-}
-.receive .coin {
-  width: 28px;
-}
-.receive em {
-  display: none;
-}
-.metrics {
-  padding: 14px 0;
-  margin: auto 0;
 }
 .metric {
   line-height: 1.5;
@@ -956,12 +923,6 @@ pre {
   padding: 5px 0;
 }
 @media (min-width: 821px) {
-  .editor .guidance {
-    margin-bottom: 20px;
-  }
-  .editor .bandline {
-    margin-top: auto;
-  }
   .ticket .link {
     min-height: 24px;
   }
@@ -994,11 +955,7 @@ pre {
   .ticket .metric {
     padding: 4px 0;
   }
-  .metrics {
-    padding: 8px 0;
-  }
-  .amount,
-  .receive {
+  .amount {
     padding: 12px;
   }
   .mix {
@@ -1009,9 +966,6 @@ pre {
   }
   .footnote {
     margin-top: 6px;
-  }
-  .editor .guidance {
-    margin-bottom: 14px;
   }
 }
 @media (min-width: 821px) and (max-height: 790px) {
@@ -1080,7 +1034,6 @@ pre {
   .metric,
   .link,
   .ticket .amount label,
-  .ticket .receive > small,
   .seg button {
     font-size: 13px;
   }

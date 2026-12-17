@@ -96,7 +96,7 @@ export function Compare({ setMove, ...settings }: Comparison & MoveProps) {
                   aria-label={
                     shape.length === 1
                       ? 'Single position'
-                      : shape.length + ' blocks, relative weights ' + shape.join(', ')
+                      : shape.length + ' ranges, relative weights ' + shape.join(', ')
                   }
                 >
                   {shape.map((w, j) => (

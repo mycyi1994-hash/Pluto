@@ -62,7 +62,7 @@ export function Breakdown({ rows, amount, input, m, single }: Details) {
             {fmt(amount)} {token}
           </strong>
           <span>
-            {single ? 'Single range' : funded + (funded === 1 ? ' funded block' : ' funded blocks')}
+            {single ? 'Single range' : funded + (funded === 1 ? ' funded range' : ' funded ranges')}
           </span>
         </div>
         {!single && (
@@ -84,11 +84,11 @@ export function Breakdown({ rows, amount, input, m, single }: Details) {
           <Mix r={focus} p={p} />
         </div>
       ) : table ? (
-        <table className="amount-grid" aria-label="All block amounts">
+        <table className="amount-grid" aria-label="All range amounts">
           <caption>Prices in GNS · Budgets in {token}</caption>
           <thead>
             <tr>
-              {['Block', 'Price range · GNS', 'Weight', 'Budget · ' + token, ...labels].map((x) => (
+              {['Range', 'Price range · GNS', 'Weight', 'Budget · ' + token, ...labels].map((x) => (
                 <th scope="col" key={x}>
                   {x}
                 </th>
@@ -112,7 +112,7 @@ export function Breakdown({ rows, amount, input, m, single }: Details) {
         </table>
       ) : (
         <div className="block-browser">
-          <div className="block-options" role="group" aria-label="Inspect block amounts">
+          <div className="block-options" role="group" aria-label="Inspect range amounts">
             <div className="allocation-head">
               <span>Price range · GNS</span>
               <span>Deposit weight</span>
@@ -125,7 +125,7 @@ export function Breakdown({ rows, amount, input, m, single }: Details) {
                   onClick={() => select(r.index)}
                   aria-pressed={r === focus}
                   aria-label={
-                    'Block ' +
+                    'Range ' +
                     (r.index + 1) +
                     ', ' +
                     spanText(r) +
@@ -146,7 +146,7 @@ export function Breakdown({ rows, amount, input, m, single }: Details) {
           </div>
           <div className="block-inspector" aria-live="polite">
             <div className="row wrap">
-              <h3>Block #{focus.index + 1}</h3>
+              <h3>Range #{focus.index + 1}</h3>
               <span className={focus === spot ? 'spot-chip' : ''}>{focusType}</span>
             </div>
             <p>{spanText(focus)} GNS per wugnot</p>
@@ -161,7 +161,7 @@ export function Breakdown({ rows, amount, input, m, single }: Details) {
         </div>
       )}
       <p className="allocation-note">
-        {!single && !table ? 'Select a block to see its token mix. ' : ''}
+        {!single && !table ? 'Select a range to see its token mix. ' : ''}
         {!table || single ? 'Shares use the spot price. ' : ''}Prices and rounding can affect amounts.
         Unused tokens stay in your wallet.
       </p>

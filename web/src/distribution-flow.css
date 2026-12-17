@@ -1,0 +1,166 @@
+.distribution-flow {
+  container-type: inline-size;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.distribution-head,
+.distribution-details,
+.distribution-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.distribution-head strong,
+.distribution-details strong {
+  color: var(--ink);
+  font-weight: 750;
+  font-size: 0.9375rem;
+}
+.distribution-details {
+  min-height: 24px;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.distribution-details strong {
+  color: var(--lime);
+  overflow-wrap: anywhere;
+}
+.distribution-details .pair {
+  font-size: 0.9375rem;
+  color: var(--ink);
+  gap: 8px;
+}
+.distribution-details .coin {
+  width: 23px;
+}
+.distribution-details .coins .coin + .coin {
+  margin-left: -7px;
+}
+.distribution-details em {
+  display: none;
+}
+.distribution-map {
+  position: relative;
+  margin: 3px 0 5px;
+  background: radial-gradient(ellipse 34% 55% at 50% 30%, #baf3131a, transparent);
+}
+.distribution-map > svg {
+  display: block;
+  width: 100%;
+  height: 71px;
+  color: var(--lime);
+}
+.distribution-inlet {
+  fill: #f1ffa4;
+  filter: drop-shadow(0 1px 4px #caff1abc);
+}
+.distribution-map g {
+  cursor: pointer;
+}
+.distribution-map g.muted {
+  opacity: 0.28;
+}
+.distribution-map g.selected {
+  color: #efffa9;
+  filter: drop-shadow(0 0 4px #b5f92159);
+}
+.distribution-glint {
+  fill: none;
+  stroke: #fcffe7;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 9 132;
+  opacity: 0;
+  pointer-events: none;
+}
+.distribution-glint.thread {
+  stroke-width: 1;
+  stroke-dasharray: 18 132;
+}
+.distribution-ranges {
+  display: flex;
+  margin-top: -6px;
+}
+.distribution-ranges button {
+  flex: 1 1 0;
+  position: relative;
+  height: 34px;
+  padding-top: 6px;
+  border-radius: 5px;
+  font-size: 0.875rem;
+  color: #e2edc8;
+  letter-spacing: -0.025em;
+}
+.distribution-ranges button[aria-pressed='true'],
+.distribution-ranges button[data-linked='true'] {
+  color: var(--lime);
+  background: linear-gradient(transparent 20%, #bdfb1017);
+}
+.distribution-ranges button:focus-visible {
+  outline-offset: -1px;
+}
+.distribution-ranges button span + span {
+  display: none;
+}
+@container (max-width: 420px) {
+  .distribution-map[data-density='high'] button span:first-child {
+    display: none;
+  }
+  .distribution-map[data-density='high'] button span + span {
+    display: inline;
+  }
+}
+@container (max-width: 315px) {
+  .distribution-map[data-density='high'] button {
+    font-size: 0.75rem;
+  }
+}
+@container (max-width: 260px) {
+  .distribution-map[data-density='high'] button span + span,
+  .distribution-map[data-density='medium'] button span:first-child {
+    display: none;
+  }
+  .distribution-map[data-density='high'] button::after {
+    content: attr(data-range);
+  }
+  .distribution-map[data-density='medium'] button span + span {
+    display: inline;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-still]) .distribution-map g {
+    transition: opacity 160ms;
+  }
+  html:not([data-still]) .distribution-map path {
+    transition: d 320ms var(--settle, ease-out);
+  }
+  html:not([data-still]) .distribution-glint {
+    animation: distribution-glide 2.9s cubic-bezier(0.35, 0.18, 0.67, 0.88) infinite;
+  }
+  html:not([data-still]) .distribution-glint.thread {
+    animation-duration: 3.75s;
+  }
+  html:not([data-still]) .distribution-map g.selected .distribution-glint {
+    animation-duration: 1.65s;
+  }
+  html:not([data-still]) main:has(.plot[data-direct='true']) .distribution-map path {
+    transition: none;
+  }
+}
+@keyframes distribution-glide {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 20;
+  }
+  13%,
+  53% {
+    opacity: 0.95;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -109;
+  }
+}

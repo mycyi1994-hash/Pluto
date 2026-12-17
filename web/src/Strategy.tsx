@@ -20,7 +20,12 @@ function Preview({ data }: { data: StrategyData }) {
   const maximum = Math.max(1, ...weights)
   return (
     <span className="strategy-preview">
-      <span className="strategy-bars" role="img" aria-label={'Relative weights: ' + weights.join(', ')}>
+      <span
+        className="strategy-bars"
+        role="img"
+        aria-label={'Relative weights: ' + weights.join(', ')}
+        style={weights.length === 16 ? { gap: '2%' } : undefined}
+      >
         {weights.map((weight, i) => (
           <span key={i} style={{ height: (100 * weight) / maximum + '%', opacity: weight ? 1 : 0.25 }} />
         ))}
@@ -138,6 +143,9 @@ export function Strategy({ data, onApply }: { data: StrategyData; onApply: (s: S
             </div>
             <div className="strategy-current">
               <Preview data={data} />
+              {data.weights.length === 16 && (
+                <small>All 16 weights stay editable. Quotes use up to 9 ranges.</small>
+              )}
             </div>
             <p>
               {hash

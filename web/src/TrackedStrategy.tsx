@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Layers3, Plus, RefreshCw, X } from 'lucide-react'
+import { ArrowUpRight, ChevronUp, EyeOff, Plus, RefreshCw, Undo2 } from 'lucide-react'
+import { PositionGuide } from './Release'
 import { short } from './Assets'
 import { useRead } from './Studio'
 import { containsSpot } from './allocation'
@@ -15,8 +16,7 @@ export function VisitChanges({ p, viewer }: { p: Holding; viewer: string }) {
   useEffect(() => setVisit(positionVisits.record(viewer, p)), [viewer, p])
   if (!visit) return null
   const d = visit.delta
-  if (!d)
-    return <div className="visit-note">Saved on this device for comparison on your next visit.</div>
+  if (!d) return <div className="visit-note">Snapshot saved on this device.</div>
   const date = new Date(d.at)
   return (
     <div className="visit-changes">
@@ -103,9 +103,7 @@ function StrategyResult({
               Unclaimed fees<b>{tokens(totals.f0, totals.f1)}</b>
             </div>
           </div>
-        ) : (
-          <p>All original positions are closed.</p>
-        )
+        ) : null
       ) : (
         <p className="tracking-issue" role="status">
           {unknown
@@ -180,18 +178,41 @@ function savedID(key: string) {
   return ''
 }
 
-export function TrackedStrategy({ network, owner, epoch, add }: Props) {
+type LookupProps = Props & {
+  refresh: () => void
+  example: boolean
+  manual: string
+  edit: (value: string) => void
+  proof: () => void
+  selectDemo: (network: Network) => void
+}
+
+export function TrackedStrategy({
+  network,
+  owner,
+  epoch,
+  add,
+  refresh,
+  example,
+  manual,
+  edit,
+  proof,
+  selectDemo,
+}: LookupProps) {
   const { version } = networks[network]
+  const enabled = version === 'v11'
   const key = ['funnel-tracked-strategy', network, version, owner].join('/')
-  const [id, select] = useState(() => savedID(key))
-  const [input, edit] = useState('')
-  const [retry, refresh] = useState(0)
+  const [id, select] = useState(() => (enabled ? savedID(key) : ''))
+  const [hidden, hide] = useState('')
+  const [expanded, expand] = useState(false)
+  const [strategy, chooseStrategy] = useState(false)
+  const [retry, reload] = useState(0)
   const [localError, setLocalError] = useState('')
   const { data, error } = useRead(
     (signal) => readStrategy(new Gno(network, signal), id),
     [key, id, epoch, retry].join('/'),
     0,
-    !!id && version === 'v11',
+    !!id && enabled,
   )
   useEffect(() => {
     if (!data) return
@@ -202,84 +223,140 @@ export function TrackedStrategy({ network, owner, epoch, add }: Props) {
       setLocalError('This browser could not save the strategy ID.')
     }
   }, [key, data])
-  if (version !== 'v11') return null
-  const track = (next: string) => {
-    if (!validID(next)) return
+  const view = (next: string) => {
+    hide('')
     select(next)
+    reload((n) => n + 1)
     edit('')
-    refresh((n) => n + 1)
+    expand(false)
   }
   return (
-    <section className="tracked-strategy card" aria-label="On-chain strategy">
-      <div className="row wrap tracking-heading">
-        <h2>
-          <Layers3 size={19} aria-hidden /> Track a strategy
-        </h2>
+    <>
+      <div className="portfolio-heading">
+        <div>
+          <h1>
+            Positions<span>.</span>
+          </h1>
+          <p>
+            {network} · {example ? 'Demo portfolio' : owner ? short(owner) : 'Liquidity and fees'}
+          </p>
+        </div>
+        <div className="portfolio-actions">
+          <button
+            className="outline"
+            aria-expanded={expanded}
+            aria-controls="portfolio-lookup"
+            onClick={() => {
+              edit('')
+              expand(!expanded)
+            }}
+          >
+            {expanded ? <ChevronUp size={17} /> : <Plus size={17} />}
+            Find positions
+          </button>
+          <button className="icon" aria-label="Refresh positions" onClick={refresh}>
+            <RefreshCw size={16} />
+          </button>
+        </div>
+      </div>
+      {expanded && (
         <form
-          className="strategy-search"
+          className="portfolio-lookup"
+          id="portfolio-lookup"
           onSubmit={(e) => {
             e.preventDefault()
-            track(input)
+            if (!validID(manual)) return
+            if (strategy) view(manual)
+            else {
+              add(manual)
+              expand(false)
+            }
           }}
         >
-          {!id && (
-            <button className="link" type="button" onClick={() => track('1')}>
-              Try #1
-            </button>
-          )}
-          <input
-            inputMode="numeric"
-            aria-label="Strategy ID"
-            className="text"
-            placeholder="Strategy ID"
-            maxLength={20}
-            value={input}
-            onChange={(e) => edit(e.target.value.trim())}
-          />
-          <button className="outline" disabled={!validID(input)}>
-            Track strategy
-          </button>
-        </form>
-      </div>
-      {!id && localError && <p role="status">{localError}</p>}
-      {id && (
-        <>
-          <div className="row wrap tracking-tools">
-            <span role="status">
-              {error
-                ? 'Could not load strategy #' + id + ' on ' + network + '. Check the ID or retry.'
-                : data
-                  ? network + ' v11 · ' + (localError || 'Latest strategy ID saved on this device')
-                  : 'Checking strategy #' + id + ' and its positions on ' + network + '…'}
-            </span>
-            <div className="controls">
-              <button
-                className="icon"
-                aria-label="Refresh strategy"
-                onClick={() => refresh((n) => n + 1)}
-              >
-                <RefreshCw size={16} />
+          {enabled && (
+            <div className="seg" role="group" aria-label="Lookup type">
+              <button type="button" aria-pressed={!strategy} onClick={() => chooseStrategy(false)}>
+                NFT
               </button>
-              <button
-                className="icon"
-                aria-label="Stop tracking strategy"
-                onClick={() => {
-                  select('')
-                  try {
-                    localStorage.removeItem(key)
-                    setLocalError('')
-                  } catch {
-                    setLocalError('Could not remove the stored ID.')
-                  }
-                }}
-              >
-                <X size={16} />
+              <button type="button" aria-pressed={strategy} onClick={() => chooseStrategy(true)}>
+                Strategy
               </button>
             </div>
+          )}
+          <div className="portfolio-entry">
+            <input
+              autoFocus
+              id="lookup-id"
+              inputMode="numeric"
+              className="text"
+              aria-label={strategy ? 'Strategy ID' : 'Position ID'}
+              placeholder={strategy ? 'Strategy ID' : 'NFT ID'}
+              maxLength={20}
+              value={manual}
+              onChange={(e) => edit(e.target.value.trim())}
+            />
+            <button className="outline" disabled={!validID(manual)}>
+              {strategy ? 'View strategy' : 'View NFT'}
+            </button>
+          </div>
+        </form>
+      )}
+      <PositionGuide
+        network={network}
+        proof={proof}
+        select={selectDemo}
+        example={example}
+        demo={example || !owner}
+        view={enabled && id !== '1' ? () => view('1') : undefined}
+      />
+      {localError && <p role="status">{localError}</p>}
+      {id && (
+        <section className="tracked-strategy card" aria-label="On-chain strategy">
+          <div className="tracking-tools">
+            <span role="status">
+              {data
+                ? 'NFTs from one deposit'
+                : error
+                  ? 'Could not load strategy #' + id + '. Check the ID or retry.'
+                  : 'Checking strategy #' + id + '…'}
+            </span>
+            <button
+              className="icon"
+              aria-label="Refresh strategy"
+              onClick={() => reload((n) => n + 1)}
+            >
+              <RefreshCw size={15} />
+            </button>
+            <button
+              className="position-hide"
+              aria-label={'Hide strategy #' + id}
+              onClick={() => {
+                hide(id)
+                select('')
+                try {
+                  localStorage.removeItem(key)
+                  setLocalError('')
+                } catch {
+                  setLocalError('Could not remove the stored ID.')
+                }
+              }}
+            >
+              <EyeOff size={15} />
+              Hide
+            </button>
           </div>
           {data && <StrategyResult {...{ data, add, network, owner }} />}
-        </>
+        </section>
       )}
-    </section>
+      {hidden && (
+        <div role="status" className="undo-position strategy-hidden">
+          Strategy #{hidden} hidden
+          <button onClick={() => view(hidden)}>
+            <Undo2 size={16} />
+            Undo
+          </button>
+        </div>
+      )}
+    </>
   )
 }

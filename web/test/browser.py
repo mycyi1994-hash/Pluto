@@ -133,7 +133,7 @@ def shared_links(p, url, link, drawn, demo):
             p.get_by_label('Network', exact=True).select_option('Onyx')
             assert weights(p) == drawn
         else:
-            assert weights(p)==['20','80','20']
+            assert len(weights(p)) == 16
             expect(p.get_by_label('Deposit asset')).to_have_value('0')
             if demo:
                 watch_only(p)
@@ -174,6 +174,20 @@ def exercise(p, url, demo):
     expect(p.get_by_label('Network', exact=True)).to_have_value('Mainnet')
     expect(p.get_by_role('button', name='Blocks')).to_have_attribute('aria-pressed','true')
     expect(p.locator('.studio-intro')).to_contain_text('Gno.land realm')
+    assert len(weights(p)) == 16
+    expect(p.locator('.distribution-ranges button')).to_have_count(9)
+    expect(p.locator('.block-route')).to_contain_text('16 blocks → 9 ranges')
+    p.locator('.column').nth(1).focus()
+    expect(p.locator('.distribution-ranges button[data-linked="true"]')).to_have_count(2)
+    p.locator('.distribution-hint').click()
+    expect(p.locator('.distribution-details')).to_contain_text('0.002857 wugnot')
+    expect(p.locator('.column[data-highlight="true"]')).to_have_count(2)
+    p.keyboard.press('ArrowRight')
+    expect(p.locator('.distribution-details')).to_contain_text('Range 2')
+    p.get_by_label('How ranges work').click()
+    expect(p.locator('.terms')).to_contain_text('9 price ranges')
+    p.get_by_label('How ranges work').click()
+    check_view(p, 'sixteen', demo)
     expect(p.locator('.release-links a').first).to_have_attribute('href', re.compile(r'^https://gno.land/r/.+/funnel/v11$'))
     expect(p.locator('.release-links a').last).to_have_attribute('href', re.compile(r'^https://github.com/mycyi1994-hash/Pluto/'))
     p.get_by_text('Watch demo', exact=True).click()
@@ -212,7 +226,7 @@ def exercise(p, url, demo):
     expect(p.locator('.bar-options button').first).to_be_focused()
     expect(p.locator('.bar-options button[aria-pressed="true"]')).to_have_count(1)
     expect(p.locator('.bar-options button[data-spot="true"]')).to_have_count(1)
-    expect(p.locator('.block-inspector')).to_contain_text('Block #1')
+    expect(p.locator('.block-inspector')).to_contain_text('Range #1')
     p.get_by_text('All amounts', exact=True).click()
     expect(p.locator('.amount-grid tbody tr')).to_have_count(9)
     check_view(p, 'table', demo)
@@ -242,7 +256,7 @@ def exercise(p, url, demo):
     expect(p.get_by_role('button', name='Enter an amount')).to_be_disabled()
     p.locator('#amount').fill('2')
     p.get_by_text('Custom', exact=True).click()
-    p.get_by_text('to adjust its weight', exact=False).wait_for()
+    p.get_by_text('Drag to shape', exact=False).wait_for()
     p.get_by_text('Bid-Ask', exact=True).click()
     p.get_by_text('Mirror', exact=True).click()
     p.locator('.column').first.press('ArrowDown')
@@ -287,7 +301,7 @@ def exercise(p, url, demo):
     p.get_by_text('Zap Out', exact=True).click()
     p.locator('#id').fill('51')
     p.get_by_text('Review position', exact=True).click()
-    p.get_by_text('Track a position', exact=True).wait_for()
+    p.get_by_text('Find positions', exact=True).wait_for()
     check_view(p, 'positions', demo)
     p.get_by_text('Pools', exact=True).click()
     pool_link = p.locator('.pools-page a').get_attribute('href')
@@ -360,7 +374,8 @@ def portfolio(p, demo):
             if (url.includes('bank/balances'))return Response.json(encode('49080800ugnot'))
             const gns = 'gno.land/r/gnoswap/gns.GNS'
             const wugnot = 'gno.land/r/gnoland/wugnot.wugnot'
-            const fields = query.includes('GetLiquidity')?['21541642891']:
+            const fields = query.includes('GetStrategy(1)')?[1,owner,2350665,pool,wugnot,100000,1000,'1,4,1',14076,13020,15060,'1613,1614,1615']:
+              query.includes('GetLiquidity')?['21541642891']:
               query.includes('PositionsOf')?(url.includes('rpc.gno.land')?(query.includes('/v11.')?[1613,1614,1615]:[1604,1605,1606]):[51]):
               query.includes('.Address(')?['g1wmtukq7qfc2pkcwx6n9pny9slevn7pxq0dcvgz']:
               query.includes('BalanceOf')?[query.includes('wugnot')?10439013:33460944]:
@@ -396,6 +411,17 @@ def portfolio(p, demo):
         expect(p.locator('.closed-nft').nth(4)).to_contain_text('Rebalanced into #1606')
         expect(p.locator('.manage-grid')).to_have_count(0)
         check_view(p,'history',demo)
+        p.locator('.closed-nft .position-hide').first.click()
+        expect(p.locator('.closed-nft')).to_have_count(5)
+        p.get_by_role('button', name='Undo', exact=True).click()
+        expect(p.locator('.closed-nft')).to_have_count(6)
+        p.get_by_role('button', name='View strategy #1', exact=True).click()
+        expect(p.locator('.strategy-nfts li')).to_have_count(3)
+        check_view(p,'strategy details',demo)
+        p.get_by_role('button', name='Hide strategy #1').click()
+        expect(p.locator('.strategy-result')).to_have_count(0)
+        p.get_by_role('button', name='Undo', exact=True).click()
+        expect(p.locator('.strategy-result')).to_contain_text('0 open · 3 closed')
         p.get_by_text('Try Onyx position #51',exact=True).click()
         watch_only(p,'Onyx')
         expect(p.locator('.closed-nft')).to_have_count(0)
@@ -410,8 +436,14 @@ def portfolio(p, demo):
         p.get_by_role('button', name='View positions', exact=True).click()
     else:
         p.get_by_label('Network',exact=True).select_option('Onyx')
+    p.get_by_role('button', name='Find positions', exact=True).click()
+    lookup = p.get_by_role('group', name='Lookup type')
+    lookup.get_by_role('button', name='Strategy', exact=True).click()
+    expect(p.get_by_label('Strategy ID', exact=True)).to_be_visible()
+    lookup.get_by_role('button', name='NFT', exact=True).click()
+    check_view(p,'lookup',demo)
     p.get_by_label('Position ID', exact=True).fill('51')
-    p.get_by_role('button', name='Track', exact=True).click()
+    p.get_by_role('button', name='View NFT', exact=True).click()
     manage = p.get_by_role('button', name='Manage', exact=True)
     expect(manage).to_have_attribute('aria-expanded', 'false')
     expect(p.locator('.position-funds')).to_contain_text('6.208194 wugnot')

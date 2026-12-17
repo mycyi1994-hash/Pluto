@@ -22,9 +22,10 @@ export const exampleStrategy: StrategyData = {
 // Unversioned links always opened on Onyx with a budget of 2.
 // A single 100 denotes Single range. A lone funded block still retains all zero-weight neighbours.
 export function decodeStrategy(hash: string): StrategyData | null {
-  if (typeof hash !== 'string' || hash.length > 83) return null
+  // The longest v2 header is 48 characters, followed by 16 weights and 15 separators.
+  if (typeof hash !== 'string' || hash.length > 111) return null
   const match =
-    /^#strategy=(?:v2\.(Mainnet|Onyx)\.([1-9]\d{0,18})\.)?([01])\.(0|[1-9]\d{2,3})\.(\d{1,3}(?:-\d{1,3}){0,8})$/.exec(
+    /^#strategy=(?:v2\.(Mainnet|Onyx)\.([1-9]\d{0,18})\.)?([01])\.(0|[1-9]\d{2,3})\.(\d{1,3}(?:-\d{1,3}){0,15})$/.exec(
       hash,
     )
   if (!match) return null
@@ -43,7 +44,11 @@ export function decodeStrategy(hash: string): StrategyData | null {
     return null
   if (weights.length === 1) {
     if (weights[0] !== 100 || ![0, 200, 500, 1000, 2000].includes(range)) return null
-  } else if (![3, 5, 9].includes(weights.length) || ![500, 1000, 2000, 5000].includes(range)) return null
+  } else {
+    // Store the editable chart, including all 16 weights before quote aggregation.
+    const sizes = chain ? [3, 5, 9, 16] : [3, 5, 9]
+    if (!sizes.includes(weights.length) || ![500, 1000, 2000, 5000].includes(range)) return null
+  }
   return { network, amount, input, range, weights }
 }
 
@@ -56,7 +61,7 @@ export function encodeStrategy({ network, amount, input, range, weights }: Strat
     !Number.isInteger(input) ||
     !Number.isInteger(range) ||
     !Array.isArray(weights) ||
-    weights.length > 9 ||
+    weights.length > 16 ||
     !weights.every(Number.isInteger)
   )
     return null
@@ -77,7 +82,8 @@ export function strategyLink(url: string, data: StrategyData): string | null {
 
 export const strategyLimit = 10
 export function readStrategies(value: string | null): string[] {
-  if (!value || value.length > 1024) return []
+  // Ten maximum-length v2 fragments plus JSON punctuation occupy 1,141 characters.
+  if (!value || value.length > 2048) return []
   try {
     const items: unknown = JSON.parse(value)
     if (!Array.isArray(items)) return []

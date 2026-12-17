@@ -39,9 +39,9 @@ Gno.land restricts mainnet `MsgRun`. Funnel puts swap sizing, minting, refunds a
 
 [Studio](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/) · [Proof](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#proof) · [100-second walkthrough](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/funnel-v11.mp4) · [Verification commands](web/README.md#verification)
 
-Start on Mainnet with 0.1 wugnot and three ranges. **Review mainnet quote** checks the selected plan. The public address can quote plans even when it lacks GNOT for storage. **Preview on Onyx** copies the settings to the testnet. Select **Simulate only** to run an unsigned check. There is no wallet connection or transfer in the hosted demo.
+Start on Mainnet with 0.1 wugnot. Draw on 16 blocks and inspect the resulting nine v11 ranges. To replicate the three-range example, open **Proof** and select **Copy to Studio**. **Review mainnet quote** checks the selected plan. The public address can quote plans even when it lacks GNOT for storage. **Preview on Onyx** copies the settings to the testnet. Select **Simulate only** to run an unsigned check. There is no wallet connection or transfer in the hosted demo.
 
-Open **Proof** to compare six amounts from the original v11 simulations with the recorded executions. Verify the two v11 and six historical v9 transactions against mainnet RPC. In **Positions**, choose **Try #1** to inspect the three closed NFTs. The [cross-realm integration test](docs/REALM_TEST.md) exercises both directions in a local VM. The [v9 guide](docs/V9.md) preserves the earlier Studio workflow.
+Open **Proof** to compare six amounts from the original v11 simulations with the recorded executions. Verify the two v11 and six historical v9 transactions against mainnet RPC. In **Positions**, choose **View strategy #1** to inspect the three closed NFTs. The [cross-realm integration test](docs/REALM_TEST.md) exercises both directions in a local VM. The [v9 guide](docs/V9.md) preserves the earlier Studio workflow.
 
 ![One token, three ranges, one exit](web/public/funnel-v11.png)
 

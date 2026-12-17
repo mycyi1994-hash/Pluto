@@ -60,24 +60,3 @@ export function useRankMotion() {
   })
   return { tbody, capture }
 }
-
-export function AllocationFlow({ count }: { count: number }) {
-  return (
-    <svg className="allocation-flow" viewBox="0 0 300 43" width="100%" height="43" aria-hidden>
-      <circle cx="150" cy="4" r="3" fill="currentColor" />
-      {Array.from({ length: count }, (_, i) => {
-        const step = 282 / Math.max(3, count)
-        const end = 150 + step * (i - (count - 1) / 2)
-        const w = step - 5
-        const d = 'M150,5 C150,18 ' + end + ',13 ' + end + ',34'
-        return (
-          <g key={count + '-' + i}>
-            <path d={d} stroke="#57623b" fill="none" />
-            <path d={d} pathLength="1" fill="none" className="signal" />
-            <rect x={end - w / 2} y="34" width={w} height="6" rx="2.5" fill="currentColor" />
-          </g>
-        )
-      })}
-    </svg>
-  )
-}

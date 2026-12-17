@@ -4,39 +4,10 @@
   overflow-wrap: anywhere;
   background: #121412;
 }
-.tracking-heading h2,
-.strategy-search,
-.nft-tokens {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.tracking-heading h2 {
-  font-size: 1.125rem;
-}
-.tracking-heading svg,
-.strategy-search .link,
 .strategy-result h3 a,
 .visit-changes .entered,
 .strategy-nft .entered {
   color: var(--lime);
-}
-.strategy-search {
-  min-width: 0;
-}
-.strategy-search button {
-  min-height: 42px;
-  flex-shrink: 0;
-}
-.strategy-search .link {
-  margin-right: 8px;
-}
-.strategy-search .text {
-  width: 138px;
-  min-height: 42px;
-}
-.strategy-search .text::placeholder {
-  color: #a5a9a2;
 }
 .tracking-tools,
 .strategy-result p,
@@ -49,14 +20,14 @@
   font-size: 0.875rem;
   line-height: 1.6;
 }
+
 .tracking-tools {
-  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .tracking-tools span {
-  flex: 1 0 60%;
-}
-.tracking-tools .controls {
-  gap: 8px;
+  flex: 1;
 }
 .strategy-result {
   margin-top: 12px;
@@ -105,6 +76,7 @@
   min-height: 40px;
 }
 .nft-tokens {
+  display: flex;
   flex-wrap: wrap;
   margin-top: 6px;
   gap: 4px 24px;
@@ -153,24 +125,6 @@
   }
 }
 @media (max-width: 660px) {
-  .tracked-strategy .tracking-heading {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .strategy-search {
-    gap: 6px;
-  }
-  .strategy-search .text {
-    flex: 1;
-    width: auto;
-    padding-inline: 8px;
-  }
-  .strategy-search .link {
-    margin-right: 0;
-  }
-  .strategy-search .outline {
-    padding-inline: 8px;
-  }
   .tracking-totals,
   .visit-changes {
     grid-template-columns: 1fr;
@@ -197,14 +151,391 @@
     display: block;
   }
 }
-@media (max-width: 360px) {
-  .strategy-search {
+
+.portfolio-page {
+  --divider: #282c26;
+  --surface: #101210;
+  --soft: #bfc4b9;
+  padding: clamp(22px, 3vw, 42px) 0 18px;
+  overflow-wrap: anywhere;
+}
+.portfolio-heading,
+.portfolio-actions,
+.portfolio-lookup,
+.portfolio-entry,
+.portfolio-shortcuts,
+.portfolio-section,
+.position-pending,
+.undo-position,
+.portfolio-page .closed-nft strong,
+.history-pair {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.portfolio-heading {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.portfolio-heading p {
+  margin: 6px 0 0;
+  font-size: 0.9375rem;
+  color: var(--soft);
+}
+.portfolio-actions .outline,
+.portfolio-entry .outline {
+  min-height: 42px;
+  color: #111408;
+  background: var(--lime);
+  border: none;
+  border-radius: 10px;
+}
+.portfolio-actions .outline:hover:not(:disabled),
+.portfolio-entry .outline:hover:not(:disabled) {
+  background: #ddff77;
+  color: #111408;
+}
+.portfolio-entry .outline {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.portfolio-actions .icon {
+  width: 42px;
+  height: 42px;
+  background: var(--surface);
+  border-color: #373c32;
+}
+.portfolio-lookup {
+  justify-content: flex-end;
+  padding: 12px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--divider);
+  background: var(--surface);
+}
+.portfolio-entry {
+  min-width: 0;
+}
+.portfolio-entry .text {
+  min-height: 42px;
+  background: #090b09;
+}
+.portfolio-entry .text::placeholder {
+  color: var(--muted);
+}
+.portfolio-lookup .seg button[aria-pressed='true'] {
+  color: var(--lime);
+}
+.portfolio-shortcuts {
+  flex-wrap: wrap;
+  gap: 0 24px;
+  color: var(--soft);
+  border-bottom: 1px solid var(--divider);
+  margin-bottom: 22px;
+  padding-bottom: 14px;
+}
+.portfolio-shortcuts button,
+.position-hide,
+.undo-position {
+  font-size: 0.875rem;
+  letter-spacing: -0.01em;
+  min-height: 40px;
+}
+.portfolio-shortcuts .practice {
+  margin-left: auto;
+  color: #d8c9ff;
+}
+.portfolio-shortcuts .featured-mint {
+  color: var(--lime);
+}
+.portfolio-shortcuts .featured-mint:hover {
+  color: white;
+}
+.mint-bars {
+  display: flex;
+  gap: 2px;
+  align-items: end;
+}
+.mint-bars i {
+  width: 4px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 1px;
+}
+.mint-bars i:nth-child(2) {
+  height: 17px;
+}
+.portfolio-page .positionGrid {
+  gap: 0;
+}
+.portfolio-section {
+  font-size: 1.125rem;
+  margin-bottom: 14px;
+}
+.portfolio-section svg {
+  color: var(--lime);
+}
+.history-caption svg {
+  color: var(--soft);
+}
+.portfolio-section span {
+  font-size: 0.8125rem;
+  color: var(--soft);
+  background: #1d201c;
+  padding: 2px 8px;
+  border-radius: 7px;
+}
+.portfolio-section small {
+  margin-left: auto;
+  font-size: 0.875rem;
+  color: var(--soft);
+  letter-spacing: normal;
+  font-weight: 550;
+}
+.position-hide {
+  color: var(--soft);
+  gap: 6px;
+  padding-inline: 4px;
+}
+.portfolio-page .position.card,
+.portfolio-page .tracked-strategy {
+  background: var(--surface);
+  border-color: #30352c;
+  border-radius: 16px;
+  box-shadow: none;
+  margin-bottom: 18px;
+}
+.portfolio-page .position-controls .outline {
+  background: #1e2712;
+  border-color: #495929;
+  color: var(--lime);
+}
+.portfolio-page .position-controls .outline:hover {
+  border-color: var(--lime);
+}
+.portfolio-page .position-range {
+  padding-left: 7%;
+}
+.portfolio-page .visit-note {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.portfolio-page .closed-nft,
+.position-pending {
+  border: 1px solid var(--divider);
+  border-radius: 0;
+  background: var(--surface);
+  padding: 13px clamp(14px, 2vw, 24px);
+  gap: 16px;
+  grid-template-columns: minmax(176px, 1fr) 1.5fr auto auto;
+}
+.portfolio-page .closed-nft + .closed-nft {
+  border-top: 0;
+}
+.portfolio-page .closed-nft:first-of-type {
+  border-radius: 16px 16px 0 0;
+}
+.portfolio-page .closed-nft:last-of-type {
+  border-radius: 0 0 16px 16px;
+}
+.portfolio-page .closed-nft:only-of-type {
+  border-radius: 16px;
+}
+.portfolio-page .closed-nft:hover {
+  background: #151815;
+}
+.portfolio-page .closed-nft strong {
+  font-size: 0.9375rem;
+}
+.portfolio-page .closed-nft > b {
+  padding: 4px 9px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  background: #242723;
+  color: #d0d4cc;
+  margin-right: 18px;
+  letter-spacing: 0;
+}
+.history-pair {
+  gap: 0;
+  flex-shrink: 0;
+}
+.history-pair .coin {
+  width: 25px;
+}
+.history-pair .coin + .coin {
+  margin-left: -8px;
+  outline: 2px solid var(--surface);
+}
+.position-pending {
+  margin-bottom: 12px;
+  color: var(--soft);
+  font-size: 0.875rem;
+  border-radius: 12px;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.position-pending .position-hide {
+  margin-left: auto;
+}
+.undo-position {
+  position: sticky;
+  bottom: 18px;
+  z-index: 4;
+  width: fit-content;
+  max-width: 100%;
+  margin: 16px auto 0;
+  gap: 16px;
+  background: #1c2119;
+  border: 1px solid #424c33;
+  box-shadow: 0 6px 25px #0006;
+  border-radius: 12px;
+  padding: 4px 15px;
+}
+.strategy-hidden {
+  position: static;
+  margin: 0 auto 18px;
+}
+.undo-position button {
+  color: var(--lime);
+  min-height: 40px;
+  flex-shrink: 0;
+}
+.portfolio-page .empty-positions {
+  border: 1px dashed var(--divider);
+  border-radius: 16px;
+}
+@media (max-width: 820px) {
+  .portfolio-page .position-range {
+    padding-left: 0;
+  }
+  .portfolio-shortcuts {
+    gap: 0 18px;
+  }
+  .portfolio-page .closed-nft {
+    gap: 12px;
+  }
+  .portfolio-page .closed-nft > b {
+    margin-right: 4px;
+  }
+}
+@media (max-width: 660px) {
+  .portfolio-heading {
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .portfolio-heading p {
+    font-size: 0.8125rem;
+  }
+  .portfolio-actions {
+    gap: 6px;
+  }
+  .portfolio-actions .outline {
+    padding: 8px 10px;
+    font-size: 0.8125rem;
+    gap: 4px;
+  }
+  .portfolio-actions .icon {
+    width: 38px;
+  }
+  .portfolio-shortcuts {
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+    justify-content: space-between;
+    gap: 0 12px;
+  }
+  .portfolio-shortcuts .practice {
+    margin-left: 0;
+  }
+  .portfolio-shortcuts button {
+    font-size: 0.8125rem;
+    gap: 6px;
+  }
+  .portfolio-lookup {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .portfolio-entry .text {
+    min-width: 0;
+  }
+  .portfolio-section {
+    font-size: 1rem;
+    margin-bottom: 10px;
+    gap: 7px;
+  }
+  .portfolio-section small {
+    font-size: 0.8125rem;
+  }
+  .portfolio-page .closed-nft {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 4px 8px;
+    padding: 12px 14px;
+  }
+  .portfolio-page .closed-nft strong {
+    gap: 7px;
+    font-size: 0.875rem;
+  }
+  .portfolio-page .closed-nft > span {
+    grid-column: 1/3;
+    grid-row: 2;
+    font-size: 0.8125rem;
+  }
+  .portfolio-page .closed-nft .position-hide {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .portfolio-page .closed-nft > b {
+    font-size: 0.75rem;
+    padding: 3px 6px;
+    margin-right: 0;
+  }
+  .history-pair .coin {
+    width: 21px;
+  }
+  .position-hide {
+    font-size: 0.8125rem;
+    gap: 4px;
+  }
+  .undo-position {
+    bottom: 72px;
+  }
+}
+@media (max-width: 450px) {
+  .portfolio-heading {
     flex-wrap: wrap;
   }
-  .strategy-search .link {
-    order: 1;
+  .portfolio-heading p {
+    font-size: 0.8125rem;
   }
-  .strategy-search .text {
-    min-width: 100px;
+  .portfolio-actions .outline {
+    padding: 8px;
   }
+  .portfolio-page .closed-nft .position-hide svg {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  .portfolio-heading {
+    align-items: flex-start;
+  }
+  .portfolio-heading p {
+    font-size: 0.8rem;
+  }
+  .history-pair,
+  .position-hide svg {
+    display: none;
+  }
+  .portfolio-actions {
+    width: 100%;
+  }
+  .portfolio-actions .outline {
+    flex: 1;
+  }
+}
+.history-pair .coin.c0 {
+  color: #111;
+}
+.history-pair .coin.c1 {
+  background-color: #4834da;
+  color: #fff;
 }

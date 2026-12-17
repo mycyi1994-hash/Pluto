@@ -85,45 +85,47 @@ export function PositionGuide({
   network,
   proof,
   select,
+  view,
+  demo,
+  example,
 }: {
   network: Network
   proof: () => void
   select: (n: Network) => void
+  view?: () => void
+  demo: boolean
+  example: boolean
 }) {
-  if (network === 'Onyx')
-    return (
-      <div className="testnet-guide row wrap">
-        <span>Onyx testnet · Read-only position demo</span>
-        <button onClick={() => select('Mainnet')}>
-          Back to Mainnet <ArrowRight size={15} />
-        </button>
-      </div>
-    )
+  if (network === 'Onyx' && !demo) return null
   return (
-    <section className="position-guide card">
-      <div>
-        <h2>
-          <History size={19} />
-          Mainnet history
-        </h2>
-        <p>
-          See how strategy #1 opened three positions and closed them in one exit. Explore two earlier v9
-          deposits.
-        </p>
-        <button className="link" onClick={proof}>
-          Inspect {records.length} receipts <ArrowRight size={16} />
-        </button>
-      </div>
-      <div>
-        <h2>
-          <FlaskConical size={19} />
-          Practice on Onyx
-        </h2>
-        <p>Use the testnet demo account to preview a rebalance, reinvest fees, add funds or exit.</p>
-        <button className="link" onClick={() => select('Onyx')}>
-          Try Onyx position #51 <ArrowRight size={16} />
-        </button>
-      </div>
-    </section>
+    <div className="portfolio-shortcuts">
+      {network === 'Mainnet' && (
+        <>
+          {view && (
+            <button className="featured-mint" onClick={view}>
+              <span aria-hidden className="mint-bars">
+                <i />
+                <i />
+                <i />
+              </span>
+              View strategy #1
+            </button>
+          )}
+          <button onClick={proof}>
+            <History size={16} /> Receipts
+          </button>
+        </>
+      )}
+      {demo &&
+        (network === 'Onyx' && example ? (
+          <button className="practice" onClick={() => select('Mainnet')}>
+            Back to Mainnet <ArrowRight size={16} />
+          </button>
+        ) : (
+          <button className="practice" onClick={() => select('Onyx')}>
+            <FlaskConical size={16} /> Try Onyx position #51 <ArrowRight size={15} />
+          </button>
+        ))}
+    </div>
   )
 }

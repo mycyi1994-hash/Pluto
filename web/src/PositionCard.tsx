@@ -1,10 +1,11 @@
 import { motionOK } from './Motion'
 import { VisitChanges } from './TrackedStrategy'
-import { positionVisits } from './tracking'
-import { useEffect, useState, useRef, useLayoutEffect } from 'react'
+import { useCallback, useEffect, useState, useRef, useLayoutEffect } from 'react'
 import {
   ChevronDown,
-  X,
+  EyeOff,
+  History,
+  Activity,
   ArrowRight,
   Plus,
   RefreshCw,
@@ -13,7 +14,7 @@ import {
   ShieldCheck,
   AlertTriangle,
 } from 'lucide-react'
-import { Gno, readError, type Action, type Holding, labels, manageCalls, networks } from './sdk'
+import { Gno, readError, type Action, type Holding, labels, manageCalls } from './sdk'
 import { num, Pair, Coin, short } from './Assets'
 import { Amount, Range, type Shared, Slippage, useRead } from './Studio'
 import { fmt, units } from './math'
@@ -107,7 +108,9 @@ function FeeCheck({ fees, gas }: { fees: number; gas: number }) {
                   : 'Fees exceed gas by ' + num(-cost, 6) + ' GNOT'}
           </b>
           <p>
-            {cost > 0 ? 'Waiting for more fees may cost less.' : 'Fees are reinvested in this position.'}
+            {cost > 0
+              ? 'Waiting for more fees may cost less.'
+              : 'Fees are reinvested in this position.'}
           </p>
         </div>
       </div>
@@ -115,18 +118,73 @@ function FeeCheck({ fees, gas }: { fees: number; gas: number }) {
   )
 }
 
-export function PositionCard({
+type PositionState = 'open' | 'closed' | 'checking' | 'unavailable'
+type ListProps = {
+  ids: string[]
+  viewer: string
+  props: Shared
+  exitID: string
+  report: (p: Holding) => void
+  remove: (id: string) => void
+}
+
+export function PositionList({ ids, viewer, props, exitID, report, remove }: ListProps) {
+  const [states, update] = useState<Record<string, PositionState>>({})
+  const status = useCallback((id: string, state: PositionState) => {
+    update((previous) => (previous[id] === state ? previous : { ...previous, [id]: state }))
+  }, [])
+  const open = ids.filter((id) => states[id] === 'open')
+  const history = ids.filter((id) => states[id] === 'closed')
+  const rest = ids.filter((id) => states[id] !== 'open' && states[id] !== 'closed')
+  const card = (id: string) => (
+    <PositionCard
+      key={id + '/' + (id === exitID)}
+      {...{ id, viewer, props, report, status }}
+      start={exitID === id}
+      remove={() => remove(id)}
+    />
+  )
+  if (!ids.length) return null
+  // Keep the same keyed cards mounted as reads finish and move them into their
+  // groups in DOM order so tab navigation matches the visual order.
+  return (
+    <div className="positionGrid">
+      {[
+        open.length > 0 && (
+          <h2 className="portfolio-section" key="open">
+            <Activity size={18} />
+            Open positions <span>{open.length}</span>
+          </h2>
+        ),
+        ...open.map(card),
+        ...rest.map(card),
+        history.length > 0 && (
+          <h2 className="portfolio-section history-caption" key="history">
+            <History size={18} />
+            History <span>{history.length}</span>
+            {!open.length && !rest.length && <small>No open positions</small>}
+          </h2>
+        ),
+        ...history.map(card),
+      ]}
+    </div>
+  )
+}
+
+function PositionCard({
   id,
   viewer,
   props,
   start,
   report,
+  status,
   remove,
 }: {
   id: string
   viewer: string
   props: Shared
   start: boolean
+  status: (id: string, state: PositionState) => void
   report: (p: Holding) => void
   remove: () => void
 }) {
@@ -138,11 +196,13 @@ export function PositionCard({
     [value, setValue] = useState('1'),
     [err, setErr] = useState('')
   const key = [id, network, viewer, epoch].join('/')
-  const hide = () => {
-    positionVisits.forget(viewer, { network, version: networks[network].version, id })
-    remove()
-  }
   const { data: p, error } = useRead((sig) => new Gno(network, sig).position(id), key)
+  useEffect(() => {
+    status(
+      id,
+      p ? 'open' : error === 'Closed position' ? 'closed' : error ? 'unavailable' : 'checking',
+    )
+  }, [status, id, p, error])
   useEffect(() => {
     if (p) report(p)
   }, [p, report])
@@ -200,6 +260,11 @@ export function PositionCard({
       activeScope.current = ''
     }
   }, [actionScope])
+  const hideButton = (
+    <button className="position-hide" onClick={remove} aria-label={'Hide position #' + id}>
+      <EyeOff size={15} /> Hide
+    </button>
+  )
   if (error === 'Closed position') {
     const event =
       network === 'Mainnet' && ['1613', '1614', '1615'].includes(id)
@@ -211,22 +276,30 @@ export function PositionCard({
             : 'No remaining liquidity'
     return (
       <article className="closed-nft">
-        <strong>Position #{id}</strong>
+        <strong>
+          <span className="history-pair" aria-hidden>
+            <Coin i={0} />
+            <Coin i={1} />
+          </span>
+          Position #{id}
+        </strong>
         <span>{event}</span>
         <b>Closed</b>
-        <button onClick={hide} className="icon" aria-label={'Hide position #' + id}>
-          <X size={16} />
-        </button>
+        {hideButton}
       </article>
     )
   }
   if (!p)
     return (
-      <div className="row card compact">
-        #{id} · {error || 'Checking position…'}
-        <button onClick={hide} className="icon" aria-label={'Hide position #' + id}>
-          <X size={16} />
-        </button>
+      <div className="position-pending">
+        <strong>Position #{id}</strong>
+        <span>{error || 'Checking…'}</span>
+        {error && (
+          <button className="link" onClick={props.refresh}>
+            Retry
+          </button>
+        )}
+        {hideButton}
       </div>
     )
   const active = containsSpot(p, p.tick),
@@ -244,7 +317,9 @@ export function PositionCard({
       const [fresh, w, tx] = await Promise.all([
         api.position(id),
         api.wallet(wallet.owner),
-        action === 'ZapOut' || action === 'Rebalance' ? api.transition(id, action, param) : undefined,
+        action === 'ZapOut' || action === 'Rebalance'
+          ? api.transition(id, action, param)
+          : undefined,
       ])
       if (activeScope.current !== actionScope) return
       if (fresh.tick !== p.tick || (tx && tx.tick !== fresh.tick))
@@ -305,14 +380,7 @@ export function PositionCard({
           >
             Manage <ChevronDown size={16} />
           </button>
-          <button
-            className="icon"
-            title="Hide from this device"
-            aria-label={'Hide position #' + id}
-            onClick={hide}
-          >
-            <X size={16} />
-          </button>
+          {hideButton}
         </div>
       </div>
       <Holdings p={p} />
@@ -395,8 +463,8 @@ export function PositionCard({
                       <p className="bad">Enter a positive amount with up to six decimals.</p>
                     ) : (
                       <p>
-                        This deposit increases the liquidity of position #{id} within the current price
-                        range.
+                        This deposit increases the liquidity of position #{id} within the current
+                        price range.
                       </p>
                     )}
                   </>
@@ -478,7 +546,8 @@ export function PositionCard({
                             : 'Connect wallet'
                           : wrongOwner
                             ? 'Owner only'
-                            : (props.watch ? 'Simulate ' : 'Review ') + actions[action].toLowerCase()}
+                            : (props.watch ? 'Simulate ' : 'Review ') +
+                              actions[action].toLowerCase()}
                 </button>
                 {props.watch && (
                   <div className="safe-action">
