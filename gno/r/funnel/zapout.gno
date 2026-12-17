@@ -236,11 +236,7 @@ func emptyPosition(cur realm, caller address, positionId uint64, liquidity strin
 	checkErr(gnft.TransferFrom(cross(cur), caller, self, tid))
 	position.DecreaseLiquidity(cross(cur), positionId, liquidity, "0", "0", deadline)
 	checkErr(gnft.TransferFrom(cross(cur), self, caller, tid))
-	owner, err := gnft.OwnerOf(tid)
-	checkErr(err)
-	if owner != caller {
-		panic("funnel: original NFT not returned")
-	}
+	verifyOwner(caller, positionId)
 }
 
 // swap sells amountIn of tokenIn for tokenOut through the GnoSwap router on
@@ -305,4 +301,20 @@ func splitPoolPath(poolPath string) (string, string, uint32) {
 	fee, err := strconv.ParseUint(parts[2], 10, 32)
 	checkErr(err)
 	return parts[0], parts[1], uint32(fee)
+}
+
+// Fail atomically if an external pool or token violates settlement invariants.
+func verifySettlement(caller address, id uint64, start0, start1, end0, end1 int64) {
+	if start0 != end0 || start1 != end1 {
+		panic("funnel: settlement changed reserve balances")
+	}
+	verifyOwner(caller, id)
+}
+
+func verifyOwner(caller address, id uint64) {
+	owner, err := gnft.OwnerOf(tokenID(id))
+	checkErr(err)
+	if owner != caller {
+		panic("funnel: position was not returned")
+	}
 }

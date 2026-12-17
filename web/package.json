@@ -10,6 +10,8 @@
     "test:mainnet": "node --import tsx test/mainnet.ts",
     "test:live": "node --import tsx test/live.ts",
     "build:demo": "tsc --noEmit && vite build --mode demo --outDir dist-demo && node test/check-demo.mjs",
+    "build:demo:v10": "tsc --noEmit && vite build --mode demo-v10 --outDir dist-demo-v10 && node test/check-demo.mjs --v10",
+    "test:live:v10": "node --import tsx test/live.ts --v10",
     "benchmark": "node --import tsx test/benchmark.ts"
   },
   "dependencies": {

@@ -234,3 +234,31 @@ func TestHomeUsesComponents(t *testing.T) {
 		t.Error("plural")
 	}
 }
+
+func TestScopedApproval(t *testing.T) {
+	for _, token := range []string{wugnotKey, gnsKey} {
+		link := approveURL(token, 1456789)
+		if !strings.Contains(link, "1456789") || strings.Contains(link, "1000000000000") || !strings.Contains(link, selfAddr.String()) {
+			t.Errorf("unexpected approval %s", link)
+		}
+	}
+}
+
+func TestReadOnlyBlocks(t *testing.T) {
+	if !strings.Contains(Render(""), ":blocks") {
+		t.Fatal("missing planner")
+	}
+	for _, query := range []string{"amount=0", "range=9901", "weights=1%22%3E%3Cbad%3E", "weights=%xx"} {
+		page := Render("blocks?" + query)
+		if !strings.Contains(page, "CAUTION") || strings.Contains(page, "<bad>") || strings.Contains(page, "exec=") {
+			t.Errorf("unsafe planner: %s", page)
+		}
+	}
+	plan := BlockPlan{Tick: 0, Blocks: splitBudget(6000000, -60, 120, 60, "1,4,1"), Swap: 1, RouteOut: 3}
+	table := blockTable(plan)
+	for _, want := range []string{"0 → 60 · spot | 4 |", "0.000001 wugnot → 0.000003 GNS", "cannot mint"} {
+		if !strings.Contains(table, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+}

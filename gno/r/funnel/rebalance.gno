@@ -132,6 +132,9 @@ func Rebalance(
 	newID, liquidity, used0Str, used1Str, refund0, refund1 := mintAndRefund(
 		cur, caller, plan.Token0, plan.Token1, plan.Fee, plan.NewLower, plan.NewUpper, start0, start1, deadline)
 
+	// The swap and the new mint must also leave the original NFT with its owner.
+	verifyOwner(caller, positionId)
+
 	record(ZapRecord{
 		Kind:       "rebalance",
 		Height:     runtime.ChainHeight(),

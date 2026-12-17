@@ -7,7 +7,6 @@ import (
 	zapmath "gno.land/p/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/zapmath/v3"
 	gnsmath "gno.land/p/gnoswap/gnsmath/v1"
 	u256 "gno.land/p/gnoswap/uint256/v1"
-	"gno.land/r/gnoswap/gnft"
 	"gno.land/r/gnoswap/pool"
 	"gno.land/r/gnoswap/router"
 )
@@ -106,16 +105,4 @@ func splitBudget(amount int64, lo, hi, step int32, weights string) []Block {
 		w[best] = -1
 	}
 	return rows
-}
-
-// Fail atomically if an external pool or token violates settlement invariants.
-func verifySettlement(caller address, id uint64, start0, start1, end0, end1 int64) {
-	if start0 != end0 || start1 != end1 {
-		panic("funnel: settlement changed reserve balances")
-	}
-	owner, err := gnft.OwnerOf(tokenID(id))
-	checkErr(err)
-	if owner != caller {
-		panic("funnel: position was not returned")
-	}
 }

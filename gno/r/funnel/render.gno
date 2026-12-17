@@ -22,6 +22,7 @@ const (
 //	"rebalance?id=&range="                  a live rebalance plan with a prefilled Rebalance form
 //	"wallet?addr="                          the positions Funnel minted for a wallet, with actions
 //	"compound?id="                          a position with prefilled Compound and AddTo forms
+//	"blocks?amount=&range=&weights="         read-only wugnot budget and route estimate
 //	"pools"                                 every GnoSwap pool, live, with a zap button
 func Render(path string) string {
 	route, query := path, ""
@@ -41,6 +42,8 @@ func Render(path string) string {
 		return renderWallet(query)
 	case "compound":
 		return renderCompound(query)
+	case "blocks":
+		return renderBlocks(query)
 	case "pools":
 		return renderPools()
 	default:

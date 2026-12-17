@@ -26,7 +26,7 @@ func renderHome() string {
 	b.WriteString("Getting out, moving your range or reinvesting fees is one call too. Funnel never keeps funds between transactions.\n\n")
 	b.WriteString(button(homeLink()+":pools", "Zap in", "") + " " +
 		button(homeLink()+":wallet", "My positions", "outline") + " " +
-		button("#how-it-works", "How it works", "outline") + "\n\n")
+		button(homeLink()+":blocks", "Plan blocks", "outline") + "\n\n")
 	b.WriteString(chainBanner())
 
 	actions := totalZaps + totalExits + totalRebalances + totalCompounds
@@ -52,9 +52,8 @@ func renderHome() string {
 	b.WriteString("1. **Hold the token.** To zap GNOT, wrap it first: [wugnot.Deposit](" +
 		txlink.Realm("gno.land/r/gnoland/wugnot").NewLink("Deposit").SetSend("1000000ugnot").URL() +
 		"). Wrapping must be signed by you; another realm cannot wrap for you.\n")
-	b.WriteString("2. **Approve Funnel once** for that token: [wugnot.Approve](" + approveURL(wugnotKey) +
-		") or [GNS.Approve](" + approveURL(gnsKey) + "). Funnel's address is `" + selfAddr.String() + "`.\n")
-	b.WriteString("3. **Pick a pool and zap.** The quote page reads the pool live and fills the ZapIn form for you.\n\n")
+	b.WriteString("2. **Pick a pool.** Enter your deposit and review the live quote.\n")
+	b.WriteString("3. **Approve the quoted amount** for Funnel at `" + selfAddr.String() + "`, then confirm ZapIn. If the amount changes, get a new quote.\n\n")
 	b.WriteString(button(homeLink()+":pools", "Browse pools", "") + "\n\n")
 	b.WriteString(details("Quote any pair by hand", quoteForm(wugnotKey, gnsKey, "1000000", "3000", "1000")+
 		"\nAmounts are in base units (1 GNOT = 1,000,000 ugnot). Range is a price band in basis points: 1000 = ±10%, 0 = full range.\n"))
@@ -149,13 +148,16 @@ func plural(n int64, noun string) string {
 	return strconv.FormatInt(n, 10) + " " + noun + "s"
 }
 
-// approveURL links to Approve(Funnel, a large amount) on a token Funnel knows.
-func approveURL(tokenKey string) string {
+// approveURL requests only the quoted input, in base units.
+func approveURL(tokenKey string, amount int64) string {
+	if (tokenKey != wugnotKey && tokenKey != gnsKey) || amount <= 0 {
+		panic("funnel: invalid token approval")
+	}
 	rlm := tokenKey
 	if i := strings.LastIndex(tokenKey, "."); i >= 0 {
 		rlm = tokenKey[:i]
 	}
-	return txlink.Realm(rlm).NewLink("Approve").AddArgs("spender", selfAddr.String(), "amount", "1000000000000").URL()
+	return txlink.Realm(rlm).NewLink("Approve").AddArgs("spender", selfAddr.String(), "amount", i64(amount)).URL()
 }
 
 func approveNFTURL(id string) string {
@@ -336,10 +338,10 @@ func renderQuote(query string) (out string) {
 
 	b.WriteString("## " + icon("lightning") + " Zap now\n\n")
 	if in == wugnotKey || in == gnsKey {
-		b.WriteString("Approve Funnel for " + symbol(in) + " once, then sign the form. The form is filled with this quote; `refTick` is the tick above.\n\n")
-		b.WriteString(button(approveURL(in), "Approve "+symbol(in), "outline") + "\n\n")
+		b.WriteString("Approve only **" + amountLabel(in, amount) + "** for this deposit. If you edit the amount, refresh the quote before signing.\n\n")
+		b.WriteString(button(approveURL(in, amount), "Approve "+amountLabel(in, amount), "outline") + "\n\n")
 	} else {
-		b.WriteString("Approve Funnel (`" + selfAddr.String() + "`) for " + symbol(in) + " once, then sign the form. `refTick` is the tick above.\n\n")
+		b.WriteString("Approve Funnel (`" + selfAddr.String() + "`) for exactly " + i64(amount) + " base units of " + symbol(in) + " before signing.\n\n")
 	}
 	b.WriteString("<gno-form exec=\"ZapIn\">\n")
 	b.WriteString(input("tokenIn", in, "Token you put in"))
@@ -671,7 +673,7 @@ func renderCompound(query string) string {
 	b.WriteString(input("deadline", "0", "Deadline, unix seconds (0 = 5 minutes)"))
 	b.WriteString("</gno-form>\n\n")
 	b.WriteString("## " + icon("plus-circle") + " Add one token\n\n")
-	b.WriteString("Approve Funnel for the token first, as for ZapIn. The position's fees are added too.\n\n")
+	b.WriteString("Approve only the amount you plan to add. The position's fees are added too.\n\n")
 	b.WriteString("<gno-form exec=\"AddTo\">\n")
 	b.WriteString(input("positionId", idStr, "Position ID"))
 	b.WriteString(input("tokenIn", t0, "Token you add: "+t0+" or "+t1))
@@ -682,7 +684,60 @@ func renderCompound(query string) string {
 	b.WriteString("</gno-form>\n\n")
 	b.WriteString(gnokeyBlock("gnokey maketx call -pkgpath " + pkgPathOf() + " -func Compound \\\n" +
 		"  -args " + idStr + " -args " + tick + " -args 100 -args 0 \\\n" + gasFlags))
-	b.WriteString(details("How Compound works", "Funnel takes the NFT only inside the call, collects its fees as owner, swaps them into the range's ratio, adds them with IncreaseLiquidity, hands the NFT back and refunds what the range could not take. The NFT approval is used up by the transfer, so approve again before the next Compound, or use gnft.SetApprovalForAll.\n"))
+	b.WriteString(details("How Compound works", "Funnel takes the NFT only inside the call, collects its fees as owner, swaps them into the range's ratio, adds them with IncreaseLiquidity, hands the NFT back and refunds what the range could not take. The NFT approval is used up by the transfer. Approve this NFT again for your next action.\n"))
 	b.WriteString(backButton())
 	return b.String()
+}
+
+// renderBlocks only queries the pool. It must never emit a transaction form.
+func renderBlocks(query string) (out string) {
+	head := "# " + icon("calculator") + " Block planner\n\n**wugnot / GNS · 0.30%** · Read only\n\n"
+	q, err := url.ParseQuery(query)
+	if err != nil {
+		return head + alert("CAUTION", "Invalid query", "Check the URL and try again.") + backButton()
+	}
+	amount, band, weights := q.Get("amount"), q.Get("range"), q.Get("weights")
+	if amount == "" {
+		amount = "2000000"
+	}
+	if band == "" {
+		band = "1000"
+	}
+	if weights == "" {
+		weights = "1,4,1"
+	}
+	if len(amount) > 19 || len(band) > 4 || len(weights) > 35 || strings.Trim(weights, "0123456789,") != "" {
+		return head + alert("CAUTION", "Invalid input", "Use integer amounts and comma-separated weights.") + backButton()
+	}
+	head += "Distribute a deposit across 3, 5 or 9 ranges. Weights are relative, so 1,4,1 assigns two thirds to the middle.\n\n" +
+		"<gno-form path=\"blocks\">\n" + input("amount", amount, "wugnot in base units (1 = 1000000)") +
+		input("range", band, "Range in basis points (1000 = ±10%)") +
+		input("weights", weights, "Weights from 0 to 100") + "</gno-form>\n\n"
+	defer func() {
+		if r := recover(); r != nil {
+			out = head + alert("CAUTION", "No plan available", safeReason(r)) + backButton()
+		}
+	}()
+	n := mustParseInt(amount)
+	width := mustParseInt(band)
+	if n <= 0 || width < 0 || width > 9900 {
+		panic("funnel: use a positive amount and a range from 0 to 9900")
+	}
+	plan := MakeBlockPlan(wugnotKey, n, gnsKey, 3000, width, weights)
+	return head + blockTable(plan) + backButton()
+}
+
+func blockTable(plan BlockPlan) string {
+	var b strings.Builder
+	b.WriteString("| Price ticks | Budget (wugnot) | Swap (wugnot) |\n| --- | ---: | ---: |\n")
+	for _, row := range plan.Blocks {
+		label := ""
+		if row.Lower <= plan.Tick && plan.Tick < row.Upper {
+			label = " · spot"
+		}
+		b.WriteString(ufmt.Sprintf("| %d → %d%s | %s | %s |\n", row.Lower, row.Upper, label, formatDecimal(row.Budget, 6), formatDecimal(row.Swap, 6)))
+	}
+	b.WriteString("\n**Estimated swap** " + formatDecimal(plan.Swap, 6) + " wugnot → " + formatDecimal(plan.RouteOut, 6) + " GNS\n\n")
+	b.WriteString("Funnel plans the split. Studio recalculates at the post-swap price and simulates direct GnoSwap mints. This page cannot mint positions.\n")
+	return frame(b.String())
 }

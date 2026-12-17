@@ -15,6 +15,10 @@ Open the URL printed by Vite. For a no-wallet walkthrough choose **Try a read-on
 
 To connect a wallet, select the matching chain in Adena and in Studio. Review the exact token amounts, approvals, slippage limit, gas and NFT recipient in both places. This software is experimental and unaudited. Try Onyx first.
 
+## Onyx v10 preview
+
+Run `npm run build:demo:v10` and `npm run preview -- --outDir dist-demo-v10`. This separate read-only build opens the **early** Onyx v10 deployment at height 1902999. The network switch still points to v9 on mainnet. The six receipts and video cover v9. Run `npm run test:live:v10` to simulate against that Onyx deployment without a signer. The new candidate and its deployment checks are described in [the v10 release guide](../docs/V10.md).
+
 ## Two execution paths
 
 - **Single range** calls the live Funnel v9 realm. It can include a native wrap and exact token approval as separate messages before ZapIn. Full range is available here.

@@ -3,10 +3,13 @@ import { strict as assert } from 'node:assert'
 import { Gno, deployer, estimate, depositCalls, manageCalls } from '../src/sdk'
 import { preset } from '../src/math'
 import { simulate, resultIDs, receipt } from '../src/simulate'
-const api = new Gno('Onyx')
+const preview = process.argv.includes('--v10')
+const api = new Gno('Onyx', undefined, preview ? 'v10' : 'v9')
+console.log('Testing deployed Onyx', api.version, api.contract.realm)
 const w = await api.wallet(deployer),
   p = await api.position('51')
 assert.equal(p.owner, w.owner)
+assert.ok(w.ids.includes('51'))
 const base = { input: 0, amount: 2000000n, range: 1000, slip: 100, weights: [100] }
 for (const [title, weights, input] of [
   ['Single', [100], 0],

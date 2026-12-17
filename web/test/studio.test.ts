@@ -17,6 +17,7 @@ import {
 } from '../src/math'
 import {
   deployer,
+  contracts,
   Gno,
   estimate,
   snapshot,
@@ -38,6 +39,8 @@ import { resultIDs, hashHex, encode, execution, simulate } from '../src/simulate
 import reference from '../src/reference.json'
 const input = { input: 0, amount: 2000000n, range: 1000, slip: 100, weights: preset('Curve') }
 const wallet: Account = {
+  network: 'Onyx',
+  version: 'v9',
   owner: deployer,
   native: 40000000n,
   balance: [3000000n, 3000000n],
@@ -45,6 +48,8 @@ const wallet: Account = {
   ids: [],
 }
 const pos: Holding = {
+  network: 'Onyx',
+  version: 'v9',
   id: '51',
   owner: wallet.owner,
   lo: 12000,
@@ -316,4 +321,35 @@ test('insufficient GNS cannot be fixed by wrapping native GNOT', () => {
     () => manageCalls(pos, partial, 'AddTo', { ...input, input: 1 }, Date.now()),
     /Insufficient GNS balance/,
   )
+})
+
+test('Onyx v10 targets the pinned spender and rejects stale v9 permissions', async () => {
+  assert.ok(validAddress(contracts.v10.address))
+  assert.throws(() => new Gno('Mainnet', undefined, 'v10'), /unavailable/)
+  const api = new Mock('Onyx', undefined, 'v10')
+  const q = await estimate(api, { ...input, amount: 10000000n, weights: [100] })
+  const w = { ...wallet, version: 'v10' as const }
+  const calls = depositCalls(q, w)
+  assert.deepEqual(calls[1].value.args, [contracts.v10.address, '10000000'])
+  assert.equal(calls.at(-1)?.value.pkg_path, contracts.v10.realm)
+  assert.throws(() => depositCalls(q, wallet), /realm changed/)
+  assert.throws(() => manageCalls(pos, w, 'Compound', input, Date.now()), /realm changed/)
+  const add = manageCalls({ ...pos, version: 'v10' }, w, 'AddTo', input, Date.now())
+  assert.equal(add[1].value.args[0], contracts.v10.address)
+  assert.equal(add[2].value.pkg_path, contracts.v10.realm)
+  assert.throws(() => execution(calls, ''), /Incomplete simulated actions/)
+})
+
+test('v10 imports legacy IDs without inheriting the v9 allowance', async () => {
+  const g = new Gno('Onyx', undefined, 'v10')
+  g.query = async () => '100ugnot'
+  g.values = async (exp) => {
+    if (exp.includes('.Address(')) return [contracts.v10.address]
+    if (exp.includes('.PositionsOf(')) return exp.startsWith(realm + '.') ? ['51', '55'] : ['55', '78']
+    if (exp.includes('.Allowance(')) assert.ok(exp.includes(contracts.v10.address))
+    return ['0']
+  }
+  const w = await g.wallet(deployer)
+  assert.deepEqual(w.ids, ['78', '55', '51'])
+  assert.deepEqual(w.allow, [0n, 0n])
 })

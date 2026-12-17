@@ -33,6 +33,7 @@ import {
 import { Market, draw, shapes, preset, fmt, allocate, price, units } from './math'
 import {
   labels,
+  networks,
   poolPrice,
   Settings,
   Network,
@@ -347,8 +348,8 @@ function Editor({
             )}
           </div>
           <p className="note">
-            <b>Funnel v9 · ZapIn</b> swaps part of the deposit, mints one NFT to the owner and refunds
-            unused tokens.
+            <b>Funnel {networks[network].version} · ZapIn</b> swaps part of the deposit, mints one NFT to
+            the owner and refunds unused tokens.
           </p>
         </>
       )}
@@ -595,7 +596,7 @@ export function Studio(
           ' → ' +
           q.rows.length +
           (q.rows.length === 1 ? ' NFT · ' : ' NFTs · ') +
-          (q.direct ? 'GnoSwap direct' : 'Funnel v9') +
+          (q.direct ? 'GnoSwap direct' : 'Funnel ' + networks[network].version) +
           ' · ' +
           slip / 100 +
           '% tolerance',
@@ -609,7 +610,7 @@ export function Studio(
   return (
     <>
       <div className="row heading">
-        <Introduction proof={props.proof} />
+        <Introduction proof={props.proof} network={network} />
         <div className="studio-tools">
           <Strategy
             data={{ input, range, weights: s.weights }}
@@ -651,7 +652,8 @@ export function Studio(
         <div className="block-route">
           <b>Experimental</b>
           <span>
-            Funnel v9 quotes the pool. Blocks uses GnoSwap directly to mint one NFT per funded range.
+            Funnel {networks[network].version} quotes the pool. Blocks uses GnoSwap directly to mint one
+            NFT per funded range.
           </span>
         </div>
       )}
@@ -816,7 +818,9 @@ export function Studio(
                 </button>
               )}
               <div className="row footnote">
-                <small>{single ? 'Funnel v9' : 'GnoSwap direct · Multi-range'}</small>
+                <small>
+                  {single ? 'Funnel ' + networks[network].version : 'GnoSwap direct · Multi-range'}
+                </small>
                 <button className="link" onClick={refresh}>
                   <RefreshCw size={12} />
                   {q

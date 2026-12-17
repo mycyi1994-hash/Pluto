@@ -4,7 +4,7 @@
 //
 // Without it, a user holding one token signs a swap, two pool approvals and a
 // mint, and works out ticks and amounts by hand. With Funnel the user approves
-// Funnel once per token and then calls ZapIn: Funnel pulls the token, swaps
+// the deposit amount and calls ZapIn. Funnel pulls the token, swaps
 // the share that the chosen range needs in the other token, mints the
 // position straight to the user and refunds whatever the position does not
 // take. Compound adds a position's earned fees back into it, and AddTo zaps

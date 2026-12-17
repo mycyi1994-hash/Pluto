@@ -34,6 +34,7 @@ import {
   manageCalls,
   Network,
   networks,
+  previewV10,
   Quote,
   sign,
   ttl,
@@ -236,7 +237,7 @@ function ReviewDialog({
       )}
       {!demoBuild && q?.direct && (
         <p className="warning">
-          Experimental GnoSwap batch. Multiple NFTs are minted directly to you, outside the v9 index.
+          Experimental GnoSwap batch. Multiple NFTs are minted directly to you, outside Funnel’s index.
           Existing pool and router allowances used here are reset to zero. Save the NFT IDs from the
           receipt. {!demoBuild && 'Check the wallet simulation and gas limit.'}
         </p>
@@ -274,7 +275,7 @@ function ReviewDialog({
 }
 function App() {
   const [initial, setInitial] = useState(() => decodeStrategy(location.hash))
-  const [network, change] = useState<Network>(initial ? 'Onyx' : 'Mainnet'),
+  const [network, change] = useState<Network>(initial || previewV10 ? 'Onyx' : 'Mainnet'),
     [page, go] = useState(location.hash === '#proof' ? 'Proof' : 'Studio'),
     [linkVersion, reloadLink] = useState(0),
     [owner, setOwner] = useState(initial || demoBuild ? deployer : ''),
@@ -620,8 +621,8 @@ function App() {
               <section className="card empty-positions">
                 <h2>{props.loadingWallet ? 'Looking for positions…' : 'Track a GnoSwap NFT'}</h2>
                 <p>
-                  Enter its ID above or view an address to load Funnel v9 positions. Block mints are
-                  saved on this device.
+                  Enter its ID above or view an address to load Funnel positions. Block mints are saved
+                  on this device.
                 </p>
                 <button className="outline" onClick={props.connect}>
                   {demoBuild ? 'View address' : owner ? 'Change wallet' : 'Connect or view a wallet'}
@@ -731,7 +732,10 @@ function App() {
         )}
       </main>
       <footer className="shell row wrap">
-        <span>Funnel · {page === 'Proof' ? 'Mainnet' : network} · Unaudited</span>
+        <span>
+          Funnel · {page === 'Proof' ? 'Mainnet' : network}
+          {previewV10 && page !== 'Proof' && network === 'Onyx' && ' · Early v10 preview'} · Unaudited
+        </span>
         <div className="controls wrap">
           <a href={repository + '/web'} target="_blank" rel="noreferrer">
             Studio docs <ArrowUpRight size={14} />

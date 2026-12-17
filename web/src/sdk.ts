@@ -13,8 +13,18 @@ import {
 } from './math'
 import reference from './reference.json'
 export const deployer = 'g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8'
-export const realm = 'gno.land/r/' + deployer + '/funnel/v9',
-  gn = 'gno.land/r/gnoswap/'
+const basePath = 'gno.land/r/' + deployer + '/funnel/'
+export const contracts = {
+  v9: { realm: basePath + 'v9', address: 'g1qcha9v2kvszu46qpacmhtm0sxzch00rmflq9dk' },
+  v10: { realm: basePath + 'v10', address: 'g1yjglx9c6xvpw4gj5fe2am5452dq4cth265xp7c' },
+} as const
+export type Version = keyof typeof contracts
+export const { realm, address } = contracts.v9
+const gn = 'gno.land/r/gnoswap/'
+// Onyx v10 is an earlier release. Keep the preview read-only and never
+// infer mainnet readiness from a version string on the testnet.
+export const previewV10 = import.meta.env?.MODE === 'demo-v10'
+const onyxVersion: Version = previewV10 ? 'v10' : 'v9'
 export const tokens = ['gno.land/r/gnoland/wugnot.wugnot', gn + 'gns.GNS']
 export const pool = tokens.join(':') + ':3000',
   labels = ['wugnot', 'GNS']
@@ -22,18 +32,19 @@ export const networks = {
   Mainnet: {
     rpc: 'https://rpc.gno.land',
     chain: 'gnoland-1',
+    version: 'v9' as const,
     home: 'https://' + realm,
     explorer: 'https://gnoscan.io',
   },
   Onyx: {
     rpc: 'https://rpc.onyx.testnets.gno.land',
     chain: 'onyx-1',
-    home: 'https://onyx.testnets.gno.land/' + realm.slice(9),
+    version: onyxVersion,
+    home: 'https://onyx.testnets.gno.land/' + contracts[onyxVersion].realm.slice(9),
     explorer: 'https://onyx.gnoscan.io',
   },
 }
 export type Network = keyof typeof networks
-export const address = 'g1qcha9v2kvszu46qpacmhtm0sxzch00rmflq9dk'
 // Gno uses Bech32 with the HRP "g", 20 address bytes and a six-character checksum.
 export function validAddress(s: string) {
   if (s.length !== 40 || !s.startsWith('g1')) return false
@@ -130,7 +141,16 @@ export class Gno {
   constructor(
     public network: Network,
     public signal?: AbortSignal,
-  ) {}
+    public readonly version: Version = networks[network].version,
+  ) {
+    verify(
+      network !== 'Mainnet' || version === networks.Mainnet.version,
+      'Funnel version unavailable on mainnet.',
+    )
+  }
+  get contract() {
+    return contracts[this.version]
+  }
   async query(data: string, path = 'vm/qeval') {
     const hex = Array.from(new TextEncoder().encode(data), (n) => n.toString(16).padStart(2, '0')).join(
       '',
@@ -165,7 +185,7 @@ export class Gno {
         range <= 9900,
     )
     const plan = await this.query(
-      expr(realm, 'MakePlan', tokens[input], amount, tokens[1 - input], 3000, range),
+      expr(this.contract.realm, 'MakePlan', tokens[input], amount, tokens[1 - input], 3000, range),
     )
     return parsePlan(plan, 60, input, amount)
   }
@@ -287,28 +307,32 @@ export class Gno {
     verify(validAddress(owner), 'Invalid Gno address.')
     const read = async (i: number, fn: string, ...args: string[]) =>
       BigInt((await this.values(expr(tok(i), fn, owner, ...args)))[0])
-    const [native, x, y, a, b, ids, spender] = await Promise.all([
+    const { address } = this.contract
+    const [native, x, y, a, b, ids, spender, previous] = await Promise.all([
       this.query('', 'bank/balances/' + owner),
       read(0, 'BalanceOf'),
       read(1, 'BalanceOf'),
       read(0, 'Allowance', address),
       read(1, 'Allowance', address),
-      this.values(expr(realm, 'PositionsOf', owner)),
-      this.values(expr(realm, 'Address')),
+      this.values(expr(this.contract.realm, 'PositionsOf', owner)),
+      this.values(expr(this.contract.realm, 'Address')),
+      this.version === 'v10' ? this.values(expr(contracts.v9.realm, 'PositionsOf', owner)) : [],
     ])
     verify(spender[0] === address, 'Unexpected Funnel address.')
     return {
+      network: this.network,
+      version: this.version,
       owner,
       native: BigInt(native.match(/(\d+)ugnot/)?.[1] ?? 0),
       balance: [x, y],
       allow: [a, b],
-      ids: [...new Set(ids.filter(validID))].reverse(),
+      ids: [...new Set([...previous, ...ids].filter(validID))].reverse(),
     }
   }
   async position(id: string) {
     verify(validID(id), 'Enter a positive position ID.')
     const [v, fees, amounts] = await Promise.all([
-      this.values(expr(realm, 'MakeCompoundPlan', BigInt(id))),
+      this.values(expr(this.contract.realm, 'MakeCompoundPlan', BigInt(id))),
       this.values(expr(gn + 'position', 'GetUnclaimedFee', BigInt(id))),
       this.values(expr(gn + 'position', 'GetPositionTokenBalances', BigInt(id))),
     ])
@@ -317,6 +341,8 @@ export class Gno {
       'Only active wugnot / GNS 0.30% positions are supported here.',
     )
     return {
+      network: this.network,
+      version: this.version,
       id,
       owner: v[1],
       approved: v[2] === 'true',
@@ -336,7 +362,12 @@ export class Gno {
     const exit = action === 'ZapOut'
     verify(Number.isInteger(param) && (exit ? [0, 1].includes(param) : param >= 0 && param <= 9900))
     const v = await this.values(
-      expr(realm, exit ? 'MakeExitPlan' : 'MakeRebalancePlan', BigInt(id), exit ? tokens[param] : param),
+      expr(
+        this.contract.realm,
+        exit ? 'MakeExitPlan' : 'MakeRebalancePlan',
+        BigInt(id),
+        exit ? tokens[param] : param,
+      ),
     )
     verify(
       v.length === (exit ? 20 : 21) &&
@@ -439,6 +470,8 @@ export async function estimate(api: Gno, s: Settings) {
     }
   })
   return {
+    network: api.network,
+    version: api.version,
     at,
     m,
     s,
@@ -486,7 +519,7 @@ function prepare(wallet: Account, input: number, amount: bigint, direct: boolean
     list.push(call(wallet.owner, tok(0), 'Deposit', [], need + 'ugnot'))
   }
   if (!direct && wallet.allow[input] < amount)
-    list.push(call(wallet.owner, tok(input), 'Approve', [address, amount]))
+    list.push(call(wallet.owner, tok(input), 'Approve', [contracts[wallet.version].address, amount]))
   return list
 }
 // Addresses derived by Gno's DerivePkgCryptoAddr for the canonical pool and router.
@@ -496,11 +529,18 @@ export function depositCalls(q: Quote, w: Account) {
   const { amount, input, range, slip } = q.s,
     who = w.owner,
     end = deadline(q.at)
+  verify(
+    q.version === w.version && q.network === w.network,
+    'Network or realm changed. Refresh the quote.',
+  )
   const list = prepare(w, input, amount, q.direct)
   const a = tokens[input],
     b = tokens[1 - input]
   if (!q.direct)
-    return [...list, call(who, realm, 'ZapIn', [a, amount, b, 3000, range, q.m.tick, slip, end])]
+    return [
+      ...list,
+      call(who, contracts[w.version].realm, 'ZapIn', [a, amount, b, 3000, range, q.m.tick, slip, end]),
+    ]
   const approve = (i: number, to: string, n: bigint) => call(who, tok(i), 'Approve', [to, n])
   const x = q.rows.reduce((s, r) => s + r.x, 0n),
     y = q.rows.reduce((s, r) => s + r.y, 0n)
@@ -550,6 +590,11 @@ export type Action = 'ZapOut' | 'Rebalance' | 'Compound' | 'AddTo'
 export function manageCalls(p: Holding, w: Account, action: Action, s: Settings, at: number) {
   const { amount, input, range, slip } = s,
     who = w.owner
+  verify(
+    p.version === w.version && p.network === w.network,
+    'Network or realm changed. Reload this position.',
+  )
+  const { realm, address } = contracts[w.version]
   verify(p.owner === who, 'Only the NFT owner can manage this position.')
   verify(
     validID(p.id) &&

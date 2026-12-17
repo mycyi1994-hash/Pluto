@@ -17,7 +17,7 @@ Choose a range and approve the input token. In one `ZapIn` call, Funnel calculat
 3. **Manage a testnet position.** In Positions choose **Try Onyx position #51 → Manage**. Preview a tighter range or compare the fees available to compound with the network cost. The example depends on the position remaining active. Compound succeeded on Onyx. On mainnet, a separate attempt correctly reverted because there were no fees.
 4. **Explore experimental Blocks.** Choose Blocks, drag a bar or mirror the distribution and change the price in Compare. Each funded range gets its own NFT. The v9 `MakePlan` query supplies market data. The client builds a direct GnoSwap batch outside the v9 index. [Try a three-block strategy](https://funnel-gnoswap.fuzzy-tern-9534.chatgpt.site/#strategy=0.1000.20-80-20) on Onyx. The nine-block checks on both networks were unsigned simulations.
 
-The hosted Studio uses v9 on both networks. The Gno sources at the tip of this development branch include work toward v10. The source links above point to the exact v9 revision. The wallet-enabled local app is available with Node 24 and `cd web && npm ci && npm run dev`. Contracts are unaudited.
+The hosted Studio uses v9 on both networks. The [v10 release candidate](docs/V10.md) adds a native block planner, exact quote approvals and settlement checks. The earlier Onyx v10 deployment has different code. The source links above point to the exact v9 revision. The wallet-enabled local app is available with Node 24 and `cd web && npm ci && npm run dev`. Contracts are unaudited.
 
 ### Verify the release
 

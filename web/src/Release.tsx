@@ -16,15 +16,24 @@ import './release.css'
 
 export const repository = 'https://github.com/mycyi1994-hash/Pluto/tree/claude/practical-lamport-gg6elw'
 
-export function Introduction({ proof }: { proof: () => void }) {
+export function Introduction({ proof, network }: { proof: () => void; network: Network }) {
   const [watch, show] = useState(false)
   return (
     <div className="studio-intro">
       <h1>
         Liquidity Studio<span>.</span>
       </h1>
-      <p>Turn one token into a GnoSwap position with Funnel, a Gno.land realm.</p>
+      <p>
+        {networks[network].version === 'v10'
+          ? 'Onyx · Early v10 testnet preview. Receipts and video cover mainnet v9.'
+          : 'Turn one token into a GnoSwap position with Funnel, a Gno.land realm.'}
+      </p>
       <div className="release-links">
+        {networks[network].version === 'v10' && (
+          <a href={networks.Onyx.home} target="_blank" rel="noreferrer">
+            Onyx v10 <ArrowUpRight size={15} />
+          </a>
+        )}
         <a href={networks.Mainnet.home} target="_blank" rel="noreferrer">
           Mainnet v9 <ArrowUpRight size={15} />
         </a>

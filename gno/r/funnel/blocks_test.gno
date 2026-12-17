@@ -45,3 +45,16 @@ func TestSettlementReserveLoss(t *testing.T) {
 	defer rejected(t)
 	verifySettlement(address(""), 1, 1, 0, 0, 0)
 }
+
+func TestSettlementRejectsDust(t *testing.T) {
+	defer rejected(t)
+	verifySettlement(address(""), 1, 0, 1, 0, 2)
+}
+func TestInvalidApproval(t *testing.T) {
+	defer rejected(t)
+	approveURL(wugnotKey, 0)
+}
+func TestUnknownApproval(t *testing.T) {
+	defer rejected(t)
+	approveURL("gno.land/r/unknown.Token", 1)
+}

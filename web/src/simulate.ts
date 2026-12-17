@@ -1,7 +1,10 @@
 // Read-only .app/simulate for plain MsgCall batches. Gno v1.9.0 vm.proto,
 // std.proto and abci.proto. The signature slot is deliberately blank.
-import { networks, realm, validID, type Network, type Call } from './sdk'
+import { networks, contracts, validID, type Network, type Call } from './sdk'
 import { MAX } from './math'
+function isFunnel(c: Call) {
+  return c.value.pkg_path === contracts.v9.realm || c.value.pkg_path === contracts.v10.realm
+}
 function varint(n: number) {
   const out: number[] = []
   while (n >= 128) {
@@ -27,11 +30,7 @@ export function encode(calls: Call[], n: Network) {
   })
   const gas = Math.min(
     3000000000,
-    Math.max(
-      550000000,
-      Math.ceil(calls.length * 65000000) +
-        calls.filter((c) => c.value.pkg_path.endsWith('/funnel/v9')).length * 400000000,
-    ),
+    Math.max(550000000, Math.ceil(calls.length * 65000000) + calls.filter(isFunnel).length * 400000000),
   )
   return Uint8Array.from([
     ...msgs,
@@ -130,7 +129,7 @@ export function execution(calls: Call[], output: string) {
   } else {
     // Every Funnel call ends with two int64 amounts. ZapOut returns payout
     // and remainder, while the other actions return two refunds after liquidity.
-    const actions = calls.filter((c) => c.value.pkg_path === realm)
+    const actions = calls.filter(isFunnel)
     const results = [
       ...output.matchAll(
         /(?:\((\d+) uint64\)\s+)?(?:\("(\d+)" string\)\s+)?\((\d+) int64\)\s+\((\d+) int64\)/g,

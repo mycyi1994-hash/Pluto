@@ -429,10 +429,11 @@ def portfolio(p, demo):
 
 parser = ArgumentParser(description=__doc__)
 parser.add_argument('--demo', action='store_true')
+parser.add_argument('--v10', action='store_true')
 parser.add_argument('--widths', nargs='+', type=int, default=[320, 390, 768, 1024, 1440])
 options = parser.parse_args()
-demo = options.demo
-os.chdir(Path(__file__).resolve().parents[1] / ('dist-demo' if demo else 'dist'))
+demo = options.demo or options.v10
+os.chdir(Path(__file__).resolve().parents[1] / ('dist-demo-v10' if options.v10 else 'dist-demo' if demo else 'dist'))
 with ThreadingHTTPServer(('127.0.0.1', 0), SimpleHTTPRequestHandler) as server, sync_playwright() as app:
     Thread(target=server.serve_forever, daemon=True).start()
     browser = app.chromium.launch(executable_path=None if os.getenv('GITHUB_ACTIONS') else shutil.which('chromium'))
@@ -457,10 +458,24 @@ with ThreadingHTTPServer(('127.0.0.1', 0), SimpleHTTPRequestHandler) as server, 
                     get() { window.adenaReads++; return extension }
                 })
             """)
-        exercise(p, f'http://127.0.0.1:{server.server_port}/', demo)
-        portfolio(p, demo)
+        url = f'http://127.0.0.1:{server.server_port}/'
+        if options.v10:
+            p.goto(url)
+            watch_only(p, 'Onyx')
+            expect(p.locator('.studio-intro')).to_contain_text('Early v10')
+            expect(p.locator('.release-links a').first).to_have_attribute('href', re.compile(r'^https://onyx\.testnets\.gno\.land/r/.+/funnel/v10$'))
+            check_view(p, 'studio', True)
+            p.get_by_label('Network', exact=True).select_option('Mainnet')
+            watch_only(p)
+            expect(p.locator('.release-links a').first).to_have_attribute('href', re.compile(r'^https://gno\.land/r/.+/funnel/v9$'))
+            expect(p.locator('main')).not_to_contain_text('Funnel v10')
+            proof(p, True)
+            expect(p.locator('main')).to_contain_text('Funnel v9')
+        else:
+            exercise(p, url, demo)
+            portfolio(p, demo)
         assert not errors, errors
         p.close()
-        print('OK', 'demo' if demo else 'standard', width)
+        print('OK', 'preview' if options.v10 else 'demo' if demo else 'standard', width)
     browser.close()
     server.shutdown()
