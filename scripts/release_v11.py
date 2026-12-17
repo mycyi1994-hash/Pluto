@@ -23,7 +23,7 @@ TARGETS = {
     'mainnet': ('https://rpc.gno.land', 'gnoland-1', FUNNEL, 2324393),
     'onyx': ('https://rpc.onyx.testnets.gno.land', 'onyx-1', FUNNEL, 1883189),
 }
-CAP, FEE, GAS = 13_500_000, 200_000, 190_000_000
+CAP, FEE, GAS = 15_900_000, 200_000, 190_000_000
 
 
 def require(condition, message):

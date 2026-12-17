@@ -1,0 +1,66 @@
+{
+  "network": "onyx-1",
+  "path": "gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11",
+  "transactions": {
+    "superseded": {
+      "height": 1925842,
+      "gas": 146423402,
+      "tx": "4ed722e3f1f5d917bb82e29e67c83d00aef24d0d50a274298314f753cefd353b",
+      "cap_ugnot": 13500000,
+      "fee_ugnot": 200000,
+      "locked_ugnot": 0,
+      "refunded_ugnot": 0
+    },
+    "deploy": {
+      "height": 1925912,
+      "gas": 148687582,
+      "tx": "cbc60f5233b5a2c38818fd15ce0a6a0d236722cc108587571a9b538d587238a0",
+      "cap_ugnot": 15900000,
+      "fee_ugnot": 200000,
+      "locked_ugnot": 0,
+      "refunded_ugnot": 0
+    },
+    "activate": {
+      "height": 1925922,
+      "tx": "6a16bba2348cc2fef410b6900ee9d3e063cbd8c1cccf4d4b861f75f0216ea6ec",
+      "approver_fee_ugnot": 149078,
+      "approved_height": 1925912,
+      "content_hash": "6570227e0d22fd5b819834a2a7e56ea306880d441b2680210e07145308222445",
+      "storage_bytes": 158776,
+      "locked_ugnot": 15877600
+    },
+    "ZapInBlocks": {
+      "height": 1925953,
+      "gas": 430058044,
+      "tx": "b3e5c5b1dae868ec71b9af233c1d33cd59c902707fe083d9bd9782a32cc91fae",
+      "action": "ZapInBlocks",
+      "caller": "g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8",
+      "output": "(1 uint64)\n(\"nfts:55,56,57\" string)\n(54212 int64)\n(209102 int64)\n(0 int64)\n(77 int64)",
+      "strategy": "1",
+      "ids": [
+        "55",
+        "56",
+        "57"
+      ],
+      "fee_ugnot": 473000,
+      "locked_ugnot": 6936100,
+      "refunded_ugnot": 0
+    },
+    "ZapOutMany": {
+      "height": 1925961,
+      "gas": 311601266,
+      "tx": "0cb07c1275870cdaac1e71a985f16a69604deccf721527a8334d51a9bb3bfe41",
+      "action": "ZapOutMany",
+      "caller": "g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8",
+      "output": "(undefined)\n\n(undefined)\n\n(undefined)\n\n(99491 int64)\n(0 int64)",
+      "ids": [
+        "55",
+        "56",
+        "57"
+      ],
+      "fee_ugnot": 343000,
+      "locked_ugnot": 1622300,
+      "refunded_ugnot": 1829400
+    }
+  }
+}

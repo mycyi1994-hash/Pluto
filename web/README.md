@@ -15,9 +15,9 @@ Open the URL printed by Vite. For a no-wallet walkthrough choose **Try a read-on
 
 To connect a wallet, select the matching chain in Adena and in Studio. Review the exact token amounts, approvals, slippage limit, gas and NFT recipient in both places. This software is experimental and unaudited. Try Onyx first.
 
-## Onyx v11 candidate
+## Onyx v11
 
-The [v11 release guide](../docs/V11.md) describes activation and receipt checks. The preview requires the new Onyx realm. `npm run build:demo:v11` creates a no-wallet preview under `dist-demo-v11`. Run `npm run test:live:v11` after activation. This check stops when the target is absent. The optional local `npm run build:onyx` build includes Adena and restricts signing to Onyx. Keep it private. Both candidate builds preserve v9 on mainnet.
+The [v11 release guide](../docs/V11.md) describes activation and receipt checks. The preview uses the [live Onyx realm](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11). `npm run build:demo:v11` creates a no-wallet preview under `dist-demo-v11`. Run `npm run test:live:v11` for unsigned Onyx checks. This check stops when the target is absent. The optional local `npm run build:onyx` build includes Adena and restricts signing to Onyx. Keep it private. Both local builds preserve v9 on mainnet.
 
 For an Onyx v11 strategy, Studio checks the realm quote against the tick boundaries and integer budget, simulates one ZapInBlocks call and separates the strategy ID from the returned NFT IDs. ZapOutMany accepts up to nine selected positions with individual approvals. The public build still uses the two v9 paths below.
 

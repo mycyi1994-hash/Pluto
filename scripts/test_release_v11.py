@@ -56,14 +56,14 @@ class ReleaseTests(unittest.TestCase):
                 self.assertNotIn('-send', args)
                 self.assertNotIn('-insecure-password-stdin', args)
                 for opt, value in [('-pkgpath', path), ('-chainid', chain), ('-remote', node + ':443'),
-                                   ('-max-deposit', '13500000ugnot'), ('-gas-fee', '200000ugnot'),
+                                   ('-max-deposit', '15900000ugnot'), ('-gas-fee', '200000ugnot'),
                                    ('-simulate', flag)]:
                     self.assertEqual(args[args.index(opt) + 1], value)
             with self.assertRaises(ValueError):
                 v.command(network, '', None, 'check')
 
     def test_verify_cannot_attest_another_package_or_partial_review(self):
-        meta = dict(status='live', height=123, creator=v.CREATOR, max_deposit='13500000ugnot')
+        meta = dict(status='live', height=123, creator=v.CREATOR, max_deposit='15900000ugnot')
         files = {'foo.gno': b'package funnel'}
         raw = {v.FUNNEL: b'foo.gno', v.FUNNEL + '/foo.gno': files['foo.gno'],
                v.FUNNEL + '.Address()': f'("{v.SPENDER}" .uverse.address)'.encode(),

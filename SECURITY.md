@@ -1,6 +1,6 @@
 # Funnel security and verification
 
-Funnel is experimental and unaudited. See the [deployed code](https://github.com/mycyi1994-hash/Pluto/tree/e15a2ec884d16e3bc03da08ed565560b665ae9d5/gno/r/funnel) for v9. The checks below describe the **v11 candidate**. A read-only Studio simulation neither reserves a price nor guarantees a successful transaction.
+Funnel is experimental and unaudited. See the [deployed code](https://github.com/mycyi1994-hash/Pluto/tree/e15a2ec884d16e3bc03da08ed565560b665ae9d5/gno/r/funnel) for v9. The checks below describe the **v11 realm on Onyx**. A read-only Studio simulation neither reserves a price nor guarantees a successful transaction.
 
 ## What the caller can lose
 
@@ -23,4 +23,4 @@ The deposit guard protects differences from starting balances. It does not requi
 
 ## Reproduce and report
 
-Run the [release checks](docs/V11.md). Unit tests and unsigned simulations do not establish a successful mainnet execution. The [historical receipts](docs/evidence/mainnet-v9-calls.json) cover v9 only. There are no v11 transaction hashes in this release. For a suspected defect, provide the network, version, public transaction hash and a minimal reproduction privately to the maintainer. Do not publish secrets or instructions that put funds at risk.
+Run the [release checks](docs/V11.md). Unit tests and unsigned simulations do not establish a successful mainnet execution. The [historical receipts](docs/evidence/mainnet-v9-calls.json) cover v9 only. The [v11 receipts](docs/evidence/onyx-v11.json) cover the Onyx package, activation, three-range deposit and group exit. The activation deposit, call storage changes and transaction fees are separate costs. Check the ability to pay for an exit before supplying liquidity. For a suspected defect, provide the network, version, public transaction hash and a minimal reproduction privately to the maintainer. Do not publish secrets or instructions that put funds at risk.
