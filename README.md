@@ -2,7 +2,7 @@
 
 **Split one token across GnoSwap price ranges. Save the allocation on Gno.land and exit the positions together.**
 
-[Mainnet v11](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11) · [Strategy #1](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11:strategy?id=1) · [On-chain source](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11$source) · [Onyx v11](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11) · [Receipts and costs](docs/V11.md) · [API](docs/API.md) · [Security](SECURITY.md)
+**[Judge's guide (5 min)](JUDGE.md)** · [Mainnet v11](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11) · [Strategy #1](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11:strategy?id=1) · [On-chain source](https://gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11$source) · [Onyx v11](https://onyx.testnets.gno.land/r/g1rpcqgln2ktjzcf68ftmmay747dv2ar2nnq8wx8/funnel/v11) · [Receipts and costs](docs/V11.md) · [API](docs/API.md) · [Security](SECURITY.md)
 
 The deployment wallet supplied 0.1 wugnot to one GnoSwap pool on **gnoland-1**. Funnel made one swap, minted NFTs #1613, #1614, #1615 and recorded the weights on-chain. The same wallet later withdrew all three positions in one transaction. The owner kept the empty NFTs. The strategy can still be copied at a fresh price.
 
