@@ -128,26 +128,36 @@ footer .controls {
     min-height: 38px;
   }
 }
-@media (max-width: 451px), (min-width: 821px) and (max-width: 870px) {
+@media (max-width: 565px), (min-width: 821px) and (max-width: 1010px) {
   .release-links {
     display: grid;
-    grid-template-columns: auto auto;
-    justify-content: start;
-    gap: 0 24px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    margin-top: 12px;
+    gap: 3px 8px;
+    font-size: 0.875rem;
   }
   .release-links > * {
-    justify-content: flex-start;
+    grid-column: span 2;
+    justify-content: center;
+    white-space: nowrap;
+    min-height: 38px;
+  }
+  .release-links > [aria-haspopup] {
+    grid-column: span 3;
+    border: 1px solid #393c36;
+    border-radius: 11px;
+    background: #161715;
+  }
+  .release-links > .try-lab {
+    border-color: #48562b;
+    background: #1b2012;
+  }
+  .release-links:has(a:nth-of-type(3)) > * {
+    grid-column: span 3;
   }
 }
-@media (min-width: 375px) and (max-width: 451px) {
-  .release-links {
-    display: flex;
-    gap: 0;
-    justify-content: space-between;
-    font-size: 0.8rem;
-  }
-  .release-links a svg,
-  .release-links button:first-of-type svg {
+@media (max-width: 369px) {
+  .release-links > a svg {
     display: none;
   }
 }

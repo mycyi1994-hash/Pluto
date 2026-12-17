@@ -69,7 +69,7 @@ def candidate():
 def features(page,button,check):
     # Everything here runs without a wallet, including a fresh quote on a closed strategy.
     expect(page.locator('.split-mini i')).to_have_count(9)
-    button("30s demo").click()
+    button("30s practice").click()
     modal=page.locator("dialog[open]")
     modal.get_by_role("button",name="Bid-Ask").click()
     expect(modal.locator(".lab-bars i")).to_have_count(16)

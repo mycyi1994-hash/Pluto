@@ -44,6 +44,11 @@ def check_readability(p, stage):
         return errors
     }""")
     assert not failures, (stage, p.viewport_size['width'], failures)
+    gaps = p.locator('.release-links').evaluate_all("""links => links.flatMap(link => {
+        const rects = [...link.children].map(el => el.getBoundingClientRect()).filter(r => r.width)
+        return rects.slice(1).filter((r,i) => Math.abs(rects[i].y-r.y)<3 && r.left-rects[i].right<6)
+    })""")
+    assert not gaps, (stage, 'crowded Studio links', p.viewport_size['width'])
 
 
 def check_view(p, stage, demo):

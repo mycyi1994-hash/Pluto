@@ -103,7 +103,7 @@ export function Lab({
         }}
       >
         <FlaskConical size={16} />
-        30s demo
+        30s practice
       </button>
       {run &&
         createPortal(

@@ -40,6 +40,9 @@ export function Introduction({
       </p>
       <div className="release-links">
         {lab}
+        <button aria-haspopup="dialog" onClick={() => show(true)}>
+          <CirclePlay size={15} /> Watch demo
+        </button>
         {network === 'Onyx' && (
           <a
             href={networks.Onyx.home + (networks.Onyx.version === 'v11' ? ':strategies' : '')}
@@ -54,9 +57,6 @@ export function Introduction({
         </a>
         <button onClick={proof}>
           <ShieldCheck size={15} /> {records.length} receipts
-        </button>
-        <button aria-haspopup="dialog" onClick={() => show(true)}>
-          <CirclePlay size={15} /> Watch demo
         </button>
         <a href={repository} target="_blank" rel="noreferrer">
           <Github size={15} />
