@@ -1,5 +1,12 @@
 import { useState } from 'react'
-import { ArrowUpRight, CheckCircle2, ChevronDown, FlaskConical, RotateCcw } from 'lucide-react'
+import {
+  ArrowUpRight,
+  CheckCircle2,
+  ChevronDown,
+  FlaskConical,
+  Layers,
+  RotateCcw,
+} from 'lucide-react'
 import { Coin, Pair } from './Assets'
 import { Dialog } from './Dialog'
 import './demo-portfolio.css'
@@ -61,6 +68,74 @@ function Allocation({ sample }: { sample: Sample }) {
       <div className="demo-band">
         {low.toFixed(2)} – {high.toFixed(2)} GNS
       </div>
+    </div>
+  )
+}
+
+function RangeAllocation({ sample, withdrawn }: { sample: Sample; withdrawn: boolean }) {
+  const { name, weights, low, high } = sample
+  const step = (high - low) / weights.length
+  const maximum = Math.max(...weights)
+  const status = withdrawn
+    ? 'Withdrawn'
+    : spot < low
+      ? 'Below range'
+      : spot >= high
+        ? 'Above range'
+        : 'In range'
+  return (
+    <div className="demo-breakdown">
+      <div className="demo-breakdown-title">
+        <h4>Allocation</h4>
+        <span>
+          <Layers size={16} aria-hidden />
+          {weights.length} NFTs
+        </span>
+      </div>
+      <div className="demo-sample-price">
+        <b>{status}</b>
+        <span>
+          Sample price <strong>{spot.toFixed(2)} GNS</strong>
+        </span>
+      </div>
+      <table aria-label={name + ' price range allocation'}>
+        <thead>
+          <tr>
+            <th scope="col">Price (GNS)</th>
+            <th scope="col">Weight</th>
+          </tr>
+        </thead>
+        <tbody>
+          {weights.map((weight, i) => {
+            const lower = low + step * i
+            const upper = low + step * (i + 1)
+            const active = !withdrawn && lower <= spot && spot < upper
+            const peak = weight === maximum
+            return (
+              <tr key={i} data-active={active} data-peak={peak}>
+                <th scope="row" aria-current={active || undefined}>
+                  {lower.toFixed(2)} – {upper.toFixed(2)}
+                </th>
+                <td>
+                  <div className="demo-weight">
+                    <span>
+                      <i
+                        style={{
+                          width: (100 * weight) / maximum + '%',
+                          animationDelay: i * 25 + 'ms',
+                        }}
+                      >
+                        {peak && 'Peak'}
+                      </i>
+                    </span>
+                    <strong>{weight}%</strong>
+                  </div>
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
     </div>
   )
 }
@@ -255,28 +330,7 @@ export function DemoPortfolio() {
                   </span>
                   <ChevronDown size={16} aria-hidden />
                 </summary>
-                <div className="demo-breakdown">
-                  <b>{s.weights.length} NFTs · One per price range</b>
-                  <p>
-                    {payout
-                      ? 'All ranges closed in this simulation.'
-                      : outside
-                        ? 'The sample price is below this strategy’s range. It currently earns no fees.'
-                        : 'The sample price lies inside this strategy’s range.'}
-                  </p>
-                  {s.weights.map((weight, i) => {
-                    const step = (s.high - s.low) / s.weights.length
-                    return (
-                      <div key={i}>
-                        <span>
-                          {(s.low + step * i).toFixed(2)} – {(s.low + step * (i + 1)).toFixed(2)}{' '}
-                          GNS
-                        </span>
-                        <b>{weight}%</b>
-                      </div>
-                    )
-                  })}
-                </div>
+                <RangeAllocation sample={s} withdrawn={!!payout} />
               </details>
             </article>
           )

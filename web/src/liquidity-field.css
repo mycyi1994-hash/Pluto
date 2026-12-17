@@ -1,0 +1,106 @@
+.liquidity-field {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  background:
+    radial-gradient(ellipse 28% 29% at 68% 9%, #a1f5221b, transparent),
+    radial-gradient(ellipse 38% 48% at 103% 23%, #c0ed2215, transparent),
+    radial-gradient(ellipse 25% 42% at 0 59%, #95ec2612, transparent),
+    radial-gradient(ellipse 28% 30% at 98% 76%, #9678ff19, transparent),
+    radial-gradient(ellipse 34% 36% at -4% 4%, #9981ff14, transparent), #060806;
+}
+.liquidity-field > svg,
+.field-grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: max(850px, 100%);
+}
+.field-grid {
+  background-image:
+    linear-gradient(90deg, #aeef650b 1px, transparent 1px),
+    linear-gradient(#aeef650b 1px, transparent 1px);
+  background-size: calc(100vw * 44 / 1440) calc(max(850px, 100vh) * 44 / 930);
+  mask-image: linear-gradient(
+    90deg,
+    black,
+    #0006 22%,
+    #0002 38%,
+    black 75%,
+    black
+  );
+}
+.liquidity-field > svg {
+  mask-image: linear-gradient(
+    90deg,
+    #000,
+    #000b 5%,
+    #0003 14%,
+    #0001 34%,
+    #0005 48%,
+    #000 61%,
+    #0005 75%,
+    #000 99%
+  );
+}
+.field-lines,
+.field-echo {
+  transform-origin: 65% 40%;
+}
+.field-ray {
+  stroke-dasharray: 1 5 18 240;
+}
+.field-stars {
+  opacity: 0.82;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .field-lines {
+    animation: contour-breathe 16s ease-in-out infinite alternate;
+  }
+  .field-echo {
+    animation: contour-breathe 21s ease-in-out infinite alternate-reverse;
+  }
+}
+@keyframes contour-breathe {
+  from {
+    transform: translate3d(0, -1.2%, 0) scale(1.08) rotate(-1.5deg);
+  }
+  to {
+    transform: translate3d(0, 4.2%, 0) scale(1.08) rotate(2.2deg);
+  }
+}
+@media (max-width: 1150px) {
+  .liquidity-field > svg {
+    mask-image: linear-gradient(
+      90deg,
+      #000,
+      #0003 8%,
+      #0001 38%,
+      #0004 63%,
+      #0009 86%,
+      #000 98%
+    );
+  }
+}
+@media (max-width: 820px) {
+  .field-grid {
+    background-size: 24px 32px;
+  }
+  .liquidity-field > svg {
+    width: 152%;
+    left: -41%;
+    mask-image: linear-gradient(
+      90deg,
+      #000 20%,
+      #0002 32%,
+      #0001 60%,
+      #0009 84%,
+      black
+    );
+  }
+  .liquidity-field {
+    background-position: center;
+  }
+}

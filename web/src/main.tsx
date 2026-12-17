@@ -1,3 +1,5 @@
+import { LiquidityField } from './LiquidityField'
+import { Picker } from './Picker'
 import { Portfolio } from './Portfolio'
 import { preflight } from './preflight'
 import { repository } from './Release'
@@ -11,9 +13,9 @@ import { Proof } from './Proof'
 import { ReviewPlan } from './ReviewPlan'
 import { reconcile, requiredNative } from './review'
 import { simulate, receipt as fetchReceipt, execution } from './simulate'
-import { Activity, useState, useEffect, useRef, useMemo, useEffectEvent } from 'react'
+import { Activity, useState, useEffect, useRef, useEffectEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowRight, ArrowUpRight, Eye, ChevronDown, ShieldCheck, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Eye, ShieldCheck, X } from 'lucide-react'
 import '@fontsource-variable/manrope'
 import './style.css'
 import './portfolio.css'
@@ -50,37 +52,6 @@ export type Review = {
   drawing?: number[]
   previous?: Holding
   readOnly?: boolean
-}
-function Waves() {
-  const paths = useMemo(
-    () =>
-      Array.from({ length: 52 }, (_, i) => {
-        const t = i / 51
-        return (
-          <path
-            key={i}
-            d={`M-50 ${26 + 530 * t} C ${420 - 400 * t} ${100 - 195 * t} ${-250 + 640 * t} ${670 + 280 * t} 610 ${455 - 370 * t} S 1030 ${-15 + 740 * t} 1225 ${360 + 170 * t} S 1390 ${10 + 440 * t} 1500 ${-160 + 780 * t}`}
-          />
-        )
-      }),
-    [],
-  )
-  return (
-    <svg id="waves" viewBox="0 0 1440 800" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="lime">
-          <stop stopColor="#85a600" />
-          <stop offset=".14" stopColor="#c1f927" />
-          <stop offset=".48" stopColor="#334400" />
-          <stop offset=".87" stopColor="#c1f927" />
-          <stop offset="1" stopColor="#647d00" />
-        </linearGradient>
-      </defs>
-      <g fill="none" stroke="url(#lime)" strokeWidth=".85">
-        {paths}
-      </g>
-    </svg>
-  )
 }
 function ReviewDialog({
   native,
@@ -435,7 +406,7 @@ function App() {
   }
   return (
     <>
-      {page === 'Studio' && <Waves />}
+      <LiquidityField />
       <header>
         <div className="shell row top">
           <button className="brand" onClick={() => go('Studio')}>
@@ -456,24 +427,23 @@ function App() {
             </span>
           ) : (
             <div className="controls">
-              <div className="network">
-                <i />
-                {network}
-                <ChevronDown size={14} />
-                <select
-                  aria-label="Network"
-                  value={network}
-                  onChange={(e) => {
-                    change(e.target.value as Network)
-                    receiptOf(undefined)
-                    auth(false)
-                    setOwner(example ? deployer : '')
-                  }}
-                >
-                  <option>Mainnet</option>
-                  <option>Onyx</option>
-                </select>
-              </div>
+              <Picker
+                kind="network"
+                label="Network"
+                value={network}
+                items={(['Mainnet', 'Onyx'] as const).map((name) => ({
+                  name,
+                  value: name,
+                  icon: <i aria-hidden />,
+                  note: networks[name].chain,
+                }))}
+                change={(next) => {
+                  change(next)
+                  receiptOf(undefined)
+                  auth(false)
+                  setOwner(example ? deployer : '')
+                }}
+              />
               <AccountTrigger
                 {...{ owner, connected, example }}
                 onDemo={toggleDemo}

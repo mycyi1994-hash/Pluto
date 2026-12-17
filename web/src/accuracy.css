@@ -1,14 +1,103 @@
+.proof.proofHistory [data-check='Recorded'] {
+  color: #c2b4ef;
+}
+.proof.proofHistory [data-check='Recorded']::before {
+  border-radius: 1px;
+  background: transparent;
+  border: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-still]) .proofHistory [data-check='Recorded']::before {
+    animation: recorded-mark 4s ease-in-out infinite;
+  }
+  @keyframes recorded-mark {
+    0%,
+    35%,
+    100% {
+      background: transparent;
+      box-shadow: 0 0 0 transparent;
+    }
+    16% {
+      background: #bba4fa;
+      box-shadow: 0 0 9px 2px #b496ff80;
+    }
+  }
+}
 .strategy-accuracy {
   border-top: 1px solid var(--edge);
-  padding-block: 16px 20px;
+  padding-block: 16px 8px;
 }
 .strategy-accuracy h3 {
   font-size: 1.0625rem;
 }
 .strategy-accuracy p {
-  margin: 4px 0 0;
+  margin: 4px 0 12px;
   font-size: 0.875rem;
   color: #babfb6;
+}
+.strategy-accuracy p.bad {
+  color: #ffb18f;
+}
+.accuracy-result {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr auto 1fr;
+  align-items: center;
+  gap: clamp(12px, 3vw, 36px);
+  margin-block: 16px 6px;
+  font-size: 0.875rem;
+  color: #babfb6;
+}
+.accuracy-result > div {
+  display: grid;
+  gap: 3px;
+}
+.accuracy-result strong {
+  font-size: clamp(1.1rem, 2.25vw, 1.5rem);
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.accuracy-result small {
+  font-size: 0.875rem;
+  font-weight: 550;
+  letter-spacing: 0;
+}
+.accuracy-score {
+  border-right: 1px solid var(--edge);
+}
+.accuracy-score strong {
+  font-size: clamp(1.55rem, 3vw, 2rem);
+  color: #ffb18f;
+}
+.accuracy-score[data-exact='true'] strong {
+  color: var(--lime);
+}
+.accuracy-result > div:nth-child(2) {
+  text-align: right;
+}
+.accuracy-sign {
+  font-size: 1.5rem;
+  color: #c2b4ef;
+  margin-top: 20px;
+}
+.strategy-accuracy details {
+  margin: 0;
+}
+.strategy-accuracy summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  width: fit-content;
+  font-weight: 700;
+}
+.strategy-accuracy summary::-webkit-details-marker {
+  display: none;
+}
+.strategy-accuracy details[open] summary svg {
+  transform: rotate(180deg);
 }
 .strategy-accuracy table {
   margin: 10px 0 0;
@@ -42,9 +131,38 @@
   border-bottom: 0;
 }
 .strategy-accuracy td:last-child {
-  color: var(--lime);
+  color: var(--muted);
+}
+.strategy-accuracy td[data-different='true'] {
+  color: #ffb18f;
+}
+@media (max-width: 700px) {
+  .accuracy-result {
+    grid-template-columns: 1fr auto 1fr;
+    gap: 12px;
+  }
+  .accuracy-result .accuracy-score {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    grid-column: 1 / -1;
+    border: 0;
+  }
+  .accuracy-result > div:nth-child(2) {
+    text-align: left;
+  }
+  .accuracy-result > div:last-child {
+    text-align: right;
+  }
+  .accuracy-sign {
+    margin: 0;
+  }
 }
 @media (max-width: 540px) {
+  .accuracy-result small {
+    display: block;
+  }
   .strategy-accuracy :is(th, td) {
     padding: 8px 0 8px 6px;
     font-size: 0.8125rem;

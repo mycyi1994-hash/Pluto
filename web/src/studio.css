@@ -340,24 +340,16 @@
     font-size: 12px;
   }
 }
-.editor .block-choices {
-  display: inline-flex;
-  position: relative;
-  align-items: center;
-  color: #d2d5cc;
-}
-.editor .block-choices svg {
-  position: absolute;
-  right: 6px;
-  pointer-events: none;
-}
 .editor .blocks {
-  appearance: none;
-  padding: 4px 26px 4px 11px;
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px 4px 11px;
   font-size: 14px;
   border-radius: 9px;
   background: #20221e;
-  color: inherit;
+  color: #dce2d7;
 }
 .editor .blocks:hover {
   background: #2c3123;
@@ -391,5 +383,79 @@
   .ticket .footnote button.link {
     font-size: 12px;
     gap: 3px;
+  }
+}
+
+/* A moving highlight stays inside the maximum bars. Editing and hovering
+   still take precedence, and never animate the input height during a drag. */
+.editor .column[data-peak='true'] .bar {
+  border-color: #f7ffdf;
+  box-shadow:
+    0 -6px 18px -4px #d3ff4970,
+    inset 0 0 0 1px #d2ff6340;
+  background: linear-gradient(#f4ffb7, #cbff22 9%, #bee925 35%, #839f2287 81%, #7388236e);
+}
+.editor .column[data-peak='true'] .bar::before {
+  border-radius: inherit;
+  background:
+    linear-gradient(
+        0deg,
+        transparent 25%,
+        #e9ff9a48 44%,
+        #ffffdfda 49%,
+        #fff 50%,
+        #ebff8680 51%,
+        transparent 60%
+      )
+      0 255% / 100% 70% no-repeat,
+    repeating-linear-gradient(to top, #15200725 0 1px, transparent 1px 9px);
+}
+.editor .column[data-peak='true'] .bar::after {
+  content: '';
+  position: absolute;
+  inset: -2px 7% auto;
+  height: 2px;
+  border-radius: 50%;
+  background: white;
+  box-shadow:
+    0 0 6px #f4ffb5,
+    0 0 14px 4px #cff9417a;
+  pointer-events: none;
+}
+.editor .column[data-peak='true'].focus .bar {
+  background: linear-gradient(#f8ffe8, #caff1a 50%, #728d1b);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .editor .plot:not(:active) .column[data-peak='true'] .bar::before {
+    animation: allocation-lift 3.6s ease-in-out infinite;
+  }
+  .editor .plot:not(:active) .column[data-peak='true'] .bar::after {
+    animation: peak-cap 3.6s ease-in-out infinite;
+  }
+}
+@keyframes allocation-lift {
+  0% {
+    background-position:
+      0 255%,
+      0 0;
+  }
+  52%,
+  100% {
+    background-position:
+      0 -145%,
+      0 0;
+  }
+}
+@keyframes peak-cap {
+  0%,
+  24%,
+  79%,
+  100% {
+    opacity: 0.47;
+    transform: scaleX(0.66);
+  }
+  42% {
+    opacity: 1;
+    transform: scaleX(1.08);
   }
 }

@@ -1,3 +1,4 @@
+import { Picker } from './Picker'
 import { MotionNav } from './Motion'
 import { DistributionFlow } from './DistributionFlow'
 import { toRanges, rangesForBlock } from './projection'
@@ -173,6 +174,8 @@ function Editor({
   }, [weights, kind])
   const last = useRef<number | null>(null)
   const total = weights.reduce((a, b) => a + b, 0)
+  const peak = Math.max(...weights)
+  const hasPeak = weights.some((w) => w < peak)
   const mapped = weights.length === 16
   const ranges = toRanges(weights)
   const funded = ranges.filter(Boolean).length
@@ -231,26 +234,28 @@ function Editor({
           <div className="row chartTools">
             <div>
               <b>Allocation</b>{' '}
-              <span className="block-choices">
-                <select
-                  className="blocks"
-                  aria-label="Block count"
-                  value={weights.length}
-                  onChange={(e) => {
-                    setDirectEdit(false)
-                    if (kind === 'Custom') setKind('Curve')
-                    select(null)
-                    setWeights(preset(kind, +e.target.value))
-                  }}
-                >
-                  {[3, 5, 9, 16].map((n) => (
-                    <option key={n} value={n}>
-                      {n} blocks
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={15} aria-hidden />
-              </span>
+              <Picker
+                kind="blocks"
+                label="Block count"
+                value={weights.length}
+                items={[3, 5, 9, 16].map((n) => ({
+                  value: n,
+                  name: n + ' blocks',
+                  icon: (
+                    <span className="picker-ticks" aria-hidden>
+                      {Array.from({ length: n }, (_, i) => (
+                        <i key={i} />
+                      ))}
+                    </span>
+                  ),
+                }))}
+                change={(count) => {
+                  setDirectEdit(false)
+                  if (kind === 'Custom') setKind('Curve')
+                  select(null)
+                  setWeights(preset(kind === 'Custom' ? 'Curve' : kind, count))
+                }}
+              />
             </div>
             <div className="controls">
               <button
@@ -295,6 +300,7 @@ function Editor({
               {weights.map((w, i) => (
                 <div
                   className={'column ' + (selected === i ? 'focus' : '')}
+                  data-peak={hasPeak && w === peak}
                   data-highlight={
                     hoveredRange !== null &&
                     rangesForBlock(i, weights.length).includes(hoveredRange) &&
@@ -307,7 +313,11 @@ function Editor({
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={w}
-                  aria-valuetext={num((w / total) * 100, 2) + '% of budget'}
+                  aria-valuetext={
+                    num((w / total) * 100, 2) +
+                    '% of budget' +
+                    (hasPeak && w === peak ? ', highest weight' : '')
+                  }
                   tabIndex={0}
                   onFocus={() => select(i)}
                   onBlur={() => select(null)}
@@ -460,22 +470,18 @@ export function Amount({
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
         />
-        <div className="token">
-          <Coin i={input} />
-          {labels[input]}
-          <ChevronDown size={14} />
-          <select
-            aria-label="Deposit asset"
-            value={input}
-            onChange={(e) => setInput(+e.target.value)}
-          >
-            {labels.map((l, i) => (
-              <option key={l} value={i}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Picker
+          kind="token"
+          label="Deposit asset"
+          value={input}
+          change={setInput}
+          items={labels.map((name, i) => ({
+            name,
+            value: i,
+            icon: <Coin i={i} />,
+            note: i ? 'GnoSwap' : 'Wrapped GNOT',
+          }))}
+        />
       </div>
     </div>
   )

@@ -75,17 +75,29 @@ def check_view(p, stage, demo):
 
 
 def watch_only(p, network='Mainnet'):
-    expect(p.get_by_label('Network', exact=True)).to_have_value(network)
+    expect(p.get_by_label('Network', exact=True)).to_have_attribute('value',network)
     expect(p.locator('.wallet')).to_contain_text('Read only')
     expect(p.locator('.wallet')).to_contain_text('g1rpcq…8wx8')
 
 
 def disconnected(p, network='Mainnet'):
-    expect(p.get_by_label('Network', exact=True)).to_have_value(network)
+    expect(p.get_by_label('Network', exact=True)).to_have_attribute('value',network)
     expect(p.locator('header .wallet')).to_have_text('Connect Wallet')
     expect(p.locator('header .demo-toggle')).to_have_text('Try Demo')
     expect(p.locator('header .demo-account')).to_have_count(0)
     assert p.evaluate('window.adenaReads') == 0
+
+
+def choose(p, label, value):
+    picker = p.get_by_role('combobox', name=label, exact=True)
+    picker.click()
+    options = p.get_by_role('listbox')
+    expect(options).to_be_visible()
+    assert options.evaluate('el => {const b = el.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight}')
+    name = {'Deposit asset': 'GNS' if value == '1' else 'wugnot', 'Block count': value + ' blocks'}.get(label, value)
+    options.get_by_role('option',name=name,exact=True).click()
+    expect(picker).to_have_attribute('value',value)
+    expect(options).to_have_count(0)
 
 
 def weights(p):
@@ -94,7 +106,7 @@ def weights(p):
 
 def strategy(p, url, demo):
     # Copy the actual drag result, then restore it from local storage after a fresh start.
-    p.get_by_label('Deposit asset').select_option('1')
+    choose(p, 'Deposit asset', '1')
     drawn = weights(p)
     assert len(drawn) == 5
     p.locator('.strategy-open').click()
@@ -115,7 +127,7 @@ def strategy(p, url, demo):
     if not demo:
         disconnected(p)
     assert weights(p) == drawn
-    expect(p.get_by_label('Deposit asset')).to_have_value('1')
+    expect(p.get_by_label('Deposit asset')).to_have_attribute('value','1')
     expect(p.locator('#amount')).to_have_value('1.012345')
     p.locator('.strategy-open').click()
     dialog.get_by_label('Delete saved strategy 1').click()
@@ -138,18 +150,18 @@ def shared_links(p, url, link, drawn, demo):
             else:
                 disconnected(p)
             assert weights(p) == drawn
-            expect(p.get_by_label('Deposit asset')).to_have_value('1')
+            expect(p.get_by_label('Deposit asset')).to_have_attribute('value','1')
             expect(p.locator('#amount')).to_have_value('1.012345')
-            p.get_by_label('Network', exact=True).select_option('Mainnet')
+            choose(p, 'Network', 'Mainnet')
             assert weights(p) == drawn
-            expect(p.get_by_label('Deposit asset')).to_have_value('1')
-            p.get_by_label('Network', exact=True).select_option('Onyx')
+            expect(p.get_by_label('Deposit asset')).to_have_attribute('value','1')
+            choose(p, 'Network', 'Onyx')
             assert weights(p) == drawn
             if not demo:
                 disconnected(p, 'Onyx')
         else:
             assert len(weights(p)) == 16
-            expect(p.get_by_label('Deposit asset')).to_have_value('0')
+            expect(p.get_by_label('Deposit asset')).to_have_attribute('value','0')
             if demo:
                 watch_only(p)
             else:
@@ -173,6 +185,13 @@ def proof(p, demo):
     expect(history.locator('.strategy-txs a').last).to_contain_text('2350677')
     expect(history.locator('.route-notes a').last).to_have_attribute('href',re.compile(r'/v11\$source$'))
     expect(history.locator('.strategy-accuracy tbody tr')).to_have_count(6)
+    expect(history.locator('.accuracy-score')).to_contain_text('6 of 6')
+    details=history.locator('.strategy-accuracy details')
+    expect(details.locator('table')).to_be_hidden()
+    details.locator('summary').click()
+    expect(details.locator('table')).to_be_visible()
+    check_view(p,'amounts',demo)
+    details.locator('summary').click()
     p.get_by_role('button', name='Verify receipts', exact=True).click()
     expect(history.locator('[data-check="Unavailable"]')).to_have_count(8)
     expect(history.get_by_role('status')).to_contain_text('0 of 8 matched')
@@ -193,10 +212,19 @@ def exercise(p, url, demo):
         expect(p.locator('.ticket .footnote')).to_contain_text('Read only')
         p.locator('header').get_by_role('button', name='Exit demo', exact=True).click()
         disconnected(p)
-    expect(p.get_by_label('Network', exact=True)).to_have_value('Mainnet')
+    expect(p.get_by_label('Network', exact=True)).to_have_attribute('value','Mainnet')
     expect(p.get_by_role('button', name='Blocks')).to_have_attribute('aria-pressed','true')
     expect(p.locator('.studio-intro')).to_contain_text('Gno.land realm')
     assert len(weights(p)) == 16
+    expect(p.locator('.column[data-peak=true]')).to_have_count(2)
+    expect(p.locator('.bar-options button[data-peak=true]')).to_have_count(1)
+    asset = p.get_by_role('combobox', name='Deposit asset')
+    asset.press('Enter')
+    asset.press('End')
+    asset.press('Escape')
+    expect(asset).to_have_attribute('value','0')
+    expect(asset).to_be_focused()
+    expect(p.get_by_role('listbox')).to_have_count(0)
     expect(p.locator('.distribution-ranges button')).to_have_count(9)
     expect(p.locator('.distribution-head')).to_contain_text('1 LP strategy')
     expect(p.locator('.distribution-head')).to_contain_text('9 price ranges · 1 transaction')
@@ -237,14 +265,14 @@ def exercise(p, url, demo):
     p.get_by_role('button',name='Copy to Studio').click()
     if not demo:
         disconnected(p)
-    expect(p.get_by_label('Network',exact=True)).to_have_value('Mainnet')
+    expect(p.get_by_label('Network',exact=True)).to_have_attribute('value','Mainnet')
     expect(p.locator('#amount')).to_have_value('0.1')
     assert weights(p)==['20','80','20']
     check_view(p, 'studio', demo)
     p.get_by_text('Blocks', exact=True).click()
     expect(p.locator('.block-route')).to_contain_text('Funnel v11')
     assert weights(p)==['20','80','20']
-    p.get_by_label('Block count').select_option('9')
+    choose(p, 'Block count', '9')
     check_view(p, 'header', demo)
     check_view(p, 'allocation', demo)
     expect(p.locator('.bar-options button')).to_have_count(9)
@@ -266,10 +294,10 @@ def exercise(p, url, demo):
     expect(p.locator('.single-allocation .relative-price')).to_have_count(0)
     p.locator('.ranges').get_by_text('±10%', exact=True).click()
     p.get_by_text('Blocks', exact=True).click()
-    p.get_by_label('Block count').select_option('3')
+    choose(p, 'Block count', '3')
     expect(p.locator('.bar-options button')).to_have_count(3)
     check_view(p, 'three', demo)
-    p.get_by_label('Block count').select_option('9')
+    choose(p, 'Block count', '9')
     p.evaluate('window.scrollTo(0,0)')
     if p.viewport_size['width'] <= 390:
         jump = p.locator('.ticket-jump')
@@ -288,7 +316,7 @@ def exercise(p, url, demo):
     p.get_by_text('Mirror', exact=True).click()
     p.locator('.column').first.press('ArrowDown')
     assert weights(p)[0] == weights(p)[-1] == '91'
-    p.get_by_label('Block count').select_option('5')
+    choose(p, 'Block count', '5')
     expect(p.locator('.bar-options button')).to_have_count(5)
     r = p.locator('.plot').bounding_box()
     p.mouse.move(r['x'] + 5, r['y'] + 35)
@@ -388,6 +416,9 @@ def sample_portfolio(p):
     assert 'NFT' not in curve.inner_text()
     curve.locator('summary').click()
     expect(curve.locator('.demo-breakdown')).to_contain_text('9 NFTs')
+    expect(curve.locator('.demo-breakdown tr[data-peak=true]')).to_have_count(1)
+    expect(curve.locator('.demo-breakdown tr[data-active=true]')).to_have_count(1)
+    check_view(p, 'price bands', False)
     curve.locator('summary').click()
     initial = p.locator('.demo-totals').text_content()
     curve.locator('.demo-withdraw').click()
@@ -510,7 +541,7 @@ def portfolio(p, demo):
         expect(p.locator('.portfolio-welcome')).to_be_visible()
         expect(p.locator('.strategy-card, .position, .closed-nft, .demo-portfolio')).to_have_count(0)
         sample_portfolio(p)
-        p.get_by_label('Network',exact=True).select_option('Onyx')
+        choose(p, 'Network', 'Onyx')
         disconnected(p, 'Onyx')
     p.get_by_role('button', name='Find positions', exact=True).click()
     lookup = p.get_by_role('group', name='Lookup type')
@@ -650,7 +681,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), SimpleHTTPRequestHandler) as server, 
             expect(p.locator('.studio-intro')).to_contain_text('Onyx v11' if options.v11 else 'Early v10')
             expect(p.locator('.release-links a').first).to_have_attribute('href', re.compile(r'^https://onyx\.testnets\.gno\.land/r/.+/funnel/' + ('v11:strategies' if options.v11 else 'v10') + '$'))
             check_view(p, 'studio', True)
-            p.get_by_label('Network', exact=True).select_option('Mainnet')
+            choose(p, 'Network', 'Mainnet')
             watch_only(p)
             expect(p.locator('.release-links a').first).to_have_attribute('href', re.compile(r'^https://gno\.land/r/.+/funnel/v11$'))
             expect(p.locator('.studio-intro')).to_contain_text('Mainnet v11')
